@@ -54,6 +54,7 @@
     "toggle_lock_short": "クリック透過ロック",
     "section_general": "一般設定",
     "fps_short": "FPS 上限",
+    "max_agent_bubbles_short": "AI 吹き出し上限",
     "lang_short": "言語",
     "reset_pos_short": "位置リセット",
     "desktop_shortcut_short": "アイコン作成",

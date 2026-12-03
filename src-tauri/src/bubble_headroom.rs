@@ -7,8 +7,9 @@ use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use crate::AppState;
 
 /// Hard upper bound for temporary upward bubble headroom (logical CSS px).
-/// Fits up to 4 stacked multi-session status pills even at small pet scales.
-const MAX_HEADROOM_LOG: f64 = 220.0;
+/// Fits up to 12 stacked two-line multi-session status pills (the `maxAgentBubbles` ceiling)
+/// even at small pet scales; the request is still clamped to the monitor work area.
+const MAX_HEADROOM_LOG: f64 = 600.0;
 
 /// Hard upper bound for temporary horizontal bubble apron expansion (left + right combined,
 /// logical CSS px). Allows shrinking the cat down to 20% (`100px`) while keeping AI status

@@ -54,6 +54,7 @@
     "toggle_lock_short": "Bloquear clics",
     "section_general": "General",
     "fps_short": "Límite FPS",
+    "max_agent_bubbles_short": "Límite de burbujas IA",
     "lang_short": "Idioma",
     "reset_pos_short": "Restablecer",
     "desktop_shortcut_short": "Acceso directo",

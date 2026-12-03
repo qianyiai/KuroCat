@@ -54,6 +54,7 @@
     "toggle_lock_short": "Durchklick-Sperre",
     "section_general": "Allgemein",
     "fps_short": "FPS-Limit",
+    "max_agent_bubbles_short": "KI-Blasen-Limit",
     "lang_short": "Sprache",
     "reset_pos_short": "Position",
     "desktop_shortcut_short": "Verknüpf.",

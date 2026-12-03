@@ -71,6 +71,7 @@ interface AppSettings {
   gamepadMode?: 'auto' | 'off' | 'on';
   eyeGazeMode?: 'screen' | 'window';
   fpsCap?: number;
+  maxAgentBubbles?: number;
   language?: string;
   treatFlavor?: TreatFlavor;
   treatFedCount?: number;
@@ -217,6 +218,7 @@ let settings: AppSettings = {
   gamepadMode: 'auto',
   eyeGazeMode: 'screen',
   fpsCap: 0,
+  maxAgentBubbles: 4,
   language: 'auto',
   treatFlavor: 'tuna',
   treatFedCount: 0,
@@ -842,6 +844,11 @@ function syncUI(): void {
     btn.classList.toggle('active', btn.dataset.fpscap === fpsCap);
   });
 
+  const maxBubbles = String(settings.maxAgentBubbles ?? 4);
+  document.querySelectorAll<HTMLButtonElement>('[data-maxbubbles]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.maxbubbles === maxBubbles);
+  });
+
   const langSetting = normalizeLanguageSetting(settings.language);
   if (langSelectEl) {
     langSelectEl.value = langSetting;
@@ -1219,7 +1226,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-emotion], [data-treatflavor], [data-breed], [data-rendermode], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-livechroma]',
+      '[data-action], [data-emotion], [data-treatflavor], [data-breed], [data-rendermode], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-maxbubbles], [data-livechroma]',
     );
     if (!target) return;
 
@@ -1247,6 +1254,15 @@ async function bootstrap(): Promise<void> {
       if (liveChromaAttr === 'blue' || liveChromaAttr === 'green' || liveChromaAttr === 'magenta') {
         void applySettingsPatch({ liveChromaColor: liveChromaAttr });
         return;
+      }
+
+      const maxBubblesAttr = target.dataset.maxbubbles;
+      if (maxBubblesAttr) {
+        const n = Number.parseInt(maxBubblesAttr, 10);
+        if (Number.isFinite(n) && n >= 1 && n <= 12) {
+          void applySettingsPatch({ maxAgentBubbles: n });
+          return;
+        }
       }
 
       const fpsAttr = target.dataset.fpscap;

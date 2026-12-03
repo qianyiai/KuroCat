@@ -54,6 +54,7 @@
     "toggle_lock_short": "滑鼠穿透鎖定",
     "section_general": "常規設定",
     "fps_short": "幀率上限",
+    "max_agent_bubbles_short": "AI 氣泡上限",
     "lang_short": "介面語言",
     "reset_pos_short": "重設位置",
     "desktop_shortcut_short": "桌面圖示",

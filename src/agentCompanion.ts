@@ -155,8 +155,11 @@ export class AgentCompanionController {
   private readonly bubbles = new Map<string, SessionBubble>();
   /** Per-session ordering & post-done race guard (#128). */
   private readonly sessionGuards = new Map<string, SessionGuard>();
-  /** Cap concurrent on-screen bubbles so multi-session stacks never clutter the pet. */
-  private static readonly MAX_BUBBLES = 4;
+  /** Default cap for concurrent on-screen bubbles so multi-session stacks never clutter the pet. */
+  public static readonly DEFAULT_MAX_BUBBLES = 4;
+  /** Hard ceiling for the user-configurable cap. */
+  public static readonly MAX_BUBBLES_LIMIT = 12;
+  private maxBubbles = AgentCompanionController.DEFAULT_MAX_BUBBLES;
   private autoTyping = false;
   private realUserInputUntil = 0;
   private typeTimer: number | null = null;
@@ -175,6 +178,21 @@ export class AgentCompanionController {
     this.is3DTarget = opts.is3DTarget;
     this.allowSound = opts.allowSound;
     this.onLayoutChange = opts.onLayoutChange;
+  }
+
+  /** Update the concurrent bubble cap (user setting `maxAgentBubbles`); trims oldest bubbles if lowered. */
+  public setMaxBubbles(raw: number | undefined): void {
+    const n = Number.isFinite(raw) ? Math.round(raw as number) : 0;
+    const next =
+      n >= 1
+        ? Math.min(AgentCompanionController.MAX_BUBBLES_LIMIT, n)
+        : AgentCompanionController.DEFAULT_MAX_BUBBLES;
+    if (next === this.maxBubbles) return;
+    this.maxBubbles = next;
+    if (this.bubbles.size > next) {
+      const newest = Array.from(this.bubbles.keys()).pop();
+      if (newest) this.enforceCap(newest);
+    }
   }
 
   public setPrivacyMode(active: boolean): void {
@@ -589,7 +607,7 @@ export class AgentCompanionController {
   }
 
   private enforceCap(keepKey: string): void {
-    const max = AgentCompanionController.MAX_BUBBLES;
+    const max = this.maxBubbles;
     while (this.bubbles.size > max) {
       const oldest = this.bubbles.keys().next().value as string | undefined;
       if (!oldest || oldest === keepKey) break;

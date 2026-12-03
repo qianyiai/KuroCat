@@ -96,6 +96,7 @@ interface AppSettings {
   gamepadMode?: 'auto' | 'off' | 'on';
   eyeGazeMode?: 'screen' | 'window';
   fpsCap?: number;
+  maxAgentBubbles?: number;
   language?: string;
   treatFlavor?: TreatFlavor;
   treatFedCount?: number;
@@ -221,6 +222,7 @@ let settings: AppSettings = {
   gamepadMode: 'auto',
   eyeGazeMode: 'screen',
   fpsCap: 0,
+  maxAgentBubbles: 4,
   language: 'auto',
   treatFlavor: 'tuna',
   treatFedCount: 0,
@@ -1706,6 +1708,7 @@ function syncMenuUI(): void {
   engine3d?.setEyeGazeMode(eyeGazeMode);
   engine?.setFpsCap(fpsCapNum);
   engine3d?.setFpsCap(fpsCapNum);
+  agentCompanion.setMaxBubbles(settings.maxAgentBubbles);
   if (!sliderDragging) {
     engine?.setRenderScale(settings.scale);
   }

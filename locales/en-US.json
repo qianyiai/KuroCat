@@ -54,6 +54,7 @@
     "toggle_lock_short": "Click-Through Lock",
     "section_general": "General",
     "fps_short": "FPS Limit",
+    "max_agent_bubbles_short": "AI Bubble Limit",
     "lang_short": "Language",
     "reset_pos_short": "Reset Pos",
     "desktop_shortcut_short": "Shortcut",

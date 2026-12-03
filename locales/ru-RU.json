@@ -54,6 +54,7 @@
     "toggle_lock_short": "Пропуск кликов",
     "section_general": "Основные",
     "fps_short": "Лимит FPS",
+    "max_agent_bubbles_short": "Лимит пузырей ИИ",
     "lang_short": "Язык",
     "reset_pos_short": "Сброс поз.",
     "desktop_shortcut_short": "Ярлык",

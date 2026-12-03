@@ -471,6 +471,19 @@ pub fn normalize_fps_cap(raw: u16) -> u16 {
     }
 }
 
+/// Default number of concurrent AI agent status bubbles shown above the pet.
+pub fn default_max_agent_bubbles() -> u8 {
+    4
+}
+
+/// Clamp the agent bubble cap to a sane on-screen range (1..=12); 0 falls back to the default.
+pub fn normalize_max_agent_bubbles(raw: u8) -> u8 {
+    match raw {
+        0 => default_max_agent_bubbles(),
+        n => n.min(12),
+    }
+}
+
 pub fn default_language() -> String {
     "auto".to_string()
 }
@@ -657,6 +670,8 @@ pub struct AppSettings {
     pub eye_gaze_mode: String,
     #[serde(default = "default_fps_cap")]
     pub fps_cap: u16,
+    #[serde(default = "default_max_agent_bubbles")]
+    pub max_agent_bubbles: u8,
     #[serde(default = "default_language")]
     pub language: String,
     #[serde(default = "default_treat_flavor")]
@@ -718,6 +733,7 @@ impl Default for AppSettings {
             gamepad_mode: default_gamepad_mode(),
             eye_gaze_mode: default_eye_gaze_mode(),
             fps_cap: default_fps_cap(),
+            max_agent_bubbles: default_max_agent_bubbles(),
             language: default_language(),
             treat_flavor: default_treat_flavor(),
             treat_fed_count: 0,
@@ -783,6 +799,7 @@ pub fn load_settings() -> AppSettings {
             parsed.gamepad_mode = normalize_gamepad_mode(&parsed.gamepad_mode);
             parsed.eye_gaze_mode = normalize_eye_gaze_mode(&parsed.eye_gaze_mode);
             parsed.fps_cap = normalize_fps_cap(parsed.fps_cap);
+            parsed.max_agent_bubbles = normalize_max_agent_bubbles(parsed.max_agent_bubbles);
             parsed.language = normalize_language(&parsed.language);
             parsed.pause_hotkey = normalize_pause_hotkey(&parsed.pause_hotkey);
             parsed.treat_flavor = normalize_treat_flavor(&parsed.treat_flavor);

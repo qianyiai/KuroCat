@@ -54,6 +54,7 @@
     "toggle_lock_short": "클릭 통과 잠금",
     "section_general": "일반 설정",
     "fps_short": "FPS 제한",
+    "max_agent_bubbles_short": "AI 말풍선 상한",
     "lang_short": "언어",
     "reset_pos_short": "위치 초기화",
     "desktop_shortcut_short": "바탕화면 아이콘",
