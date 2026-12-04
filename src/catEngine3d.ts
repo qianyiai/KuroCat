@@ -3977,7 +3977,6 @@ export class KuroCatEngine3D {
       bendZ: this.bend.z,
       squash: this.bend.squash,
       bellySwell: this.bend.bellySwell,
-      bodyChubbiness: this.currentContour.bodyChubbiness,
       sleepAmt: this.sleepAmt,
       scruffAmt: this.scruffAmt,
       scruffSwing: this.scruffSwing,
