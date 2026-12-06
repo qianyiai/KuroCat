@@ -55,6 +55,7 @@ class MainActivity : AppCompatActivity(), KuroPetListener {
     private var previewTreatActive = false
     private var previewFishingActive = false
     private var treatSessionId = 0
+    private var pendingPreviewTreatFlavor: String? = null
 
     private lateinit var mainScrollView: ScrollView
     private lateinit var previewCardView: FrameLayout
@@ -380,20 +381,20 @@ class MainActivity : AppCompatActivity(), KuroPetListener {
             return
         }
         val curFlavor = KuroPrefs.getTreatFlavor(this)
-        val (consumed, updatedFishing) = KuroPrefs.consumeTreatForFeeding(this, curFlavor)
-        if (!consumed) {
+        val fishing = KuroPrefs.getFishingState(this)
+        if (fishing.treatStock(curFlavor) < 1) {
             Toast.makeText(this, t("toast_treat_empty"), Toast.LENGTH_SHORT).show()
-            refreshTreatUi(updatedFishing)
+            refreshTreatUi(fishing)
             return
         }
         if (previewFishingActive) {
             stopPreviewFishing()
         }
-        syncPreviewFishingStateJs(updatedFishing)
-        KuroEventBus.postFishingStateChanged(updatedFishing, "native")
+        syncPreviewFishingStateJs(fishing)
         treatSessionId += 1
+        pendingPreviewTreatFlavor = curFlavor
         previewTreatActive = true
-        refreshTreatUi(updatedFishing)
+        refreshTreatUi(fishing)
         val flavor = JSONObject.quote(curFlavor)
         evalPreviewJs("window.KuroAndroid && window.KuroAndroid.startTreat($flavor, $treatSessionId);")
         if (::mainScrollView.isInitialized) {
@@ -403,9 +404,18 @@ class MainActivity : AppCompatActivity(), KuroPetListener {
 
     private fun stopPreviewTreat() {
         treatSessionId += 1
+        pendingPreviewTreatFlavor = null
         previewTreatActive = false
         evalPreviewJs("window.KuroAndroid && window.KuroAndroid.stopTreat($treatSessionId);")
         refreshTreatUi()
+    }
+
+    private fun finishPreviewTreat(sessionId: Int) {
+        if (sessionId != treatSessionId || !previewTreatActive) return
+        val flavor = pendingPreviewTreatFlavor ?: return
+        pendingPreviewTreatFlavor = null
+        val (_, fishing) = KuroPrefs.consumeTreatForFeeding(this, flavor)
+        KuroEventBus.postFishingStateChanged(fishing, "native")
     }
 
     private fun refreshTreatUi(state: KuroFishingState = KuroPrefs.getFishingState(this)) {
@@ -626,6 +636,7 @@ class MainActivity : AppCompatActivity(), KuroPetListener {
                     @JavascriptInterface
                     fun onTreatEnded() {
                         runOnUiThread {
+                            pendingPreviewTreatFlavor = null
                             previewTreatActive = false
                             refreshTreatUi()
                         }
@@ -635,9 +646,15 @@ class MainActivity : AppCompatActivity(), KuroPetListener {
                     fun onTreatEndedWithSession(sessionId: Int) {
                         runOnUiThread {
                             if (sessionId != treatSessionId) return@runOnUiThread
+                            pendingPreviewTreatFlavor = null
                             previewTreatActive = false
                             refreshTreatUi()
                         }
+                    }
+
+                    @JavascriptInterface
+                    fun onTreatFed(sessionId: Int) {
+                        runOnUiThread { finishPreviewTreat(sessionId) }
                     }
 
                     @JavascriptInterface
@@ -685,7 +702,9 @@ class MainActivity : AppCompatActivity(), KuroPetListener {
                         loadingLabel.visibility = View.GONE
                         syncPreviewJs()
                         if (previewTreatActive) {
-                            val flavor = JSONObject.quote(KuroPrefs.getTreatFlavor(this@MainActivity))
+                            val flavor = JSONObject.quote(
+                                pendingPreviewTreatFlavor ?: KuroPrefs.getTreatFlavor(this@MainActivity)
+                            )
                             evalPreviewJs("window.KuroAndroid && window.KuroAndroid.startTreat($flavor, $treatSessionId);")
                         }
                         if (previewFishingActive) {

@@ -188,6 +188,7 @@ function normalizedToClientPoint(nx: number, ny: number): { clientX: number; cli
 interface KuroAndroidHostBridge {
   onTreatEnded?: () => void;
   onTreatEndedWithSession?: (sessionId: number) => void;
+  onTreatFed?: (sessionId: number) => void;
   onTreatSyncActive?: (active: boolean, sessionId: number) => void;
   onFishingStateChanged?: (json: string) => void;
   onFishingDragRequested?: () => void;
@@ -317,16 +318,23 @@ function stopTreatEnginesSilently(): void {
 }
 
 function handleTreatUpdate(source: '2d' | '3d', st: TreatStatusSnapshot): void {
-  if (source === '2d' && st.fedCount > lastTreatFedCount2d) {
-    lastTreatFedCount2d = st.fedCount;
+  const isActiveSource = source === '3d' ? Boolean(active3d && engine3d) : !(active3d && engine3d);
+  const previousFedCount = source === '2d' ? lastTreatFedCount2d : lastTreatFedCount3d;
+  if (st.fedCount > previousFedCount) {
+    if (source === '2d') lastTreatFedCount2d = st.fedCount;
+    else lastTreatFedCount3d = st.fedCount;
+    // Save the fishing snapshot before the host debits its treat inventory.
     onAndroidTreatFinished();
-  } else if (source === '3d' && st.fedCount > lastTreatFedCount3d) {
-    lastTreatFedCount3d = st.fedCount;
-    onAndroidTreatFinished();
+    if (currentHostRole === 'preview' && isActiveSource && treatActive && !suppressTreatEndSync) {
+      try {
+        getAndroidHost()?.onTreatFed?.(treatSessionId);
+      } catch {
+        // optional host bridge
+      }
+    }
   }
 
   if (suppressTreatEndSync) return;
-  const isActiveSource = source === '3d' ? Boolean(active3d && engine3d) : !(active3d && engine3d);
   if (!isActiveSource) return;
   if (!st.active && treatActive) {
     treatActive = false;
