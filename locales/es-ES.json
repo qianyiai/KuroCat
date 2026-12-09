@@ -518,6 +518,36 @@
     "close_title": "Cerrar"
   },
   "agent": {
-    "cache_hit": "caché"
+    "cache_hit": "caché",
+    "status": {
+      "working_task": "Trabajando en ello…",
+      "writing_code": "Escribiendo código…",
+      "running_command": "Ejecutando un comando…",
+      "researching": "Buscando información…",
+      "reading_code": "Leyendo código…",
+      "searching_project": "Buscando en el proyecto…",
+      "collaborating": "Colaborando…",
+      "dispatching": "Repartiendo subtareas…",
+      "calling_tools": "Llamando a herramientas…",
+      "calling_tool": "Llamando a {tool}…",
+      "running_tool": "Ejecutando una herramienta…",
+      "executing": "Ejecutando la tarea…",
+      "continuing": "Continuando…",
+      "summarizing": "Resumiendo resultados…",
+      "thinking": "Pensando…",
+      "preparing": "Preparándose…",
+      "analyzing": "Analizando…",
+      "retrying": "Reintentando…",
+      "awaiting_confirm": "Esperando tu confirmación",
+      "awaiting_approval": "Esperando tu aprobación",
+      "awaiting_permission": "Esperando tu permiso",
+      "connected": "Conectado, a la espera",
+      "done": "¡Tarea completada!",
+      "error": "La tarea falló",
+      "tool_error": "Error de herramienta",
+      "tool_failed": "La herramienta falló",
+      "context_limit": "Límite de contexto alcanzado",
+      "setup_ok": "¡Compañero IA conectado!"
+    }
   }
 }

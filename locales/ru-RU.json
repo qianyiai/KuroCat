@@ -518,6 +518,36 @@
     "close_title": "Закрыть"
   },
   "agent": {
-    "cache_hit": "кэш"
+    "cache_hit": "кэш",
+    "status": {
+      "working_task": "Работаю над задачей…",
+      "writing_code": "Пишу код…",
+      "running_command": "Выполняю команду…",
+      "researching": "Ищу информацию…",
+      "reading_code": "Читаю код…",
+      "searching_project": "Ищу по проекту…",
+      "collaborating": "Совместная работа…",
+      "dispatching": "Распределяю подзадачи…",
+      "calling_tools": "Вызываю инструменты…",
+      "calling_tool": "Вызываю {tool}…",
+      "running_tool": "Запускаю инструмент…",
+      "executing": "Выполняю задачу…",
+      "continuing": "Продолжаю…",
+      "summarizing": "Собираю результаты…",
+      "thinking": "Думаю…",
+      "preparing": "Готовлюсь…",
+      "analyzing": "Анализирую…",
+      "retrying": "Повторяю попытку…",
+      "awaiting_confirm": "Жду вашего подтверждения",
+      "awaiting_approval": "Жду вашего одобрения",
+      "awaiting_permission": "Жду вашего разрешения",
+      "connected": "Подключено, в ожидании",
+      "done": "Задача выполнена!",
+      "error": "Ошибка в задаче",
+      "tool_error": "Ошибка инструмента",
+      "tool_failed": "Инструмент не сработал",
+      "context_limit": "Достигнут предел контекста",
+      "setup_ok": "ИИ-компаньон подключён!"
+    }
   }
 }

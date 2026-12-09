@@ -518,6 +518,36 @@
     "close_title": "关闭提示"
   },
   "agent": {
-    "cache_hit": "缓存"
+    "cache_hit": "缓存",
+    "status": {
+      "working_task": "处理任务中…",
+      "writing_code": "写代码中…",
+      "running_command": "运行命令中…",
+      "researching": "查阅资料中…",
+      "reading_code": "阅读代码中…",
+      "searching_project": "搜索项目中…",
+      "collaborating": "协作处理中…",
+      "dispatching": "调度子任务中…",
+      "calling_tools": "调用工具中…",
+      "calling_tool": "调用 {tool}…",
+      "running_tool": "执行工具中…",
+      "executing": "执行任务中…",
+      "continuing": "继续处理中…",
+      "summarizing": "整理结果中…",
+      "thinking": "思考中…",
+      "preparing": "思考准备中…",
+      "analyzing": "思考分析中…",
+      "retrying": "重试中…",
+      "awaiting_confirm": "等你确认操作",
+      "awaiting_approval": "等你确认审批",
+      "awaiting_permission": "等你确认权限",
+      "connected": "已连接，待命中",
+      "done": "任务完成！",
+      "error": "任务出错了",
+      "tool_error": "工具执行出错",
+      "tool_failed": "工具执行失败",
+      "context_limit": "达到上下文上限",
+      "setup_ok": "AI 伴侣配置成功！"
+    }
   }
 }

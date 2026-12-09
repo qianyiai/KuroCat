@@ -518,6 +518,36 @@
     "close_title": "Schließen"
   },
   "agent": {
-    "cache_hit": "Cache"
+    "cache_hit": "Cache",
+    "status": {
+      "working_task": "Arbeite daran…",
+      "writing_code": "Schreibe Code…",
+      "running_command": "Führe Befehl aus…",
+      "researching": "Recherchiere…",
+      "reading_code": "Lese Code…",
+      "searching_project": "Durchsuche das Projekt…",
+      "collaborating": "Arbeite zusammen…",
+      "dispatching": "Verteile Teilaufgaben…",
+      "calling_tools": "Rufe Werkzeuge auf…",
+      "calling_tool": "Rufe {tool} auf…",
+      "running_tool": "Führe Werkzeug aus…",
+      "executing": "Führe Aufgabe aus…",
+      "continuing": "Mache weiter…",
+      "summarizing": "Fasse Ergebnisse zusammen…",
+      "thinking": "Denke nach…",
+      "preparing": "Bereite mich vor…",
+      "analyzing": "Analysiere…",
+      "retrying": "Neuer Versuch…",
+      "awaiting_confirm": "Warte auf deine Bestätigung",
+      "awaiting_approval": "Warte auf deine Freigabe",
+      "awaiting_permission": "Warte auf deine Berechtigung",
+      "connected": "Verbunden, bereit",
+      "done": "Aufgabe erledigt!",
+      "error": "Aufgabe fehlgeschlagen",
+      "tool_error": "Werkzeugfehler",
+      "tool_failed": "Werkzeug fehlgeschlagen",
+      "context_limit": "Kontextlimit erreicht",
+      "setup_ok": "KI-Begleiter verbunden!"
+    }
   }
 }
