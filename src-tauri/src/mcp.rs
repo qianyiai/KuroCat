@@ -10,6 +10,7 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tauri::Emitter;
 
 const SERVER_NAME: &str = "kurocat";
 const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -26,6 +27,26 @@ impl Drop for McpConnGuard {
         ACTIVE_MCP_CONNS.fetch_sub(1, Ordering::Relaxed);
     }
 }
+/// Pending "ask the user with two option bubbles" request (ask id + answer channel).
+static ASK_PENDING: std::sync::Mutex<Option<(u64, std::sync::mpsc::Sender<usize>)>> =
+    std::sync::Mutex::new(None);
+static ASK_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+/// Called from the webview when the user clicks one of the two bubbles.
+pub fn resolve_ask(id: u64, index: usize) -> bool {
+    let Ok(mut guard) = ASK_PENDING.lock() else {
+        return false;
+    };
+    if !matches!(guard.as_ref(), Some((pending, _)) if *pending == id) {
+        return false;
+    }
+    let Some((_, tx)) = guard.take() else {
+        return false;
+    };
+    drop(guard);
+    tx.send(index).is_ok()
+}
+
 
 /// Reads a single `\n`-terminated HTTP line capped at `max_bytes` to prevent unbounded
 /// header-line memory exhaustion from malformed or malicious local requests.
@@ -3372,6 +3393,75 @@ fn handle_http_conn(
 
     if method == "DELETE" && path == "/mcp" {
         write_http_response(&mut stream, "204 No Content", "text/plain", "");
+        return;
+    }
+
+    if method == "POST" && path == "/ask" {
+        let buf = match read_http_body(&mut reader, content_length, is_chunked, 64 * 1024) {
+            Ok(b) => b,
+            Err(_) => return,
+        };
+        let parsed: Value = serde_json::from_slice(&buf).unwrap_or_else(|_| json!({}));
+        let question = parsed
+            .get("question")
+            .and_then(|v| v.as_str())
+            .unwrap_or("需要你确认")
+            .chars()
+            .take(120)
+            .collect::<String>();
+        let mut options: Vec<String> = parsed
+            .get("options")
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str())
+                    .take(2)
+                    .map(|s| s.chars().take(24).collect::<String>())
+                    .collect()
+            })
+            .unwrap_or_default();
+        if options.len() < 2 {
+            options = vec!["确认".to_string(), "取消".to_string()];
+        }
+        let timeout_ms = parsed
+            .get("timeoutMs")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(90_000)
+            .clamp(5_000, 600_000);
+        let id = ASK_SEQ.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = std::sync::mpsc::channel::<usize>();
+        if let Ok(mut guard) = ASK_PENDING.lock() {
+            *guard = Some((id, tx));
+        }
+        if let Some(app) = crate::pet_app_handle() {
+            let _ = app.emit(
+                "kuro-ask",
+                json!({
+                    "id": id,
+                    "question": question,
+                    "options": options,
+                    "timeoutMs": timeout_ms,
+                }),
+            );
+        }
+        let body = match rx.recv_timeout(Duration::from_millis(timeout_ms)) {
+            Ok(index) => json!({
+                "ok": true,
+                "id": id,
+                "index": index,
+                "answer": options.get(index).cloned().unwrap_or_default(),
+            })
+            .to_string(),
+            Err(_) => {
+                if let Ok(mut guard) = ASK_PENDING.lock() {
+                    if matches!(guard.as_ref(), Some((pending, _)) if *pending == id) {
+                        *guard = None;
+                    }
+                }
+                json!({ "ok": false, "id": id, "timeout": true }).to_string()
+            }
+        };
+        write_http_response(&mut stream, "200 OK", "application/json; charset=utf-8", &body);
         return;
     }
 
