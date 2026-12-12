@@ -1171,6 +1171,11 @@ pub(crate) fn should_hide_desktop_pet(s: &AppSettings) -> bool {
     (s.obs_enabled && s.obs_hide_pet) || (s.live_capture_enabled && s.live_hide_pet)
 }
 
+/// Handle used by the local HTTP bridge to push UI events into the pet window.
+pub(crate) fn pet_app_handle() -> Option<AppHandle> {
+    APP_HANDLE_FOR_SHUTDOWN.get().cloned()
+}
+
 pub fn shutdown_pet_windows() {
     APP_SHUTTING_DOWN.store(true, Ordering::SeqCst);
     obs::shutdown_obs_server();
@@ -5727,6 +5732,11 @@ fn set_update_banner_open(state: State<'_, AppState>, open: bool, height_log: Op
 #[tauri::command]
 fn set_headroom_banner_open(state: State<'_, AppState>, open: bool) {
     state.headroom_banner_open.store(open, Ordering::Relaxed);
+}
+
+#[tauri::command]
+fn answer_ask(ask_id: u64, index: usize) -> bool {
+    mcp::resolve_ask(ask_id, index)
 }
 
 #[tauri::command]
@@ -11495,6 +11505,7 @@ pub fn run() {
             wait_linux_drag_end,
             set_update_banner_open,
             set_headroom_banner_open,
+            answer_ask,
             is_win7_ulw_mode,
             win7_present_frame,
             win7_sync_overlay,

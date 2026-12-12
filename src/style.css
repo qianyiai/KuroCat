@@ -4361,3 +4361,243 @@ html.win7-ulw-mode .inline-wardrobe-strip {
   background: rgba(255, 255, 255, 0.035);
   border: 1px dashed rgba(255, 255, 255, 0.1);
 }
+
+/* ==== 上班倒计时：气泡 + 黑绿进度条（默认隐藏，双击小猫唤出）==== */
+.work-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  padding: 0 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+  font-family: -apple-system, "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+}
+
+.work-bar.visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* 气泡轨道：和进度条同宽，气泡在其上左右移动 */
+.work-bar-meta {
+  position: relative;
+  width: 66%;
+  height: 22px;
+  margin: 0 auto;
+}
+
+/* 倒计时气泡 */
+.work-bar-bubble {
+  position: absolute;
+  left: 0;
+  bottom: 2px;
+  padding: 4px 11px 5px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(9, 15, 11, 0.95), rgba(4, 7, 5, 0.96));
+  border: 1px solid rgba(96, 232, 150, 0.6);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #dcffe9;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  transition: left 1.1s cubic-bezier(0.22, 0.9, 0.2, 1);
+}
+
+.work-bar-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  background: rgba(4, 7, 5, 0.96);
+  border-right: 1px solid rgba(96, 232, 150, 0.6);
+  border-bottom: 1px solid rgba(96, 232, 150, 0.6);
+  transform: rotate(45deg);
+  border-radius: 0 0 3px 0;
+}
+
+.work-bar-label {
+  display: block;
+}
+
+/* 黑绿进度条：占窗口 2/3 宽 */
+.work-bar-track {
+  display: block;
+  width: 66%;
+  height: 11px;
+  margin: 0 auto;
+  border-radius: 6px;
+  background: #050806;
+  border: 1px solid rgba(96, 232, 150, 0.38);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85), 0 1px 3px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.work-bar-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #0e4423, #22a355 48%, #6ff09b);
+  box-shadow: 0 0 9px rgba(64, 222, 132, 0.45);
+  transition: width 1.1s cubic-bezier(0.22, 0.9, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+/* 深绿斜纹：铺满绿色填充，让进度条更有质感 */
+.work-bar-fill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  background-image: repeating-linear-gradient(
+    115deg,
+    rgba(6, 44, 22, 0.55) 0 5px,
+    rgba(6, 44, 22, 0) 5px 10px
+  );
+}
+
+.work-bar-fill::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 42%;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 5px 5px 0 0;
+}
+
+.work-bar.done .work-bar-fill {
+  background: linear-gradient(90deg, #0b5c2c, #3ade80);
+}
+
+.work-bar.before .work-bar-fill {
+  background: linear-gradient(90deg, #16281b, #3d6b4b);
+}
+
+/* 11:55 午休提醒：只留气泡，居中显示，不显示进度条 */
+.work-bar.lunch .work-bar-track {
+  display: none;
+}
+
+.work-bar.lunch .work-bar-meta {
+  width: 100%;
+}
+
+.work-bar.lunch .work-bar-bubble {
+  left: 50% !important;
+  transform: translateX(-50%);
+  transition: none;
+}
+
+
+
+
+
+
+/* ===== 确认气泡：豆包提问时小猫头上的两个选项气泡 ===== */
+.ask-pop {
+  position: fixed;
+  left: 50%;
+  top: 1px;
+  transform: translateX(-50%) translateY(-3px) scale(0.96);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 40;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  font-family: -apple-system, "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+}
+
+.ask-pop.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+.ask-question {
+  max-width: 190px;
+  padding: 2px 8px 3px;
+  border-radius: 9px;
+  background: rgba(6, 10, 8, 0.94);
+  border: 1px solid rgba(96, 232, 150, 0.5);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  color: #e9f7ee;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ask-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.ask-option {
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 999px;
+  padding: 4px 10px 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  color: #d9f7e4;
+  background: rgba(8, 14, 10, 0.95);
+  border: 1px solid rgba(96, 232, 150, 0.55);
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+  -webkit-user-select: none;
+  user-select: none;
+  font-family: inherit;
+}
+
+.ask-option:hover {
+  transform: translateY(-1px);
+  background: rgba(16, 26, 19, 0.98);
+}
+
+.ask-option:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.ask-option.primary {
+  color: #05130a;
+  background: linear-gradient(180deg, #7bf0aa, #3ec97a);
+  border-color: rgba(190, 255, 216, 0.85);
+  box-shadow: 0 2px 9px rgba(46, 190, 108, 0.45);
+}
+
+.ask-option.primary:hover {
+  background: linear-gradient(180deg, #8df7b8, #4ad487);
+}
+
+/* 确认气泡出现时，AI 状态气泡让位，避免两个气泡叠在一起挡住选项 */
+body.ask-open #agent-bubble {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.14s ease;
+}

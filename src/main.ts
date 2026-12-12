@@ -1,4 +1,4 @@
-import './pet.css';
+import './pet.css';import './style.css';
 import type { PadPoint } from './trackpad';
 import { syncDeskOptions } from './deskOptions';
 import { invoke } from '@tauri-apps/api/core';
@@ -77,6 +77,8 @@ import { resolveAdoptCode } from './wardrobeCodec';
 import type { PlazaCharacter3DInput } from './plazaCharacter3d';
 import type { DesktopFishingController } from './fishingDesktop';
 import type { DesktopFishingController2D } from './fishingDesktop2d';
+import { initWorkBar, pokeWorkBar } from './workBar';
+import { initAskBubble, showAsk, type AskPayload } from './askBubble';
 import type { DesktopCafeController } from './catCafeDesktop';
 import {
   FISHING_STORAGE_KEY,
@@ -4464,6 +4466,8 @@ async function triggerManualUpdateCheck(): Promise<void> {
 }
 
 async function bootstrap(): Promise<void> {
+  initWorkBar();
+  initAskBubble();
   try {
     const [
       loadedSettings,
@@ -5433,6 +5437,10 @@ async function bootstrap(): Promise<void> {
     applyBubbleHeadroomSync(ev.payload ?? null);
   });
 
+  await listen<AskPayload>('kuro-ask', (ev) => {
+    showAsk(ev.payload);
+  });
+
   await listen<boolean>('kuro-privacy', (ev) => {
     privacyActive = Boolean(ev.payload);
     if (privacyActive) {
@@ -6327,6 +6335,7 @@ async function bootstrap(): Promise<void> {
   fishingHudCanvasEl?.addEventListener('contextmenu', handleCanvasContextMenu);
   cafeHudCanvasEl?.addEventListener('contextmenu', handleCanvasContextMenu);
   const handleCanvasDblClick = () => {
+    pokeWorkBar();
     if (currentPeekEdge !== 'none' || (engine?.getPeekEdge() ?? 'none') !== 'none' || (engine3d?.getPeekEdge() ?? 'none') !== 'none') {
       setAllPeekEdge('none');
       scheduleAgentBubbleLayout();
