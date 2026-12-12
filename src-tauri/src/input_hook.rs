@@ -766,6 +766,7 @@ fn resolve_expression_hotkey(vk: u32) -> Option<&'static str> {
         0x34 | 0x64 => Some("chin"),  // 4 / Num4
         0x35 | 0x65 => Some("dizzy"), // 5 / Num5
         0x36 | 0x66 => Some("sleep"), // 6 / Num6
+        0x37 | 0x67 => Some("ground_pound"), // 7 / Num7
         0x30 | 0x60 => Some("wake"),  // 0 / Num0
         _ => None,
     }
@@ -9104,6 +9105,8 @@ mod tests {
         assert_eq!(resolve_expression_hotkey(0x34), Some("chin"));
         assert_eq!(resolve_expression_hotkey(0x35), Some("dizzy"));
         assert_eq!(resolve_expression_hotkey(0x36), Some("sleep"));
+        assert_eq!(resolve_expression_hotkey(0x37), Some("ground_pound"));
+        assert_eq!(resolve_expression_hotkey(0x67), Some("ground_pound"));
         assert_eq!(resolve_expression_hotkey(0x30), Some("wake"));
         assert_eq!(resolve_expression_hotkey(0x41), None);
 

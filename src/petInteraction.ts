@@ -1,6 +1,7 @@
 export type PetEmotionId =
   | 'happy'
   | 'angry'
+  | 'ground_pound'
   | 'boop'
   | 'chin'
   | 'dizzy'
@@ -39,6 +40,7 @@ export type PetInteractionEvent =
 export interface PetInteractionTarget {
   triggerHappyDemo(duration?: number): void;
   triggerCrossDemo(): void;
+  triggerGroundPoundDemo(): void;
   triggerBoopDemo(): void;
   triggerChinScratchDemo(duration?: number): void;
   triggerDizzyDemo(duration?: number): void;
@@ -70,6 +72,12 @@ export function applyPetInteraction(
         case 'angry':
         case 'cross':
           target.triggerCrossDemo();
+          break;
+        case 'ground_pound':
+        case 'ground-pound':
+        case 'laowu':
+        case 'lao_wu':
+          target.triggerGroundPoundDemo();
           break;
         case 'boop':
         case 'sneeze':

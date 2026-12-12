@@ -203,7 +203,7 @@ pub struct AgentCompanionEvent {
     /// "working" | "thinking" | "waiting" | "done" | "error" | "idle"
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
-    /// "happy" | "pet" | "angry" | "boop" | "chin" | "dizzy" | "curious" | "think" | "sleep" | "wake" | "tail_pat"
+    /// "happy" | "pet" | "angry" | "ground_pound" | "boop" | "chin" | "dizzy" | "curious" | "think" | "sleep" | "wake" | "tail_pat"
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -474,6 +474,9 @@ fn normalize_action(raw: &str) -> Option<&'static str> {
         "happy" | "celebrate" | "cheer" | "smile" => Some("happy"),
         "pet" | "purr" | "pat" => Some("pet"),
         "angry" | "cross" | "mad" | "huff" | "grumpy" => Some("angry"),
+        "ground_pound" | "ground-pound" | "laowu" | "lao_wu" | "paw_slam" => {
+            Some("ground_pound")
+        }
         "boop" | "sneeze" => Some("boop"),
         "chin" | "heart" | "hearts" => Some("chin"),
         "dizzy" | "spin" => Some("dizzy"),
@@ -2548,7 +2551,7 @@ fn tool_definitions() -> Value {
                     "typingSoundEnabled": { "type": "boolean" },
                     "soundVolume": { "type": "number", "minimum": 0.0, "maximum": 1.0, "description": "Master sound volume from 0.0 (0%) to 1.0 (100%, default)." },
                     "soundMuted": { "type": "boolean", "description": "Mute all KuroCat sounds when true (default: false)." },
-                    "expressionHotkeys": { "type": "boolean", "description": "Enable global Alt+Shift+1..6 / 0 expression hotkeys synced to desktop pet and OBS (default: true)." },
+                    "expressionHotkeys": { "type": "boolean", "description": "Enable global Alt+Shift+1..7 / 0 expression hotkeys synced to desktop pet and OBS (default: true)." },
                     "pauseHotkey": { "type": "string", "description": "Global shortcut to toggle Pause/Resume listening & hide pet (e.g. 'Alt+Shift+P', 'Ctrl+Alt+P', 'F9', or '' to disable)." },
                     "alwaysOnTop": { "type": "boolean" },
                     "yieldOnFullscreen": { "type": "boolean", "description": "Automatically yield behind fullscreen videos and games while keeping always-on-top over normal and maximized windows (default: false)." },
@@ -2600,7 +2603,7 @@ fn tool_definitions() -> Value {
                 "properties": {
                     "action": {
                         "type": "string",
-                        "enum": ["happy", "pet", "angry", "boop", "chin", "dizzy", "curious", "think", "sleep", "wake", "tail_pat"],
+                        "enum": ["happy", "pet", "angry", "ground_pound", "boop", "chin", "dizzy", "curious", "think", "sleep", "wake", "tail_pat"],
                         "description": "Expression or animation to play immediately."
                     },
                     "text": { "type": "string", "description": "Optional floating bubble message to show with the action." },
@@ -2963,7 +2966,7 @@ fn execute_tool(
                 Some("MCP")
             };
             let Some(ev) = parse_hook_payload(args, default_src, None, None) else {
-                return err_text("Invalid 'action'. Expected one of: happy, pet, angry, boop, chin, dizzy, curious, think, sleep, wake, tail_pat.");
+                return err_text("Invalid 'action'. Expected one of: happy, pet, angry, ground_pound, boop, chin, dizzy, curious, think, sleep, wake, tail_pat.");
             };
             on_agent_event(ev.clone());
             ok_text(json!({

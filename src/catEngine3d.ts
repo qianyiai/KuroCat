@@ -14,6 +14,11 @@ import type { CatHitZone, PeekEdge } from './catEngine';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './tailKeyTypes';
 import type { PetInteractionEvent, PetTapZone } from './petInteraction';
 import { catAudio, sampleTailYowlMouth } from './audio';
+import {
+  GROUND_POUND_SLAM_TIMES_SEC,
+  sampleGroundPound,
+  type GroundPoundPose,
+} from './groundPound';
 import { CastHandover, disposeSharedActorLayer } from './siameseHandover';
 import { castContact, isCastSkin } from './handoverLite/cast';
 import siameseYowl from './handoverLite/yowl.json';
@@ -1833,6 +1838,9 @@ export class KuroCatEngine3D {
   private tailYowlStartAt = -100;
   private tailYowlAmt = 0;
   private tailYowlWidth = 1;
+  private groundPoundStartAt = -100;
+  private groundPoundNextSlam = 0;
+  private groundPoundPose: GroundPoundPose = sampleGroundPound(-1);
 
   // Screen-edge peek mode (cat hides desk & lower torso off-edge, peeking ONLY its head & gripping paws!)
   private peekEdge: PeekEdge = 'none';
@@ -2559,6 +2567,11 @@ export class KuroCatEngine3D {
       star.visible = false;
       this.scene.add(star);
       this.dizzyStars.push(star);
+    }
+
+    // Prepare the two tiny ground-pound impact textures before the first visible strike.
+    for (const kind of ['bang', 'dust'] as const) {
+      this.renderer.initTexture(getFxTexture(kind));
     }
 
     // 12) Sculpted 3D Churu Squeeze-Tube Cat Treat ("喂猫条") — lazily built on first startTreatMode()
@@ -4037,6 +4050,7 @@ export class KuroCatEngine3D {
     this.isIdlePacing = false;
     this.deepSleepFrozen = false;
     this.rafId = requestAnimationFrame(this.renderFrame);
+    catAudio.prewarmTailYowlWhenIdle();
   }
 
   private cancelInactiveNaiwaDispose(): void {
@@ -4334,6 +4348,7 @@ export class KuroCatEngine3D {
       this.elapsed - this.lastInput < 3.0 ||
       this.elapsed - this.cursorActiveAt < 2.8 ||
       this.isCross ||
+      this.groundPoundPose.active ||
       this.petting ||
       this.idleAct !== null ||
       this.scruffAmt > 0.02 ||
@@ -4989,6 +5004,8 @@ export class KuroCatEngine3D {
     this.tailYowlStartAt = -100;
     this.tailYowlAmt = 0;
     this.tailYowlWidth = 1;
+    this.groundPoundStartAt = -100;
+    this.groundPoundPose = sampleGroundPound(-1);
     this.deformCatBody();
     this.placeHeadAndCollar(0);
     this.yawnGroup.visible = false;
@@ -5793,7 +5810,29 @@ export class KuroCatEngine3D {
     this.wakeRendering();
   }
 
+  /** "老吴撼地掌": three comic two-paw desk slams with a synced recorded yowl. */
+  public triggerGroundPoundDemo(): void {
+    if (
+      this.privacyMode ||
+      this.isDragging ||
+      this.treatActive ||
+      this.film ||
+      this.externalRenderHook ||
+      this.peekAmt > 0.22
+    ) {
+      return;
+    }
+    this.triggerCrossDemo();
+    this.groundPoundStartAt = performance.now() / 1000;
+    this.groundPoundNextSlam = 0;
+    this.groundPoundPose = sampleGroundPound(0);
+    catAudio.prewarmTailYowl();
+    this.wakeRendering();
+  }
+
   public triggerSleepDemo(): void {
+    this.groundPoundStartAt = -100;
+    this.groundPoundPose = sampleGroundPound(-1);
     this.isCross = false;
     this.annoy = 0;
     this.curiousUntil = -100;
@@ -6200,10 +6239,10 @@ export class KuroCatEngine3D {
     );
     if (this.tailPokeTimes.length >= 3) {
       this.tailPokeTimes = [];
-      this.tailYowlStartAt = this.elapsed;
+      this.tailYowlStartAt = performance.now() / 1000;
       this.sPitch.kick(-0.65);
       catAudio.playTailFlick(true, () => {
-        this.tailYowlStartAt = this.elapsed;
+        this.tailYowlStartAt = performance.now() / 1000;
         this.wakeRendering();
       });
       this.triggerCrossDemo();
@@ -7762,6 +7801,8 @@ export class KuroCatEngine3D {
     const t = this.elapsed;
     const wasAsleep = this.asleep;
     const wasKnitting = this.knittingActive;
+    this.groundPoundStartAt = -100;
+    this.groundPoundPose = sampleGroundPound(-1);
     const recentlyWoken = wasAsleep || this.sleepAmt >= 0.45 || t - this.wakeAt < 1.2;
     this.lastInput = t;
     this.scruffDemoUntil = -100;
@@ -7873,6 +7914,36 @@ export class KuroCatEngine3D {
     sprite.renderOrder = 44;
     this.scene.add(sprite);
     this.fxList.push({ sprite, kind, vel, t0: this.elapsed, dur, size, baseX: pos.x });
+  }
+
+  private spawnGroundPoundFx(slamIndex: number): void {
+    this.lastSlam = this.elapsed;
+    this.sDeskHop.kick(0.95);
+    this.sSquash.kick(0.42);
+    for (const side of [-1, 1] as const) {
+      const impact = new THREE.Vector3(
+        this.homePos.x + side * 0.34,
+        0.20,
+        this.homePos.z + 0.92,
+      );
+      this.spawnFx('bang', impact, new THREE.Vector3(0, 0.10, 0), 0.32, 0.22);
+      for (const spread of [-1, 1] as const) {
+        this.spawnFx(
+          'dust',
+          impact.clone().add(new THREE.Vector3(spread * 0.05, 0.01, 0.04)),
+          new THREE.Vector3(spread * 0.34 + side * 0.10, 0.34, 0.15),
+          0.12,
+          0.38,
+        );
+      }
+    }
+    catAudio.playSoftLand();
+    if (slamIndex === 0) {
+      catAudio.playTailFlick(true, () => {
+        this.tailYowlStartAt = performance.now() / 1000;
+        this.wakeRendering();
+      });
+    }
   }
 
   private spawnSlamFx(): void {
@@ -8076,6 +8147,24 @@ export class KuroCatEngine3D {
       this.spawnFx('heart', hPos, new THREE.Vector3(side * 0.08, 0.44, 0.02), 0.22, 1.45);
     }
 
+    // "老吴撼地掌" choreography: shared timing drives both paws, body hop, sound and impact FX.
+    // Wall-clock timing keeps the recorded voice, mouth and paw contacts aligned even below 20 FPS.
+    const groundPoundElapsed = performance.now() / 1000 - this.groundPoundStartAt;
+    const groundPoundRunning =
+      !this.asleep && !this.privacyMode && !scruffWanted && !this.treatActive && !this.film && !this.externalRenderHook;
+    this.groundPoundPose = groundPoundRunning
+      ? sampleGroundPound(groundPoundElapsed)
+      : sampleGroundPound(-1);
+    while (
+      groundPoundRunning &&
+      this.groundPoundStartAt >= 0 &&
+      this.groundPoundNextSlam < GROUND_POUND_SLAM_TIMES_SEC.length &&
+      groundPoundElapsed >= GROUND_POUND_SLAM_TIMES_SEC[this.groundPoundNextSlam]
+    ) {
+      this.spawnGroundPoundFx(this.groundPoundNextSlam);
+      this.groundPoundNextSlam++;
+    }
+
     // Tail poke recoil + suspicious side glance + synced "老吴~" angry yowl mouth envelope
     this.tailRecoil = clamp(this.sTailRecoil.step(0, dt), 0, 1.2);
     const tailGlanceNow = !this.privacyMode && !this.isCross && !scruffWanted && t < this.tailGlanceUntil;
@@ -8083,7 +8172,7 @@ export class KuroCatEngine3D {
     if (this.tailGlanceAmt < 0.004 && !tailGlanceNow) this.tailGlanceAmt = 0;
     const tailYowlSample =
       !this.privacyMode && !scruffWanted && !boopActive && !dizzyActive
-        ? sampleTailYowlMouth(t - this.tailYowlStartAt)
+        ? sampleTailYowlMouth(performance.now() / 1000 - this.tailYowlStartAt)
         : { open: 0, width: 1 };
     this.tailYowlAmt += (tailYowlSample.open - this.tailYowlAmt) * approach(38, dt);
     if (this.tailYowlAmt < 0.004 && tailYowlSample.open <= 0) this.tailYowlAmt = 0;
@@ -8531,7 +8620,13 @@ export class KuroCatEngine3D {
     const mouseScootX = -0.11 * mouseLean;
     const baseRotZ = clamp(scruffRotZ + mouseTiltZ, -0.38, 0.38);
     const baseRootX = this.homePos.x + Math.sin(scruffRotZ) * 1.32 + mouseScootX;
-    const baseRootY = this.homePos.y + scruff * 0.08 + (1 - Math.cos(scruffRotZ)) * 0.55;
+    const baseRootY =
+      this.homePos.y +
+      scruff * 0.08 +
+      (1 - Math.cos(scruffRotZ)) * 0.55 +
+      (this.groundPoundPose.active
+        ? this.groundPoundPose.hop * 0.28 - this.groundPoundPose.impact * 0.075
+        : 0);
     const baseRootZ = this.homePos.z;
 
     const peekEdgeSign = this.peekVisualEdge === 'left' ? -1 : 1;
@@ -9104,7 +9199,7 @@ export class KuroCatEngine3D {
     // 8) Graceful 3D KuroCat Tail (sway, sleep curl, stretch high curve, scruff dangle, tail poke recoil, tail key patting, 3-beat grumpy desk-thump)
     let targetThumpLift = 0;
     let targetThumpLash = 0;
-    if (cross > 0.08 && this.tailTap.reach < 0.25) {
+    if (cross > 0.08 && this.tailTap.reach < 0.25 && !this.groundPoundPose.active) {
       const prev = this.thumpPhase;
       this.thumpPhase += dt * 2.55;
       const beat = Math.floor(this.thumpPhase);
@@ -9246,6 +9341,12 @@ export class KuroCatEngine3D {
     const privacyCover = smoothstep(0.05, 0.92, this.privacyClose) * peekCalm;
     const updatePaw = (paw: PawTrack3D, isLeft: boolean) => {
       const activeForPrivacy = this.privacyClose > 0.05 && peek < 0.25;
+      const activeForGroundPound =
+        !activeForPrivacy &&
+        this.groundPoundPose.active &&
+        scruff < 0.12 &&
+        peek < 0.25 &&
+        !this.treatActive;
       const activeForTreat =
         !activeForPrivacy &&
         scruff < 0.12 &&
@@ -9314,6 +9415,7 @@ export class KuroCatEngine3D {
 
       const wantTuck =
         !activeForPrivacy &&
+        !activeForGroundPound &&
         !activeForTreat &&
         !activeForMouse &&
         !activeForKey &&
@@ -9345,6 +9447,21 @@ export class KuroCatEngine3D {
         this.tmpV1.set(ex - paw.side * shyBob * 0.35, ey + shyBob, ez + shyBob * 0.25);
         this.tmpV1.applyMatrix4(this.headMount.matrixWorld);
         paw.pos.lerp(this.tmpV1, approach(20, dt));
+        paw.spring.x.copy(paw.pos);
+        paw.spring.v.set(0, 0, 0);
+        paw.last.copy(paw.pos);
+        return;
+      }
+
+      if (activeForGroundPound) {
+        const lift = this.groundPoundPose.pawLift;
+        this.tmpV1.set(
+          this.homePos.x + paw.side * (0.34 + lift * 0.26),
+          0.20 + lift * 0.80 + this.groundPoundPose.hop * 0.05,
+          this.homePos.z + 0.92 + lift * 0.14,
+        );
+        // Direct sampling makes the double-paw contact land exactly on the shared audio beat.
+        paw.pos.copy(this.tmpV1);
         paw.spring.x.copy(paw.pos);
         paw.spring.v.set(0, 0, 0);
         paw.last.copy(paw.pos);

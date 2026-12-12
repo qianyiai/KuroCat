@@ -1479,7 +1479,7 @@ function syncUI(): void {
   }
   const macModPrefix = isMacPlatform() ? '⌥⇧' : 'Alt+Shift+';
   if (emotionHotkeysKbdEl) {
-    emotionHotkeysKbdEl.textContent = `${macModPrefix}1~6`;
+    emotionHotkeysKbdEl.textContent = `${macModPrefix}1~7`;
   }
   document.querySelectorAll<HTMLButtonElement>('[data-emotion]').forEach((btn) => {
     const key = btn.dataset.hotkey;

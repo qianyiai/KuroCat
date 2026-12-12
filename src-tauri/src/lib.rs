@@ -4112,6 +4112,7 @@ async fn trigger_pet_emotion(app: AppHandle, emotion: String) {
     let clean = match emotion.trim().to_ascii_lowercase().as_str() {
         "happy" | "pet" => "happy",
         "angry" | "cross" => "angry",
+        "ground_pound" | "ground-pound" | "laowu" | "lao_wu" => "ground_pound",
         "boop" | "sneeze" => "boop",
         "chin" | "heart" | "hearts" => "chin",
         "dizzy" => "dizzy",

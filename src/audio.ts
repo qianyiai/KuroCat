@@ -65,6 +65,7 @@ class CatAudio {
   private tailYowlDecodePromise: Promise<void> | null = null;
   private tailYowlDecodeFailedCtx: AudioContext | null = null;
   private tailYowlDecodeRetryAfterMs = 0;
+  private tailYowlPrewarmTimer: number | null = null;
   private tailYowlSource: AudioBufferSourceNode | null = null;
   private tailYowlGain: GainNode | null = null;
   private yowlBuffer: AudioBuffer | null = null;
@@ -783,6 +784,15 @@ class CatAudio {
     return ctx;
   }
 
+  private getEffectContext(): AudioContext | null {
+    if (!this.enabled || this.isEffectivelyMuted()) return null;
+    const ctx = this.ensureAudioContext();
+    if (!ctx || !Number.isFinite(ctx.currentTime)) return null;
+    this.safeResume(ctx);
+    this.touchAudioActivity();
+    return ctx;
+  }
+
   private getTypingContext(): AudioContext | null {
     if (!this.typingSoundEnabled || this.isEffectivelyMuted()) return null;
     const ctx = this.ensureAudioContext();
@@ -1231,12 +1241,36 @@ class CatAudio {
     startNow();
   }
 
+  /** Warm the tiny shared recording shortly after startup, outside any visible interaction. */
+  public prewarmTailYowlWhenIdle(): void {
+    if (
+      this.tailYowlPrewarmTimer !== null ||
+      this.tailYowlBuffer ||
+      !this.enabled ||
+      this.isEffectivelyMuted() ||
+      typeof window === 'undefined'
+    ) {
+      return;
+    }
+    this.tailYowlPrewarmTimer = window.setTimeout(() => {
+      this.tailYowlPrewarmTimer = null;
+      if (!this.enabled || this.isEffectivelyMuted() || document.hidden) return;
+      this.prewarmTailYowl();
+    }, 450);
+  }
+
+  /** Decode the shared "老吴~" recording before a choreographed action needs sample-accurate playback. */
+  public prewarmTailYowl(): void {
+    const ctx = this.getEffectContext();
+    if (ctx) this.prewarmTailPokeYowlBuffer(ctx);
+  }
+
   /**
    * Grumpy "老吴~" cat yowl when tail is poked (escalated = true), falling back to a quick
    * synthesized flick chirp if audio decoding is unavailable or non-escalated.
    */
   public playTailFlick(escalated = false, onYowlStart?: () => void): void {
-    const ctx = this.getReadyContext();
+    const ctx = this.getEffectContext();
     if (!ctx) return;
 
     try {
@@ -1293,7 +1327,7 @@ class CatAudio {
    * Soft mochi "boing" thump on scruff landing!
    */
   public playSoftLand(): void {
-    const ctx = this.getReadyContext();
+    const ctx = this.getEffectContext();
     if (!ctx) return;
 
     try {
