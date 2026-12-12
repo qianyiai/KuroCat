@@ -1,6 +1,7 @@
 import './style.css';
 import { syncDeskOptions } from './deskOptions';
 import { invoke } from '@tauri-apps/api/core';
+import { copyTextToClipboard } from './clipboardText';
 import { listen } from '@tauri-apps/api/event';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './tailKeyTypes';
 import { DEFAULT_BUILTIN_CATS, isNonCatBreedId, type CatSkinConfig } from './catSkins';
@@ -1859,26 +1860,10 @@ async function applyAutostartMode(nextAutostart: boolean, nextAdmin: boolean): P
   }
 }
 
-async function copyText(text: string): Promise<void> {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  ta.style.position = 'fixed';
-  ta.style.opacity = '0';
-  document.body.appendChild(ta);
-  ta.select();
-  document.execCommand('copy');
-  document.body.removeChild(ta);
-}
-
 async function copyMcpConfig(): Promise<void> {
   const hint = document.getElementById('mcp-copy-hint');
   try {
-    const jsonText = await invoke<string>('get_mcp_config');
-    await copyText(jsonText);
+    await copyTextToClipboard(invoke<string>('get_mcp_config'));
     if (hint) {
       hint.textContent = t('menu.copied_hint');
       hint.classList.add('copied');
@@ -1895,8 +1880,7 @@ async function copyMcpConfig(): Promise<void> {
 async function copyAgentHooksConfig(): Promise<void> {
   const hint = document.getElementById('hooks-copy-hint');
   try {
-    const jsonText = await invoke<string>('get_agent_hooks_config');
-    await copyText(jsonText);
+    await copyTextToClipboard(invoke<string>('get_agent_hooks_config'));
     if (hint) {
       hint.textContent = t('menu.copied_hint');
       hint.classList.add('copied');
@@ -1913,11 +1897,14 @@ async function copyAgentHooksConfig(): Promise<void> {
 async function copyObsUrl(): Promise<void> {
   const hint = document.getElementById('obs-copy-hint');
   try {
-    if (!settings.obsEnabled) {
-      await applySettingsPatch({ obsEnabled: true });
-    }
-    const url = await invoke<string>('get_obs_url');
-    await copyText(url);
+    await copyTextToClipboard(
+      (async () => {
+        if (!settings.obsEnabled) {
+          await applySettingsPatch({ obsEnabled: true });
+        }
+        return invoke<string>('get_obs_url');
+      })(),
+    );
     if (hint) {
       hint.textContent = t('menu.copied_hint');
       hint.classList.add('copied');
@@ -2463,19 +2450,7 @@ async function bootstrap(): Promise<void> {
                 }, 2600);
               })
               .catch(() => {
-                const copyPromise = navigator.clipboard?.writeText
-                  ? navigator.clipboard.writeText(cmd)
-                  : Promise.resolve().then(() => {
-                      const ta = document.createElement('textarea');
-                      ta.value = cmd;
-                      ta.style.position = 'fixed';
-                      ta.style.opacity = '0';
-                      document.body.appendChild(ta);
-                      ta.select();
-                      document.execCommand('copy');
-                      document.body.removeChild(ta);
-                    });
-                void copyPromise
+                void copyTextToClipboard(cmd)
                   .then(() => {
                     if (label) label.textContent = `${t('toast.wayland_grant_denied')} (${cmd})`;
                   })

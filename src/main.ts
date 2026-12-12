@@ -2,6 +2,7 @@ import './pet.css';
 import type { PadPoint } from './trackpad';
 import { syncDeskOptions } from './deskOptions';
 import { invoke } from '@tauri-apps/api/core';
+import { copyTextToClipboard } from './clipboardText';
 import { emit, listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
@@ -4003,19 +4004,7 @@ async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
 async function copyMcpConfig(): Promise<void> {
   const hint = document.getElementById('mcp-copy-hint');
   try {
-    const jsonText = await invoke<string>('get_mcp_config');
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(jsonText);
-    } else {
-      const ta = document.createElement('textarea');
-      ta.value = jsonText;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-    }
+    await copyTextToClipboard(invoke<string>('get_mcp_config'));
     if (hint) {
       hint.textContent = t('menu.copied_hint');
       hint.classList.add('copied');
@@ -4032,19 +4021,7 @@ async function copyMcpConfig(): Promise<void> {
 async function copyAgentHooksConfig(): Promise<void> {
   const hint = document.getElementById('hooks-copy-hint');
   try {
-    const jsonText = await invoke<string>('get_agent_hooks_config');
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(jsonText);
-    } else {
-      const ta = document.createElement('textarea');
-      ta.value = jsonText;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-    }
+    await copyTextToClipboard(invoke<string>('get_agent_hooks_config'));
     if (hint) {
       hint.textContent = t('menu.copied_hint');
       hint.classList.add('copied');
@@ -4161,21 +4138,6 @@ async function grantWaylandInputAccess(): Promise<void> {
     autoHideMs: 6500,
     kind: 'transient',
   });
-}
-
-async function copyTextToClipboard(text: string): Promise<void> {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  ta.style.position = 'fixed';
-  ta.style.opacity = '0';
-  document.body.appendChild(ta);
-  ta.select();
-  document.execCommand('copy');
-  document.body.removeChild(ta);
 }
 
 function getUpdateNotesList(info: UpdateInfo | null): string[] {
