@@ -1,3 +1,5 @@
+import { eyeForSide } from './musicExpression';
+import { silent, type Singer } from './musicMode';
 import {
   KEYBOARD_LAYOUTS,
   getKeyboardLayout,
@@ -533,7 +535,76 @@ export class KuroCatEngine {
     }
   }
 
+  private singer: Singer | null = null;
+  private songFrame = silent;
+
+  public setSinging(singer: Singer | null): void {
+    if (this.singer === singer) return;
+    this.singer = singer;
+    this.songFrame = silent;
+    this.wakeCat();
+  }
+
+  private drawSingingMouth(ctx: CanvasRenderingContext2D, x: number, y = 19): void {
+    const pose = this.songFrame.pose;
+    if (!pose.vocal) return;
+    const o = this.songFrame.mouth;
+    const w = (5.6 - o * 1.4) * pose.mouthWidth, h = 1.2 + o * 6.4 * pose.mouthHeight;
+    ctx.save();
+    ctx.fillStyle = `rgba(244,143,159,${pose.blush * .8})`;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(x + side * 29, 12, 7.0, 3.6, side * -0.13, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (pose.tear > 0) {
+      const tx = x - 29, ty = 6 + 4 * pose.tear;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty - 4);
+      ctx.bezierCurveTo(tx - 6, ty + 4, tx - 2, ty + 8, tx + 1, ty + 6);
+      ctx.bezierCurveTo(tx + 5, ty + 5, tx + 2, ty, tx, ty - 4);
+      ctx.fillStyle = `rgba(151,205,238,${pose.tear})`;
+      ctx.fill();
+    }
+    ctx.fillStyle = '#6d3543';
+    ctx.strokeStyle = '#d598a0';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(x, y, w, h, 0, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.stroke();
+    if (o > 0.3) {
+      ctx.fillStyle = '#ec98a4';
+      ctx.beginPath();
+      ctx.ellipse(x, y + h * 0.5, w * 0.62, h * 0.24, 0, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private drawSingingEye(ctx: CanvasRenderingContext2D, color: string, side: number): boolean {
+    const eye = eyeForSide(this.songFrame.pose, side);
+    if (eye === 'open' || eye === 'soft' || eye === 'focused') {
+      if (eye === 'soft') ctx.scale(1, .55);
+      if (eye === 'focused') {
+        ctx.rotate(-side * .25);
+        ctx.scale(1, .63);
+      }
+      return false; // Paint the cat's own iris, pupil and blink within this transform.
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3.1;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (eye === 'downcast') ctx.rotate(side * .33);
+    ctx.moveTo(-12, 2);
+    ctx.quadraticCurveTo(0, eye === 'smile' ? -10 - this.songFrame.mouth : 7, 12, 2);
+    ctx.stroke();
+    return true;
+  }
+
   public setPrivacyMode(active: boolean): void {
+    if (active) this.songFrame = silent;
     this.wakeAction();
     this.privacyMode = active;
     this.dafeiyu.onPrivacyModeChanged(active);
@@ -3167,6 +3238,7 @@ export class KuroCatEngine {
     const lampPTarget2D = lampPresentWanted2D ? 1 : 0;
     const lampLTarget2D = lampPresentWanted2D && this.nightLampLitTarget ? 1 : 0;
     const hasActiveAction =
+      this.singer !== null ||
       now - this.lastActionAt < ACTION_RENDER_AFTER_MS ||
       pawAnimating ||
       dafeiyuAnimating ||
@@ -3941,7 +4013,7 @@ export class KuroCatEngine {
     const scruffSwingX = this.scruffAmount * this.scruffSwing * 30 * Math.pow(Math.max(0, t - 0.14), 1.3);
     const peekCalm = 1 - Math.max(0, Math.min(1, this.peekAmount));
     const leanX =
-      (this.spineLean * leanAmp + this.typingSway * 25 + this.strikeRock * 10) * shearCurve * peekCalm +
+      (this.spineLean * leanAmp + this.typingSway * 25 + this.strikeRock * 10 + this.songFrame.pose.sway * 14) * shearCurve * peekCalm +
       scruffSwingX;
     const swayDipY = Math.abs(this.typingSway) * 4.0 * shearCurve;
     const sleepSinkY = this.sleepAmount * 16.5 * shearCurve;
@@ -3954,7 +4026,7 @@ export class KuroCatEngine {
       this.stretchAmount * (-9.5 * shearCurve + 8.5 * Math.sin(t * Math.PI));
     const scruffLiftY = Math.min(1, this.scruffAmount) * (-14 + (t - 0.18) * 16);
     const hunchY =
-      (this.typingHunch * 13 + this.bodyBob * 3.2 + breath) * shearCurve +
+      (this.typingHunch * 13 + this.bodyBob * 3.2 + breath + this.songFrame.pose.nod * 12) * shearCurve +
       swayDipY +
       sleepSinkY +
       squashDipY +
@@ -4830,6 +4902,7 @@ export class KuroCatEngine {
         this.heldKeys.size > 0 ||
         this.catTail.heldVks.size > 0);
     const isCatMode = !this.isAnimeSprite2DBreed();
+    this.songFrame = isCatMode && !this.privacyMode && !this.treatActive && this.singer ? this.singer() : silent;
 
     // 1) Alive cat emotional states: sleep (loaf + Zzz), curious (laser-pointer eyes), annoy -> cross (airplane ears + tail desk-thump),
     //    rich idle vignettes (doze, yawn, stretch, groom, knead), scruffed drag, boop, chin scratch & tail poke!
@@ -4993,7 +5066,7 @@ export class KuroCatEngine {
       this.petEnergy >= 0.15 ||
       (this.pad.enabled && this.pad.points.length > 0) ||
       (this.idleAct !== null && ['doze', 'yawn', 'stretch', 'groom', 'knead'].includes(this.idleAct.kind));
-    if (isCatMode && !this.privacyMode && !this.asleep && !blockingSleep && idleMs > sleepAfterMs) {
+    if (isCatMode && !this.singer && !this.privacyMode && !this.asleep && !blockingSleep && idleMs > sleepAfterMs) {
       this.asleep = true;
       this.isCross = false;
       this.idleAct = null;
@@ -5220,6 +5293,7 @@ export class KuroCatEngine {
     }
     if (
       isCatMode &&
+      !this.singer &&
       !this.agentThinking &&
       !this.idleAct &&
       !this.asleep &&
@@ -5570,6 +5644,7 @@ export class KuroCatEngine {
             : 0;
     const thinkTilt = this.thinkAmt > 0.005 ? (0.11 + Math.sin(this.thinkPhase) * 0.03) * this.thinkAmt : 0;
     const desiredHeadTilt =
+      this.songFrame.pose.roll +
       this.typingSway * 0.18 +
       this.typingHunch * (this.strikeRock * 0.065 - 0.02) +
       this.spineLean * 0.085 +
@@ -5646,7 +5721,7 @@ export class KuroCatEngine {
         0.22 * this.stretchAmount -
         0.12 * this.sleepAmount
       : 0;
-    this.earPerkSpring.step(earTarget, dt);
+    this.earPerkSpring.step(earTarget + this.songFrame.pose.ear, dt);
 
     if (this.gamepadActive) {
       this.gpClock += dt;
@@ -8405,7 +8480,7 @@ export class KuroCatEngine {
     const drawOneEar = (sideSign: -1 | 1, twitch: number) => {
       ctx.save();
       ctx.translate(sideSign * (33 + airplaneSpread) + this.faceTurnX * 0.18, -28 + airplaneDrop);
-      ctx.rotate(sideSign * (0.08 - earPerk + twitch));
+      ctx.rotate(sideSign * (0.08 - earPerk + twitch + (sideSign === this.songFrame.pose.side ? this.songFrame.pose.flick : 0)));
       if (isRagdoll) {
         const ragEarGrad = ctx.createLinearGradient(sideSign * 4, -26, sideSign * -6, 16.5);
         ragEarGrad.addColorStop(0.0, '#968579');
@@ -8483,7 +8558,7 @@ export class KuroCatEngine {
       ctx.closePath();
       ctx.fill();
 
-      if (mouthOpen < 0.12) {
+      if (!this.songFrame.pose.vocal && mouthOpen < 0.12) {
         ctx.save();
         ctx.globalAlpha = 1 - mouthOpen / 0.12;
         ctx.strokeStyle = '#2b272a';
@@ -8506,7 +8581,8 @@ export class KuroCatEngine {
       ctx.ellipse(wShift + 30, blushY, 7.8, 4.2, 0.08, 0, Math.PI * 2);
       ctx.fill();
     }
-    this.drawYawnOrLickMouth(ctx, wShift, isRagdoll ? '#473c34' : '#582937');
+    if (this.songFrame.pose.vocal) this.drawSingingMouth(ctx, wShift);
+    else this.drawYawnOrLickMouth(ctx, wShift, isRagdoll ? '#473c34' : '#582937');
 
     // 5) Delicate wispy cheek whiskers adapting to 2.5D head turn
     ctx.strokeStyle = isRagdoll ? '#2e2a2c' : 'rgba(205, 208, 214, 0.54)';
@@ -8921,6 +8997,10 @@ export class KuroCatEngine {
       ctx.save();
       ctx.translate(ex, eyeY);
 
+      if (this.songFrame.pose.vocal && this.drawSingingEye(ctx, isRagdoll ? '#212533' : '#d4f044', idx === 0 ? -1 : 1)) {
+        ctx.restore();
+        continue;
+      }
       if (this.privacyClose > 0.45 || this.sleepAmount > 0.52) {
         ctx.strokeStyle = isRagdoll ? '#212533' : '#d4f044';
         ctx.lineWidth = 2.9;
@@ -12117,7 +12197,7 @@ export class KuroCatEngine {
           ctx.translate(hcx, hcy);
           ctx.rotate(this.headTilt);
           ctx.translate(sideSign * (earMountX + airplaneSpread) + this.faceTurnX * 0.18, earMountY + airplaneDrop);
-          ctx.rotate(sideSign * (baseEarRot + contour.earTilt - earPerk + twitch));
+          ctx.rotate(sideSign * (baseEarRot + contour.earTilt - earPerk + twitch + (sideSign === this.songFrame.pose.side ? this.songFrame.pose.flick : 0)));
           ctx.scale(earScale, earScale);
           appendEarSubpath(sideSign, false);
           ctx.restore();
@@ -12144,7 +12224,7 @@ export class KuroCatEngine {
     const drawCustomEar = (sideSign: -1 | 1, twitch: number) => {
       ctx.save();
       ctx.translate(sideSign * (earMountX + airplaneSpread) + this.faceTurnX * 0.18, earMountY + airplaneDrop);
-      ctx.rotate(sideSign * (baseEarRot + contour.earTilt - earPerk + twitch));
+      ctx.rotate(sideSign * (baseEarRot + contour.earTilt - earPerk + twitch + (sideSign === this.songFrame.pose.side ? this.songFrame.pose.flick : 0)));
       ctx.scale(earScale, earScale);
 
       const earPath = (strokeOnly = false) => {
@@ -12347,7 +12427,7 @@ export class KuroCatEngine {
     // Mouth (supports w / smile / flat / blep / none + mouthScale + mouthOffsetY)
     const mouthBaseY = 16.6 + contour.mouthOffsetY * 7.0;
     const mScale = contour.mouthScale;
-    if (s.mouthColor && contour.mouthShape !== 'none' && customMouthOpen < 0.12) {
+    if (!this.songFrame.pose.vocal && s.mouthColor && contour.mouthShape !== 'none' && customMouthOpen < 0.12) {
       ctx.save();
       ctx.globalAlpha = 1 - customMouthOpen / 0.12;
       ctx.translate(wShift, mouthBaseY);
@@ -12388,7 +12468,8 @@ export class KuroCatEngine {
       }
       ctx.restore();
     }
-    this.drawYawnOrLickMouth(ctx, wShift, s.mouthColor || s.outlineColor || '#3a232b');
+    if (this.songFrame.pose.vocal) this.drawSingingMouth(ctx, wShift, mouthBaseY + 2.4);
+    else this.drawYawnOrLickMouth(ctx, wShift, s.mouthColor || s.outlineColor || '#3a232b');
 
     // Whiskers (whiskerLength = 0 cleanly hides whiskers for non-cat animals!)
     if (contour.whiskerLength > 0.01) {
@@ -12454,6 +12535,10 @@ export class KuroCatEngine {
       ctx.save();
       ctx.translate(eyeXs[idx], eyeY);
 
+      if (this.songFrame.pose.vocal && this.drawSingingEye(ctx, s.squintColor, idx === 0 ? -1 : 1)) {
+        ctx.restore();
+        continue;
+      }
       if (this.privacyClose > 0.45 || this.sleepAmount > 0.52) {
         ctx.strokeStyle = s.squintColor;
         ctx.lineWidth = 2.9;

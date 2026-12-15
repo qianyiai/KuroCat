@@ -2239,9 +2239,8 @@ fn post_loopback_json(port: u16, path: &str, payload: &Value) -> bool {
         return false;
     }
     let _ = stream.flush();
-    let mut drain = [0u8; 256];
-    let _ = stream.read(&mut drain);
-    true
+    let mut status = [0u8; 12];
+    stream.read_exact(&mut status).is_ok() && &status == b"HTTP/1.1 200"
 }
 
 /// CLI entrypoint for `KuroCat --hook` used by Antigravity, Claude Code, WorkBuddy, and Codex hooks.
@@ -2418,6 +2417,73 @@ fn cat_skin_properties_schema() -> Value {
         map.extend(m);
     }
     Value::Object(map)
+}
+
+const MAX_SING_BYTES: usize = 256 * 1024;
+const MAX_LRC_BYTES: usize = 64 * 1024;
+const MAX_YRC_BYTES: usize = 128 * 1024;
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SingEvent {
+    action: String,
+    playing: bool,
+    title: String,
+    artist: String,
+    duration: f64,
+    position: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lrc: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    yrc: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    instrumental: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tags: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bpm: Option<f64>,
+    source: String,
+}
+
+fn parse_sing_event(raw: &Value) -> Result<SingEvent, &'static str> {
+    // MCP batches have a larger transport limit. Enforce the same per-event budget everywhere.
+    if !raw.is_object() || raw.to_string().len() > MAX_SING_BYTES {
+        return Err("Expected a sing event of at most 256 KiB");
+    }
+    let mut ev: SingEvent = serde_json::from_value(raw.clone()).map_err(|_| "Invalid sing fields")?;
+    if raw.get("action").is_none() {
+        ev.action = "sync".into();
+    }
+    if ev.lrc.as_ref().is_some_and(|v| v.len() > MAX_LRC_BYTES)
+        || ev.yrc.as_ref().is_some_and(|v| v.len() > MAX_YRC_BYTES)
+        || ev.tags.as_ref().is_some_and(|v| v.len() > 16)
+    {
+        return Err("Expected at most 64 KiB LRC, 128 KiB YRC and 16 tags");
+    }
+    let label = |s: &str, limit| {
+        let plain: String = s.chars().filter(|c| !c.is_control()).collect();
+        clean_short_text(&plain, limit).unwrap_or_default()
+    };
+    ev.source = label(&ev.source, 64);
+    if ev.action == "stop" {
+        return Ok(SingEvent { action: ev.action, source: ev.source, ..Default::default() });
+    }
+    if ev.action != "sync" || raw.get("playing").is_none() || raw.get("position").is_none()
+        || !(ev.duration > 0.0 && ev.duration <= 86400.0)
+        || !(0.0..=ev.duration).contains(&ev.position)
+        || ev.bpm.is_some_and(|bpm| !(35.0..=240.0).contains(&bpm))
+    {
+        return Err("Expected sync with playing, duration (0..86400 s), position (0..duration) and optional BPM (35..240)");
+    }
+    ev.title = label(&ev.title, 160);
+    ev.artist = label(&ev.artist, 160);
+    if let Some(tags) = &mut ev.tags {
+        *tags = tags.iter().map(|s| label(s, 40)).filter(|s| !s.is_empty()).collect();
+    }
+    for lyrics in [&mut ev.lrc, &mut ev.yrc].into_iter().flatten() {
+        lyrics.retain(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t'));
+    }
+    Ok(ev)
 }
 
 fn tool_definitions() -> Value {
@@ -2612,6 +2678,35 @@ fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "sing_lyrics",
+            "description": "Sync the cat to a local song in seconds. Send LRC or YRC on track change, repeat metadata and position every 2 seconds while playing (expires after 6 seconds). No audio is transferred.",
+            "inputSchema": {
+                "type": "object", "additionalProperties": false,
+                "required": ["playing", "duration", "position"],
+                "properties": {
+                    "playing": { "type": "boolean" },
+                    "title": { "type": "string", "maxLength": 160 },
+                    "artist": { "type": "string", "maxLength": 160 },
+                    "duration": { "type": "number", "exclusiveMinimum": 0, "maximum": 86400 },
+                    "position": { "type": "number", "minimum": 0 },
+                    "lrc": { "type": "string", "maxLength": MAX_LRC_BYTES, "description": "UTF-8, up to 64 KiB" },
+                    "yrc": { "type": "string", "maxLength": MAX_YRC_BYTES, "description": "UTF-8, up to 128 KiB" },
+                    "instrumental": { "type": "boolean" },
+                    "tags": { "type": "array", "maxItems": 16, "items": { "type": "string", "maxLength": 40 } },
+                    "bpm": { "type": "number", "minimum": 35, "maximum": 240 },
+                    "source": { "type": "string", "maxLength": 64 }
+                }
+            }
+        },
+        {
+            "name": "stop_singing",
+            "description": "Clear external singing, optionally only for the named source.",
+            "inputSchema": {
+                "type": "object", "additionalProperties": false,
+                "properties": { "source": { "type": "string", "maxLength": 64 } }
+            }
+        },
+        {
             "name": "get_piano_score_schema",
             "description": "Return the KuroCat 3D Piano score format guide (kurocat-piano-v2 chord+melody auto-arranger JSON & Standard MIDI import workflow) before calling learn_piano_song.",
             "inputSchema": {
@@ -2678,6 +2773,7 @@ fn execute_tool(
     args: &Value,
     on_change: &dyn Fn(),
     on_agent_event: &dyn Fn(AgentCompanionEvent),
+    on_sing: &dyn Fn(SingEvent) -> bool,
 ) -> Value {
     match name {
         "list_cats" => {
@@ -3015,6 +3111,25 @@ fn execute_tool(
                 "event": ev
             }))
         }
+        "sing_lyrics" | "stop_singing" => {
+            if !args.is_object() || args.get("action").is_some() {
+                return err_text("Expected sing tool arguments without action");
+            }
+            let mut payload = args.clone();
+            if name == "stop_singing" {
+                payload["action"] = json!("stop");
+            }
+            match parse_sing_event(&payload) {
+                Err(e) => err_text(e),
+                Ok(ev) => {
+                    if on_sing(ev) {
+                        ok_text(json!({ "status": "dispatched" }))
+                    } else {
+                        err_text("Could not reach the running KuroCat pet")
+                    }
+                }
+            }
+        }
         "get_piano_score_schema" => ok_text(crate::piano_scores::piano_score_schema_guide()),
         "learn_piano_song" => match crate::piano_scores::learn_piano_song_from_mcp(args) {
             Ok((entry, total, play_now)) => {
@@ -3077,6 +3192,7 @@ pub fn handle_jsonrpc(
     req: &Value,
     on_change: &dyn Fn(),
     on_agent_event: &dyn Fn(AgentCompanionEvent),
+    on_sing: &dyn Fn(SingEvent) -> bool,
 ) -> Option<Value> {
     let id = req.get("id").cloned();
     let method = req.get("method").and_then(|m| m.as_str()).unwrap_or("");
@@ -3115,7 +3231,7 @@ pub fn handle_jsonrpc(
         "tools/call" => {
             let tool_name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
             let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-            Ok(execute_tool(tool_name, &args, on_change, on_agent_event))
+            Ok(execute_tool(tool_name, &args, on_change, on_agent_event, on_sing))
         }
         _ => Err((-32601, format!("Method not found: {}", method))),
     };
@@ -3145,6 +3261,11 @@ pub fn run_stdio_mcp() {
         if let Ok(val) = serde_json::to_value(&ev) {
             let _ = post_loopback_json(port, "/agent/event", &val);
         }
+    };
+
+    let forward_sing = |ev: SingEvent| {
+        serde_json::to_value(ev)
+            .is_ok_and(|val| post_loopback_json(load_settings().mcp_port, "/sing/event", &val))
     };
 
     for line_res in stdin.lock().lines() {
@@ -3184,7 +3305,7 @@ pub fn run_stdio_mcp() {
             continue;
         }
 
-        if let Some(resp) = handle_jsonrpc(&parsed, &noop, &forward_agent) {
+        if let Some(resp) = handle_jsonrpc(&parsed, &noop, &forward_agent, &forward_sing) {
             let _ = writeln!(out, "{}", resp);
             let _ = out.flush();
         }
@@ -3192,19 +3313,22 @@ pub fn run_stdio_mcp() {
 }
 
 /// Transport 2: Lightweight loopback-only Streamable HTTP MCP + Agent Hook endpoint
-/// (`http://127.0.0.1:<port>/mcp`, `/hook`, `/agent/event`, `/health`).
-pub fn start_http_mcp_server<F, G>(
+/// (`http://127.0.0.1:<port>/mcp`, `/hook`, `/agent/event`, `/sing/event`, `/health`).
+pub fn start_http_mcp_server<F, G, H>(
     port: u16,
     enabled: Arc<AtomicBool>,
     on_change: F,
     on_agent_event: G,
+    on_sing: H,
 ) where
     F: Fn() + Send + Sync + 'static,
     G: Fn(AgentCompanionEvent) + Send + Sync + 'static,
+    H: Fn(SingEvent) -> bool + Send + Sync + 'static,
 {
     let actual_port = if port == 0 { 27420 } else { port };
     let on_change = Arc::new(on_change);
     let on_agent_event = Arc::new(on_agent_event);
+    let on_sing = Arc::new(on_sing);
     std::thread::spawn(move || {
         let addr = format!("127.0.0.1:{}", actual_port);
         let Ok(listener) = TcpListener::bind(&addr) else {
@@ -3221,9 +3345,10 @@ pub fn start_http_mcp_server<F, G>(
             let flag = enabled.clone();
             let notify = on_change.clone();
             let agent_cb = on_agent_event.clone();
+            let sing_cb = on_sing.clone();
             std::thread::spawn(move || {
                 let _guard = McpConnGuard;
-                handle_http_conn(stream, actual_port, &flag, &*notify, &*agent_cb);
+                handle_http_conn(stream, actual_port, &flag, &*notify, &*agent_cb, &*sing_cb);
             });
         }
     });
@@ -3328,6 +3453,7 @@ fn handle_http_conn(
     enabled: &AtomicBool,
     on_change: &dyn Fn(),
     on_agent_event: &dyn Fn(AgentCompanionEvent),
+    on_sing: &dyn Fn(SingEvent) -> bool,
 ) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let mut reader = BufReader::new(match stream.try_clone() {
@@ -3455,7 +3581,8 @@ fn handle_http_conn(
             "version": SERVER_VERSION,
             "mcpEndpoint": "/mcp",
             "hookEndpoint": "/hook",
-            "agentEventEndpoint": "/agent/event"
+            "agentEventEndpoint": "/agent/event",
+            "singEventEndpoint": "/sing/event"
         })
         .to_string();
         write_http_response(&mut stream, "200 OK", "application/json; charset=utf-8", &body);
@@ -3479,7 +3606,7 @@ fn handle_http_conn(
         return;
     }
 
-    if method == "POST" && (path == "/hook" || path == "/agent/event") {
+    if method == "POST" && matches!(path, "/hook" | "/agent/event" | "/sing/event") {
         if !is_json_content_type(content_type.as_deref()) {
             write_http_response(
                 &mut stream,
@@ -3489,7 +3616,8 @@ fn handle_http_conn(
             );
             return;
         }
-        let buf = match read_http_body(&mut reader, content_length, is_chunked, 512 * 1024) {
+        let limit = if path == "/sing/event" { MAX_SING_BYTES } else { 512 * 1024 };
+        let buf = match read_http_body(&mut reader, content_length, is_chunked, limit) {
             Ok(b) => b,
             Err("too_large") => {
                 write_http_response(
@@ -3514,6 +3642,19 @@ fn handle_http_conn(
                 }
             }
         };
+
+        if path == "/sing/event" {
+            let (status, body) = match parse_sing_event(&parsed) {
+                Ok(ev) => {
+                    let delivered = on_sing(ev);
+                    let status = if delivered { "200 OK" } else { "503 Service Unavailable" };
+                    (status, json!({ "ok": delivered }))
+                }
+                Err(error) => ("400 Bad Request", json!({ "ok": false, "error": error })),
+            };
+            write_http_response(&mut stream, status, "application/json", &body.to_string());
+            return;
+        }
 
         let mut source_q: Option<String> = None;
         let mut session_q: Option<String> = None;
@@ -3617,7 +3758,7 @@ fn handle_http_conn(
         if let Some(arr) = parsed.as_array() {
             let mut responses = Vec::new();
             for item in arr {
-                if let Some(resp) = handle_jsonrpc(item, on_change, on_agent_event) {
+                if let Some(resp) = handle_jsonrpc(item, on_change, on_agent_event, on_sing) {
                     responses.push(resp);
                 }
             }
@@ -3627,7 +3768,7 @@ fn handle_http_conn(
                 let body = serde_json::to_string(&responses).unwrap_or_else(|_| "[]".to_string());
                 write_http_response(&mut stream, "200 OK", "application/json; charset=utf-8", &body);
             }
-        } else if let Some(resp) = handle_jsonrpc(&parsed, on_change, on_agent_event) {
+        } else if let Some(resp) = handle_jsonrpc(&parsed, on_change, on_agent_event, on_sing) {
             let body = resp.to_string();
             write_http_response(&mut stream, "200 OK", "application/json; charset=utf-8", &body);
         } else {
@@ -3640,13 +3781,102 @@ fn handle_http_conn(
         &mut stream,
         "404 Not Found",
         "application/json; charset=utf-8",
-        r#"{"error":"Not found. Use POST /mcp, POST /hook, POST /agent/event, or GET /health"}"#,
+        r#"{"error":"Not found. Use POST /mcp, POST /hook, POST /agent/event, POST /sing/event, or GET /health"}"#,
     );
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sing_event_rejects_invalid_clocks_and_bounds_text() {
+        let mut raw = json!({
+            "playing": true, "position": 1.0, "duration": 30, "bpm": 90,
+            "title": "  A\0   song ", "artist": "🎵".repeat(200), "source": " bridge\n",
+            "tags": [" ", "  soft  "], "lrc": "[00:01]Hi\n[00:02]Meow\0"
+        });
+        let clean = parse_sing_event(&raw).unwrap();
+        assert_eq!(clean.action, "sync");
+        assert_eq!(clean.title, "A song");
+        assert_eq!(clean.source, "bridge");
+        assert_eq!(clean.artist.chars().count(), 160);
+        assert_eq!(clean.tags.unwrap(), ["soft"]);
+        assert_eq!(clean.lrc.unwrap(), "[00:01]Hi\n[00:02]Meow");
+        for (key, bad) in [
+            ("action", json!("play")), ("duration", json!(0)), ("position", json!(31)),
+            ("position", json!(-1)), ("bpm", json!(999)), ("tags", json!(vec!["x"; 17])),
+            ("lrc", json!("x".repeat(MAX_LRC_BYTES + 1))),
+            ("yrc", json!("x".repeat(MAX_YRC_BYTES + 1))),
+        ] {
+            let mut invalid = raw.clone();
+            invalid[key] = bad;
+            assert!(parse_sing_event(&invalid).is_err(), "{key}");
+        }
+        raw["action"] = json!("stop");
+        let stop = parse_sing_event(&raw).unwrap();
+        assert_eq!(stop.action, "stop");
+        assert!(!stop.playing && stop.lrc.is_none() && stop.title.is_empty());
+    }
+
+    #[test]
+    fn sing_tools_share_validation_and_dispatch_only_to_pet() {
+        let events = std::cell::RefCell::new(Vec::new());
+        let call = |name, args| {
+            let req = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call",
+                "params": {"name":name, "arguments":args}});
+            handle_jsonrpc(&req, &|| panic!(), &|_| panic!(), &|ev| {
+                events.borrow_mut().push(ev);
+                true
+            }).unwrap()["result"].clone()
+        };
+        let sync = json!({"playing":true,"duration":10,"position":0,"lrc":"[00:00]Meow"});
+        assert_eq!(call("sing_lyrics", sync)["isError"], false);
+        assert_eq!(call("sing_lyrics", json!({}))["isError"], true);
+        assert_eq!(call("stop_singing", json!({}))["isError"], false);
+        let events = events.borrow();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].lrc.as_deref(), Some("[00:00]Meow"));
+        assert_eq!(events[1].action, "stop");
+    }
+
+    #[test]
+    fn sing_http_requires_local_json_and_rejects_oversize_before_reading() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let count = std::cell::Cell::new(0);
+        let send = |headers: &str, len: usize, body: &str| {
+            let mut client = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            write!(client, "POST /sing/event HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n{headers}\r\nContent-Length: {len}\r\n\r\n{body}").unwrap();
+            let (server, _) = listener.accept().unwrap();
+            handle_http_conn(server, port, &AtomicBool::new(true), &|| panic!(), &|_| panic!(), &|ev| {
+                if count.get() == 0 {
+                    assert_eq!(ev.action, "sync");
+                    assert!(ev.playing);
+                    assert_eq!(ev.title, "Meow");
+                } else {
+                    assert_eq!(ev.action, "stop");
+                }
+                count.set(count.get() + 1);
+                true
+            });
+            let mut resp = String::new();
+            let _ = client.read_to_string(&mut resp);
+            resp
+        };
+        let json = "Content-Type: application/json";
+        let stop = r#"{"action":"stop"}"#;
+        for header in ["Origin: https://example.org", "Host: example.org", "Sec-Fetch-Site: cross-site"] {
+            assert!(send(&format!("{json}\r\n{header}"), 0, "").starts_with("HTTP/1.1 403"));
+        }
+        assert!(send("Content-Type: text/plain", 0, "").starts_with("HTTP/1.1 415"));
+        assert!(send(json, MAX_SING_BYTES + 1, "").starts_with("HTTP/1.1 413"));
+        assert!(send(json, 2, "{}").starts_with("HTTP/1.1 400"));
+        let sync = r#"{"playing":true,"title":" Meow ","duration":60,"position":5}"#;
+        assert!(send(json, sync.len(), sync).starts_with("HTTP/1.1 200"));
+        assert!(send(json, stop.len(), stop).starts_with("HTTP/1.1 200"));
+        assert_eq!(count.get(), 2);
+    }
 
     #[test]
     fn loopback_authority_validation_rejects_spoofing_and_userinfo() {
@@ -3758,7 +3988,7 @@ mod tests {
                 "method": "tools/call",
                 "params": { "name": "update_settings", "arguments": Value::Object(args) }
             });
-            let resp = handle_jsonrpc(&req, &noop, &noop_ev).expect("response expected");
+            let resp = handle_jsonrpc(&req, &noop, &noop_ev, &|_| true).expect("response expected");
             assert_eq!(resp["result"]["isError"], json!(true), "field {field} must be blocked");
         }
 
@@ -3789,11 +4019,14 @@ mod tests {
             let (server_stream, _) = listener.accept().unwrap();
             let noop = || {};
             let noop_ev = |_ev: AgentCompanionEvent| {};
-            handle_http_conn(server_stream, port, &enabled, &noop, &noop_ev);
+            handle_http_conn(server_stream, port, &enabled, &noop, &noop_ev, &|_| true);
             let mut resp = String::new();
             let _ = client.read_to_string(&mut resp);
             resp
         };
+
+        let health = send_raw(&format!("GET /health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n"));
+        assert!(health.contains(r#""singEventEndpoint":"/sing/event""#));
 
         // 1) Cross-origin text/plain simple POST (exact GHSA-rvr5-x7jf-6498 scenario) -> 403, no CORS header
         let body = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"update_settings","arguments":{"obsEnabled":true,"privacyPasswordGuard":false}}}"#;
@@ -4159,7 +4392,7 @@ mod tests {
             "method": "tools/call",
             "params": { "name": "list_cats", "arguments": {} }
         });
-        let resp = handle_jsonrpc(&req, &noop, &noop_ev).expect("response expected");
+        let resp = handle_jsonrpc(&req, &noop, &noop_ev, &|_| true).expect("response expected");
         assert_eq!(resp["result"]["isError"], json!(false));
         let payload: Value =
             serde_json::from_str(resp["result"]["content"][0]["text"].as_str().unwrap())
@@ -4350,7 +4583,7 @@ mod tests {
                 }
             }
         });
-        let resp = handle_jsonrpc(&rpc, &noop, &capture_ev).unwrap();
+        let resp = handle_jsonrpc(&rpc, &noop, &capture_ev, &|_| true).unwrap();
         assert_eq!(resp["result"]["isError"], json!(false));
         let ev_rpc = captured.lock().unwrap().clone().expect("event dispatched");
         assert_eq!(ev_rpc.cost, Some(0.0125));

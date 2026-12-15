@@ -4,6 +4,10 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+fn default_true() -> bool {
+    true
+}
+
 fn default_cat_breed() -> String {
     "black".to_string()
 }
@@ -674,6 +678,8 @@ pub struct AppSettings {
     pub yield_on_fullscreen: bool,
     pub click_through_locked: bool,
     pub show_key_bubbles: bool,
+    #[serde(default = "default_true")]
+    pub show_lyrics: bool,
     pub sound_enabled: bool,
     #[serde(default)]
     pub idle_purr_enabled: bool,
@@ -782,6 +788,7 @@ impl Default for AppSettings {
             yield_on_fullscreen: false,
             click_through_locked: false,
             show_key_bubbles: true,
+            show_lyrics: true,
             sound_enabled: true,
             idle_purr_enabled: false,
             typing_sound_enabled: false,
@@ -1223,6 +1230,18 @@ pub fn create_desktop_shortcut() -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lyric_bubble_defaults_on_for_existing_profiles_and_round_trips_off() {
+        let mut raw = serde_json::to_value(AppSettings::default()).unwrap();
+        assert_eq!(raw["showLyrics"], true);
+        raw.as_object_mut().unwrap().remove("showLyrics");
+        let mut legacy: AppSettings = serde_json::from_value(raw).unwrap();
+        assert!(legacy.show_lyrics);
+        legacy.show_lyrics = false;
+        let saved = serde_json::to_value(legacy).unwrap();
+        assert!(!serde_json::from_value::<AppSettings>(saved).unwrap().show_lyrics);
+    }
 
     #[test]
     fn tail_key_mode_normalizes_safely() {

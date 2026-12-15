@@ -3689,6 +3689,33 @@ html.win7-ulw-mode .floating-side-menu.scheme-a-menu {
   display: none;
 }
 
+#tile-mode-sing .interact-tile-main { text-align: start; }
+.sing-demo,
+.sing-controls button {
+  background: rgba(212, 240, 68, 0.12);
+  border: 1px solid rgba(212, 240, 68, 0.3);
+  color: #d4f044;
+  border-radius: 8px;
+  font-size: 11px; font-weight: 600; line-height: 1.3;
+  font-family: inherit;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+.sing-demo { margin: 6px; max-width: 48%; }
+.sing-controls button { flex: 1 auto; font-size: 11px; }
+.sing-controls button:disabled { opacity: 0.5; cursor: default; }
+.sing-demo:hover,
+.sing-controls button:enabled:hover { background: #d4f044; color: #14170c; }
+.sing-status,
+.sing-controls { display: flex; align-items: center; gap: 6px; }
+.sing-status { justify-content: space-between; font-size: 12px; }
+#sing-track,
+#sing-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sing-time { flex-shrink: 0; font: 11px monospace; }
+#sing-progress { display: block; width: 100%; height: 5px; margin: 5px 0; accent-color: #d4f044; }
+#sing-line { margin-bottom: 8px; color: #fffbf2; font-size: 12px; }
+.sing-hint { font-size: 11px; line-height: 1.4; color: #abb4c2; margin: 6px 0; }
+
 .wardrobe-entry-card {
   padding: 9px 10px;
 }

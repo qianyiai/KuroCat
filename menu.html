@@ -1012,6 +1012,37 @@
                 </div>
               </div>
             </section>
+            <div class="interact-mode-tile interact-mode-tile-wide" id="tile-mode-sing">
+              <button class="interact-tile-main" data-collapse-toggle="sing" type="button" aria-expanded="false" aria-controls="sing-card">
+                <span class="interact-tile-icon" aria-hidden="true">🎙️</span>
+                <span class="interact-tile-text">
+                  <span class="interact-tile-title" data-i18n="menu.sing_title">Sing-Along</span>
+                  <span class="interact-tile-sub" id="sing-sub"></span>
+                </span>
+              </button>
+              <button class="sing-demo" id="sing-demo" type="button" data-i18n="menu.sing_demo">Demo Sing-Along</button>
+            </div>
+            <section class="menu-card collapsible-section interact-inline-drawer is-collapsed" id="sing-card" data-collapse-card="sing">
+              <div class="section-collapse-body">
+                <div class="sing-status">
+                  <strong id="sing-track" dir="auto"></strong>
+                  <span id="sing-time" dir="ltr"></span>
+                </div>
+                <progress id="sing-progress" max="1" value="0" aria-labelledby="sing-track"></progress>
+                <div id="sing-line" dir="auto"></div>
+                <div class="sing-controls">
+                  <button type="button" id="sing-load" data-i18n="menu.sing_load">Open files</button>
+                  <input id="sing-files" type="file" hidden multiple accept=".lrc,.yrc,.mp3,.wav,.m4a,.ogg,.flac,audio/*">
+                  <button type="button" id="sing-play" disabled data-i18n="menu.sing_play">Play</button>
+                  <button type="button" id="sing-stop" disabled data-i18n="menu.sing_stop">Stop</button>
+                </div>
+                <div class="sing-hint" data-i18n="menu.sing_hint"></div>
+                <button class="toggle-row" data-action="toggle-lyrics" type="button" role="switch" aria-checked="true" id="sw-lyrics">
+                  <span class="toggle-label" data-i18n="menu.sing_lyrics">Lyric bubble</span>
+                  <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+                </button>
+              </div>
+            </section>
           </div>
 
           <!-- Installed Skills Tiles (auto-hidden when 0 skills installed; matches Fishing/Treat tile UI) -->

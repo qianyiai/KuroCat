@@ -138,6 +138,13 @@
         color: #ff9c9c;
       }
       /* 多会话气泡栈：以猫头/贴边猫头上方为底锚，新增任务向上堆叠，避免遮挡猫咪 */
+      #lyric-bubble {
+        position: fixed;
+        bottom: var(--lyric-bottom, 80vh);
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 8;
+      }
       .agent-bubble-stack {
         position: fixed;
         bottom: var(--agent-bubble-bottom, calc(100vh - 56px));
@@ -321,6 +328,10 @@
         aria-label="Close KuroCat Live"
         title="关闭直播采集窗口"
       >×</button>
+    </div>
+    <div id="lyric-bubble" class="lyric-bubble" hidden>
+      <span id="lyric-text" dir="auto"></span>
+      <span id="singing-notes" aria-hidden="true"><i>♫</i><i>♪</i></span>
     </div>
     <div id="agent-bubble" class="agent-bubble-stack hidden" role="status" aria-live="polite"></div>
     <script type="module" src="/src/obsMain.ts"></script>

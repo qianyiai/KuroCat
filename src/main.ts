@@ -1,3 +1,4 @@
+import { MusicPlayer } from './musicPlayer';
 import './pet.css';
 import { copyTextToClipboard as copyPlainTextToClipboard } from './clipboardText';
 import type { PadPoint } from './trackpad';
@@ -161,6 +162,7 @@ interface AppSettings {
   yieldOnFullscreen?: boolean;
   clickThroughLocked: boolean;
   showKeyBubbles: boolean;
+  showLyrics?: boolean;
   soundEnabled: boolean;
   idlePurrEnabled?: boolean;
   typingSoundEnabled?: boolean;
@@ -324,6 +326,7 @@ let settings: AppSettings = {
   yieldOnFullscreen: false,
   clickThroughLocked: false,
   showKeyBubbles: true,
+  showLyrics: true,
   soundEnabled: true,
   idlePurrEnabled: false,
   typingSoundEnabled: false,
@@ -4419,6 +4422,29 @@ let gpuEcoActive = false;
 let tabletActive = false;
 let gamepadActive = false;
 
+const music = new MusicPlayer({
+  target: () => {
+    syncStageArbiterState();
+    if (stageArbiter.hasClaimAtOrAbove(STAGE_PRIORITY.EXCLUSIVE) ||
+        isNonCatBreedId(settings.catBreed) || isActiveOpenCharacter()) return null;
+    return active3d && engine3d ? engine3d : engine;
+  },
+  privacy: () => privacyActive,
+  showLyrics: () => settings.showLyrics !== false,
+  mirror: () => isTauriRuntime && Boolean(settings.obsEnabled || settings.liveCaptureEnabled),
+  preview: visible => { settings.showLyrics = visible; },
+  layout: () => {
+    scheduleAgentBubbleLayout();
+    requestAnimationFrame(() => syncWin7OverlayFn?.(false));
+  },
+  onChange: () => {
+    if (settings.headphoneMode !== 'auto') return;
+    if (active3d) syncEngine3DState();
+    else syncEngine2DState();
+    scheduleAgentBubbleLayout();
+  },
+});
+
 const MIN_BUBBLE_STAGE_W_LOG = 280;
 
 type BubbleHeadroomInsets = {
@@ -4738,7 +4764,9 @@ function applyAgentBubbleStackPosition(): {
       skillDockEl.parentElement === overheadStackEl &&
       !skillDockEl.classList.contains('hidden'),
   );
+  const lyricVisible = !privacyActive && music.visible;
   const visible =
+    lyricVisible ||
     agentVisible ||
     skillVisible ||
     companionVisible ||
@@ -4748,11 +4776,11 @@ function applyAgentBubbleStackPosition(): {
 
   // Speech-bubble tail triangle only appears when that speech bubble is the lowest visible item in the stack
   if (companionBubbleEl) {
-    companionBubbleEl.dataset.stacked = agentVisible || skillVisible || dockInOverheadVisible ? 'above' : 'solo';
+    companionBubbleEl.dataset.stacked = lyricVisible || agentVisible || skillVisible || dockInOverheadVisible ? 'above' : 'solo';
   }
   if (santaHatBubbleEl) {
     santaHatBubbleEl.dataset.stacked =
-      agentVisible || skillVisible || companionVisible || dockInOverheadVisible ? 'above' : 'solo';
+      lyricVisible || agentVisible || skillVisible || companionVisible || dockInOverheadVisible ? 'above' : 'solo';
   }
 
   if (overheadStackEl) {
@@ -4761,7 +4789,7 @@ function applyAgentBubbleStackPosition(): {
 
   const lowestHasTail =
     !dockInOverheadVisible && !agentVisible && !skillVisible && (companionVisible || santaVisible);
-  const tailPx = lowestHasTail ? 6 : 0;
+  const tailPx = lyricVisible ? 12 : lowestHasTail ? 6 : 0;
   const currentRenderedStackH = visible && overheadStackEl ? Math.ceil(overheadStackEl.offsetHeight) : 0;
   const currentAgentRenderedH =
     agentVisible && agentBubbleEl ? Math.ceil(agentBubbleEl.offsetHeight) : 0;
@@ -4865,7 +4893,9 @@ function applyAgentBubbleStackPosition(): {
   // Clamp bottom against the actual window height so even when parked at the top bezel of the
   // monitor (where native headroom expansion clamps to work_area.top), the top pill never clips.
   const effectiveWinH = Math.max(stageH, window.innerHeight, stageH + appliedBubbleHeadroomLog);
-  const maxSafeBottom = Math.max(0, Math.floor(effectiveWinH - totalStackH - topMargin));
+  // The lyric tail hangs below the box. Its height is already in desiredWithTail.
+  const stackAboveBottom = lyricVisible ? measuredStackH : totalStackH;
+  const maxSafeBottom = Math.max(0, Math.floor(effectiveWinH - stackAboveBottom - topMargin));
   const desiredWithTail = effectiveDesiredBottomPx + tailPx;
   const baseBottom = visible
     ? Math.min(desiredWithTail, maxSafeBottom)
@@ -5542,7 +5572,7 @@ function shouldWearHeadphonesNow(): boolean {
       : 'off';
   if (hm === 'on') return true;
   if (hm === 'off') return false;
-  return gameActive || gamepadActive;
+  return gameActive || gamepadActive || music.active;
 }
 
 function shouldUseTabletNow(): boolean {
@@ -6588,6 +6618,7 @@ function syncMenuUI(): void {
     };
     setCheck('chk-privacy', settings.privacyPasswordGuard !== false);
     setCheck('chk-bubbles', settings.showKeyBubbles);
+    setCheck('chk-lyrics', settings.showLyrics !== false);
     setCheck('chk-lock', settings.clickThroughLocked);
     setCheck('chk-sound', settings.soundEnabled);
     setCheck('chk-idle-purr', Boolean(settings.idlePurrEnabled));
@@ -6863,6 +6894,8 @@ function syncMenuUI(): void {
   if (!sliderDragging) {
     engine?.setRenderScale(settings.scale);
   }
+  music.setVolume(normalizeVolume(settings.soundVolume), Boolean(settings.soundMuted));
+  music.refresh();
   catAudio.setMasterVolume(normalizeVolume(settings.soundVolume));
   catAudio.setMuted(Boolean(settings.soundMuted));
   cafeController?.syncAudioSettings();
@@ -8357,6 +8390,7 @@ async function bootstrap(): Promise<void> {
 
   await listen<{ volume?: number; muted?: boolean }>('kuro-volume-preview', (ev) => {
     if (!ev.payload) return;
+    music.setVolume(normalizeVolume(ev.payload.volume ?? settings.soundVolume), Boolean(ev.payload.muted ?? settings.soundMuted));
     if (typeof ev.payload.volume === 'number' && Number.isFinite(ev.payload.volume)) {
       catAudio.setMasterVolume(normalizeVolume(ev.payload.volume));
     }
@@ -8772,6 +8806,7 @@ async function bootstrap(): Promise<void> {
 
   await listen<boolean>('kuro-privacy', (ev) => {
     privacyActive = Boolean(ev.payload);
+    music.refresh();
     if (privacyActive) {
       exclusiveModeLaunchSeq += 1;
       setHoverFadeState(false, true);
@@ -10222,6 +10257,15 @@ async function bootstrap(): Promise<void> {
       case 'toggle-privacy':
         void applySettingsPatch({ privacyPasswordGuard: !(settings.privacyPasswordGuard !== false) });
         break;
+      case 'sing-demo':
+        music.command({ type: 'demo' });
+        break;
+      case 'sing-stop':
+        music.command({ type: 'stop' });
+        break;
+      case 'toggle-lyrics':
+        void applySettingsPatch({ showLyrics: settings.showLyrics === false });
+        break;
       case 'toggle-bubbles':
         void applySettingsPatch({ showKeyBubbles: !settings.showKeyBubbles });
         break;
@@ -10387,6 +10431,17 @@ async function bootstrap(): Promise<void> {
         if (updateToastEl && !updateToastEl.classList.contains('hidden')) {
           const isCard = updateToastEl.classList.contains('has-notes');
           pushElementOverlayRect(updateToastEl, isCard ? 14 : 999);
+        }
+        const lyric = document.getElementById('lyric-bubble');
+        if (lyric && music.visible && !privacyActive) {
+          pushElementOverlayRect(lyric, 18);
+          // The Win7 overlay accepts rectangles only. Include the tapered CSS tail in its clip.
+          const box = lyric.getBoundingClientRect();
+          const x = box.left + 2 + (box.width - 4) * 0.49;
+          for (let y = 0; y < 10; y += 2) {
+            rects.push(Math.floor((x - 7 + y / 4) * dpr), Math.floor((box.bottom + y) * dpr),
+              Math.ceil((x + 6 - y) * dpr), Math.ceil((box.bottom + y + 2) * dpr), 0);
+          }
         }
         if (agentBubbleEl && !agentBubbleEl.classList.contains('hidden')) {
           const pills = agentBubbleEl.querySelectorAll<HTMLElement>('.agent-bubble');
@@ -10781,4 +10836,5 @@ async function bootstrap(): Promise<void> {
   }
 }
 
+void music.connect();
 void bootstrap();

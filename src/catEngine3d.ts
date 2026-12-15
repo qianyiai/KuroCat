@@ -1,3 +1,5 @@
+import { eyeForSide } from './musicExpression';
+import { silent, type Singer } from './musicMode';
 import * as THREE from 'three';
 import {
   isNonCatBreedId,
@@ -1441,6 +1443,21 @@ export class KuroCatEngine3D {
   private eyePatchRx = EYE_MAX_RX;
   private eyePatchRy = EYE_MAX_RY;
   private noseBaseY = -0.042;
+  private readonly tear = new THREE.Mesh(new THREE.ShapeGeometry((() => {
+    const drop = new THREE.Shape();
+    drop.moveTo(0, .045);
+    drop.bezierCurveTo(-.01, .016, -.043, -.013, -.025, -.037);
+    drop.bezierCurveTo(.013, -.076, .055, -.030, .023, .008);
+    drop.quadraticCurveTo(.008, .027, 0, .045);
+    return drop;
+  })()), new THREE.MeshBasicMaterial({ color: '#a6daf5', transparent: true, depthWrite: false }));
+
+  private readonly singingMouth = new THREE.Group();
+  private readonly openLip = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: '#df959e' }));
+  private readonly mouthInside = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: '#633545' }));
+  private readonly tongue = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ color: '#ef9ba9' }));
+
+  private singer: Singer | null = null;
   private mouthEnabled = true;
   private whiskerMesh!: THREE.Mesh;
   private eyebrowMesh!: THREE.Mesh;
@@ -1505,6 +1522,7 @@ export class KuroCatEngine3D {
     squintSlitTube: TaperTube3D;
     happyArc: THREE.Mesh;
     happyArcTube: TaperTube3D;
+    downcastArc: TaperTube3D;
     blush: THREE.Mesh;
   }> = [];
   private readonly faceGroup = new THREE.Group();
@@ -2333,7 +2351,9 @@ export class KuroCatEngine3D {
       blush.renderOrder = 9;
       blush.visible = false;
 
-      this.headMount.add(blush, eyeMesh, closedArc.mesh, squintSlit.mesh, happyArc.mesh);
+      const downcastArc = new TaperTube3D(18, 6, this.lidArcMat, 14);
+      downcastArc.mesh.visible = false;
+      this.headMount.add(blush, eyeMesh, closedArc.mesh, squintSlit.mesh, happyArc.mesh, downcastArc.mesh);
       this.eyes.push({
         s,
         mesh: eyeMesh,
@@ -2344,6 +2364,7 @@ export class KuroCatEngine3D {
         squintSlitTube: squintSlit,
         happyArc: happyArc.mesh,
         happyArcTube: happyArc,
+        downcastArc,
         blush,
       });
     }
@@ -2383,6 +2404,13 @@ export class KuroCatEngine3D {
       this.blepMesh.visible = false;
 
       this.faceGroup.add(this.noseMesh, this.mouthTube.mesh, this.blepMesh);
+      this.mouthInside.position.z = 0.002;
+      this.mouthInside.scale.set(0.82, 0.78, 1);
+      this.tongue.position.set(0, -0.42, 0.004);
+      this.tongue.scale.set(0.54, 0.24, 1);
+      this.singingMouth.add(this.openLip, this.mouthInside, this.tongue);
+      this.singingMouth.visible = this.tear.visible = false;
+      this.headMount.add(this.singingMouth, this.tear);
       this.headMount.add(this.faceGroup);
 
       // 8a) Expressive 3D Yawn Mouth (cat "ω" upper lip anchored strictly BELOW nose + soft rounded jaw & nested pink tongue!)
@@ -3672,6 +3700,18 @@ export class KuroCatEngine3D {
         (t) => 0.011 + 0.004 * Math.sin(t * Math.PI),
       );
 
+      e.downcastArc.update(
+        (u, out) => {
+          const x = lx + mix(-arcHalf, arcHalf, u);
+          const y = ly - (e.s * (u - 0.5) * 0.089 + 0.032 * Math.sin(Math.PI * u)) * eScale;
+          out.set(x, y, this.surfaceZ(x, y) + 0.031);
+        },
+        (u) => 0.010 + 0.006 * Math.sin(Math.PI * u),
+      );
+      if (e.s < 0) {
+        const tx = lx - 0.05;
+        this.tear.position.set(tx, ly - 0.13, this.surfaceZ(tx, ly - 0.13) + 0.05);
+      }
       const happyHalf = 0.128 * eScale;
       e.happyArcTube.update(
         (t, out) => {
@@ -3695,6 +3735,7 @@ export class KuroCatEngine3D {
     const mouthAnchorY = -0.092 - contour.mouthOffsetY * 0.048;
     const yawnZ = Math.max(this.surfaceZ(0, mouthAnchorY), this.surfaceZ(0, mouthAnchorY - 0.06)) + 0.030;
     this.yawnGroup.position.set(0, mouthAnchorY, yawnZ);
+    this.singingMouth.position.set(0, mouthAnchorY - 0.025, yawnZ + 0.025);
     this.yowlGroup.position.set(0, mouthAnchorY, yawnZ + 0.001);
     this.lickTongueMesh.position.set(0, -0.112, this.surfaceZ(0, -0.112) + 0.032);
     this.updateMouthTube(contour.mouthShape, contour.mouthScale, NY, contour.mouthOffsetY);
@@ -4433,6 +4474,7 @@ export class KuroCatEngine3D {
 
     // Sleep particles continue drawing at the idle rate.
     const busy =
+      this.singer !== null ||
       this.elapsed - this.lastInput < 3.0 ||
       this.elapsed - this.cursorActiveAt < 2.8 ||
       this.isCross ||
@@ -5852,7 +5894,16 @@ export class KuroCatEngine3D {
     }
   }
 
+  public setSinging(singer: Singer | null): void {
+    if (this.singer === singer) return;
+    this.singer = singer;
+    this.singingMouth.visible = this.tear.visible = false;
+    this.idleAct = null;
+    this.wake();
+  }
+
   public setPrivacyMode(active: boolean): void {
+    if (active) this.singingMouth.visible = this.tear.visible = false;
     this.privacyMode = active;
     this.desk.syncPrivacyLabel(this.currentSkin?.id === 'dafeiyu');
     if (active) {
@@ -8650,7 +8701,7 @@ export class KuroCatEngine3D {
       this.stopKnittingInternal(false);
     }
 
-    if (!this.asleep && !this.knittingActive && !this.privacyMode && !blockingSleep) {
+    if (!this.singer && !this.asleep && !this.knittingActive && !this.privacyMode && !blockingSleep) {
       const unfinished =
         !this.knittingPersisted.santaHatUnlocked || !this.knittingPersisted.christmasScarfUnlocked;
       const canKnit =
@@ -8816,6 +8867,7 @@ export class KuroCatEngine3D {
     if (this.idleAct && t > this.idleAct.t0 + this.idleAct.dur) this.idleAct = null;
     if (
       !isNaiwa &&
+      !this.singer &&
       !this.agentThinking &&
       !this.idleAct &&
       !this.asleep &&
@@ -9176,6 +9228,9 @@ export class KuroCatEngine3D {
       this.thinkPhase = (this.thinkPhase + dt * 1.45) % (Math.PI * 2);
     }
 
+    const { pose: music, mouth: opening } =
+      this.singer && !isNaiwa && !this.activeCustomAdapter && !this.privacyMode && !this.treatActive && !this.externalRenderHook
+        ? this.singer() : silent;
     let targetShift = 0;
     if (scruff > 0.08) targetShift = -this.scruffSwing * 0.19 * scruff;
     else if (peekWanted) targetShift = 0;
@@ -9221,9 +9276,9 @@ export class KuroCatEngine3D {
 
     // Suppress lateral spine-lean (e.g. mousing -0.30) during sideways ±1.28 rad Edge-Peek so it NEVER
     // rotates into an asymmetric ±29px vertical head shift that strands one paw and buries the other!
-    this.bend.x = this.sShift.step(targetShift * peekCalm, dt) * peekCalm;
+    this.bend.x = this.sShift.step((targetShift + music.sway * 0.095) * peekCalm, dt) * peekCalm;
     this.bend.z = this.sHunch.step(targetHunch * peekCalm, dt) * peekCalm;
-    this.bend.squash = this.sSquash.step(targetSquash, dt);
+    this.bend.squash = this.sSquash.step(targetSquash + music.nod * 0.057, dt);
     this.bend.bellySwell =
       (this.sleepAmt * 0.095 - scruff * 0.16 - this.stretchAmt * 0.05) * peekCalm;
 
@@ -9483,9 +9538,9 @@ export class KuroCatEngine3D {
         ? Math.sin((1 - dizzyRem / 0.42) * Math.PI * 6) * 0.24 * (dizzyRem / 0.42)
         : 0;
 
-    this.headRot.pitch = this.sPitch.step(targetPitch, dt);
+    this.headRot.pitch = this.sPitch.step(targetPitch + music.nod * 0.19, dt);
     this.headRot.yaw = this.sYaw.step(targetYaw, dt);
-    this.headRot.roll = this.sRoll.step(targetRoll, dt) + wakeShake + this.boopShake + dizzyRecoveryShake;
+    this.headRot.roll = this.sRoll.step(targetRoll + music.roll, dt) + wakeShake + this.boopShake + dizzyRecoveryShake;
 
     // Deform one-piece body+head smoothly & sync headMount + optional collar!
     this.deformCatBody();
@@ -9554,7 +9609,15 @@ export class KuroCatEngine3D {
     // Sync 3D yawn & angry "老吴~" feline mouth
     const effYowl = this.tailYowlAmt;
     const mouthOpen = Math.max(this.yawnAmt, effYowl);
-    if (mouthOpen > 0.04) {
+    this.singingMouth.visible = music.vocal;
+    this.tear.visible = music.tear > 0.01;
+    if (music.vocal) {
+      this.singingMouth.scale.set((0.071 - 0.021 * opening) * music.mouthWidth, 0.012 + 0.081 * opening * music.mouthHeight, 1);
+      this.tongue.visible = opening > 0.3;
+      this.tear.material.opacity = music.tear;
+      this.tear.position.y = -0.023 - this.currentContour.eyeOffsetY * 0.085 - music.tear * 0.031;
+      this.yawnGroup.visible = this.yowlGroup.visible = this.mouthTube.mesh.visible = this.blepMesh.visible = false;
+    } else if (mouthOpen > 0.04) {
       const y = Math.min(1, mouthOpen);
       const isYowl = effYowl > this.yawnAmt;
       if (isYowl) {
@@ -9654,12 +9717,12 @@ export class KuroCatEngine3D {
       0.24 * this.yawnAmt -
       0.20 * this.stretchAmt -
       0.10 * this.sleepAmt;
-    const earState = this.sEars.step(earTarget, dt);
+    const earState = this.sEars.step(earTarget + music.ear, dt);
     const earFlick = act && act.kind === 'ear' ? Math.sin(actU * Math.PI * 2) * 0.22 : 0;
     const isFloppyEar = this.currentContour.earShape === 'floppy';
     const isFoldedEar = this.currentContour.earShape === 'folded';
     for (const e of this.ears) {
-      const flick = act && act.kind === 'ear' && act.side === e.s ? earFlick : 0;
+      const flick = (act && act.kind === 'ear' && act.side === e.s ? earFlick : 0) + (e.s === music.side ? music.flick : 0);
       const groomPress = e.s < 0 ? this.groomEarPressL : this.groomEarPressR;
       const airplaneFold = cross * 0.56 + scruff * 0.16 + groomPress * 0.52;
       const thinkEarAsym =
@@ -9730,6 +9793,7 @@ export class KuroCatEngine3D {
     const blushFloor = this.currentContour.blushAlways ? 0.38 : 0;
     const blushGoal = Math.max(
       blushFloor,
+      music.blush,
       this.treatBlissAmt * 0.66,
       this.privacyClose > 0.25
         ? 0.46 * this.privacyClose
@@ -9782,19 +9846,21 @@ export class KuroCatEngine3D {
 
     for (const e of this.eyes) {
       e.blush.visible = showBlush;
-      e.mesh.visible = showOpenEye;
-      e.closedArc.visible = isSleepOrPrivacy || isBlinkClosed;
-      e.happyArc.visible = isHappyArc;
+      const eye = showOpenEye && music.vocal ? eyeForSide(music, e.s) : 'open';
+      e.mesh.visible = showOpenEye && (eye === 'open' || eye === 'soft' || eye === 'focused');
+      e.closedArc.visible = isSleepOrPrivacy || isBlinkClosed || eye === 'closed';
+      e.happyArc.visible = isHappyArc || eye === 'smile';
+      e.downcastArc.mesh.visible = eye === 'downcast';
       e.squintSlit.visible = isPetSquint;
 
-      if (showOpenEye) {
+      if (e.mesh.visible) {
         const knitLid = this.knitAmt * (1 - this.knitGlanceAmt) * 0.24;
         const lidClose =
           dizzy > 0.05
             ? 0
             : Math.max(blinkClose * 0.8, dozeClose * 0.86, knitLid, Math.min(0.88, this.privacyClose * 1.85));
         const eScale = this.currentContour.eyeScale;
-        const eAspect = this.currentContour.eyeAspect;
+        const eAspect = this.currentContour.eyeAspect * (eye === 'soft' ? 0.55 : eye === 'focused' ? 0.67 : 1);
         const irisRx = 0.156 * eScale * (1 + curious * 0.06 + scruff * 0.09 + dizzy * 0.05);
         const irisRy = Math.max(0.018, 0.136 * eScale * eAspect * (1 + curious * 0.09 + scruff * 0.13 + dizzy * 0.08) * (1 - lidClose));
 
@@ -9847,14 +9913,15 @@ export class KuroCatEngine3D {
 
         (e.mat.uniforms.uScale.value as THREE.Vector2).set(irisRx / this.eyePatchRx, irisRy / this.eyePatchRy);
         e.mat.uniforms.uTilt.value =
-          e.s * -((0.06 + 0.06 * (typingActive ? 1 : 0)) * (1 - scruff * 0.8) + this.currentContour.eyeTilt);
+          eye === 'focused' ? -e.s * 0.3 : e.s * -((0.06 + 0.06 * (typingActive ? 1 : 0)) * (1 - scruff * 0.8) + this.currentContour.eyeTilt);
         (e.mat.uniforms.uPupilCenter.value as THREE.Vector2).set(px / irisRx, py / irisRy);
         (e.mat.uniforms.uPupilRad.value as THREE.Vector2).set(pRx / irisRx, pRy / irisRy);
         e.mat.uniforms.uCross.value = dizzy > 0.2 ? 0 : Math.max(cross, this.tailGlanceAmt * 0.42, this.treatImpatientAmt * 0.62);
         e.mat.uniforms.uCurious.value = Math.max(curious, scruff * 0.55);
         e.mat.uniforms.uDizzy.value = dizzy;
         e.mat.uniforms.uDizzyPhase.value = this.dizzyPhase;
-        e.mat.uniforms.uShineAmt.value = shineAmt;
+        e.mat.uniforms.uShineAmt.value =
+          music.vocal && (music.mood === 'bright' || music.mood === 'tender') ? Math.max(0.8, shineAmt) : shineAmt;
         e.mat.uniforms.uCatchlightStyle.value = catchStyleUniform;
       }
     }

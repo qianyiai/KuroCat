@@ -1,3 +1,5 @@
+import { MusicStage } from './musicStage';
+import type { Sample } from './musicMode';
 import type { PadPoint } from './trackpad';
 import {
   DEFAULT_TAIL_KEY_IDS,
@@ -103,6 +105,7 @@ interface ObsAppSettings {
   collarColor?: CollarColorId;
   catNameTags?: CatNameTagMap;
   headphoneMode?: ObsHeadphoneMode;
+  showLyrics?: boolean;
   tabletMode?: 'auto' | 'mouse' | 'tablet';
   gamepadMode?: 'auto' | 'off' | 'on';
   obsEyeAnchor?: ObsEyeAnchor;
@@ -702,6 +705,29 @@ engine.onAfterRender = () => {
   }
 };
 
+let songSample: Sample;
+let songReceivedAt = 0;
+let songTimeout: number | undefined;
+const obsMusic = new MusicStage(
+  () => ({ ...songSample, time: songSample.time + (performance.now() - songReceivedAt) / 1000 }),
+  () => requestAnimationFrame(syncObsAgentBubbleLayout),
+  () => { if ((overrideHeadphones || currentSettings.headphoneMode) === 'auto') applyState(); },
+);
+
+function receiveSong(sample: Sample | null): void {
+  window.clearTimeout(songTimeout);
+  const breed = overrideBreed || currentSettings.catBreed;
+  if (!sample || privacyActive || isNonCatBreedId(breed) || isObsOpenCharacter(breed)) {
+    obsMusic.update(null, '');
+    return;
+  }
+  songSample = sample;
+  songReceivedAt = performance.now();
+  const caption = currentSettings.showLyrics === false ? '' : sample.phrase?.text || '';
+  obsMusic.update(active3d && engine3d ? engine3d : engine, caption);
+  songTimeout = window.setTimeout(() => receiveSong(null), 3200);
+}
+
 function syncObsAgentBubbleLayout(): void {
   if (!agentBubbleEl) return;
   const peek = engine.getPeekEdge();
@@ -723,11 +749,13 @@ function syncObsAgentBubbleLayout(): void {
   });
   const visible =
     !agentBubbleEl.classList.contains('hidden') && obsAgentCompanion.getActiveSessionCount() > 0;
-  const stackH = visible ? agentBubbleEl.offsetHeight : 0;
+  const bubble = document.getElementById('lyric-bubble')!;
+  const lyricH = obsMusic.visible ? bubble.offsetHeight + 6 : 0;
+  const stackH = (visible ? agentBubbleEl.offsetHeight : 0) + lyricH;
   const maxSafeBottom = Math.max(0, Math.floor(stageH - stackH - 6));
-  const finalBottom = visible
-    ? Math.min(anchor.desiredBottomPx, maxSafeBottom)
-    : anchor.desiredBottomPx;
+  const bottom = Math.min(anchor.desiredBottomPx + (lyricH ? 12 : 0), maxSafeBottom);
+  bubble.style.setProperty('--lyric-bottom', `${bottom}px`);
+  const finalBottom = bottom + lyricH;
   agentBubbleEl.style.setProperty('--agent-bubble-bottom', `${finalBottom}px`);
 }
 
@@ -1091,7 +1119,7 @@ function computeObsHeadphonesOn(activeCat: CatSkinConfig | undefined): boolean {
       : 'off');
   if (hm === 'on') return true;
   if (hm === 'off') return false;
-  return gameActive || gamepadActive;
+  return gameActive || gamepadActive || obsMusic.active;
 }
 
 function computeObsTabletOn(activeCat: CatSkinConfig | undefined): boolean {
@@ -1552,11 +1580,13 @@ async function connectTauriLive(): Promise<void> {
           applyIncomingWardrobeState(ev.payload, true);
         }
       }),
+      listen<Sample | null>('sing-display', ev => receiveSong(ev.payload), { target: currentWin.label }),
       listen<ObsFishingCrownSnapshot>('kuro-fishing-state', (ev) => {
         applyObsFishingState(ev.payload);
       }),
       listen<boolean>('kuro-privacy', (ev) => {
         privacyActive = Boolean(ev.payload);
+        if (privacyActive) receiveSong(null);
         engine.setPrivacyMode(privacyActive);
         engine3d?.setPrivacyMode(privacyActive);
         obsAgentCompanion.setPrivacyMode(privacyActive);
@@ -1734,11 +1764,18 @@ function connectStream(): void {
     try {
       const active = JSON.parse((ev as MessageEvent).data) === true;
       privacyActive = active;
+      if (active) receiveSong(null);
       engine.setPrivacyMode(active);
       engine3d?.setPrivacyMode(active);
       obsAgentCompanion.setPrivacyMode(active);
       syncObsNightLamp(false);
     } catch {}
+  });
+
+  es.addEventListener('singDisplay', (ev) => {
+    try {
+      receiveSong(JSON.parse((ev as MessageEvent).data));
+    } catch { receiveSong(null); }
   });
 
   es.addEventListener('agentEvent', (ev) => {
