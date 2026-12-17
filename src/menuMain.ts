@@ -1,3 +1,5 @@
+import { initMusicMenu } from './musicMenu';
+import { commands as musicCommands } from './musicChannel';
 import './style.css';
 import { copyTextToClipboard } from './clipboardText';
 import { syncDeskOptions } from './deskOptions';
@@ -90,6 +92,7 @@ interface AppSettings {
   yieldOnFullscreen?: boolean;
   clickThroughLocked: boolean;
   showKeyBubbles: boolean;
+  showLyrics?: boolean;
   soundEnabled: boolean;
   idlePurrEnabled?: boolean;
   typingSoundEnabled?: boolean;
@@ -189,6 +192,7 @@ type InteractSectionId =
   | 'fishing'
   | 'treat'
   | 'piano'
+  | 'sing'
   | 'companionMode'
   | SystemAccordionSectionId;
 
@@ -209,6 +213,7 @@ const DEFAULT_INTERACT_COLLAPSED: Record<InteractSectionId, boolean> = {
   fishing: true,
   treat: true,
   piano: true,
+  sing: true,
   companionMode: true,
   sysInput: true,
   sysAudio: true,
@@ -283,6 +288,7 @@ let settings: AppSettings = {
   yieldOnFullscreen: false,
   clickThroughLocked: false,
   showKeyBubbles: true,
+  showLyrics: true,
   soundEnabled: true,
   idlePurrEnabled: false,
   typingSoundEnabled: false,
@@ -339,6 +345,7 @@ function cloneDefaultFishingSnapshot(): FishingSnapshot {
 }
 
 let inTauriMode = true;
+let renderMusic: (() => void) | undefined;
 let fishingState: FishingSnapshot = cloneDefaultFishingSnapshot();
 
 let catList: CatSkinConfig[] = [...DEFAULT_BUILTIN_CATS];
@@ -1703,6 +1710,7 @@ function syncInteractCollapseUI(): void {
       !isNonCatBreedId(settings.catBreed) && !interactCollapsed.treat,
     );
   }
+  document.getElementById('tile-mode-sing')?.classList.toggle('is-drawer-open', !interactCollapsed.sing);
   if (tileModePianoEl) {
     tileModePianoEl.classList.toggle('is-drawer-open', !interactCollapsed.piano);
   }
@@ -1809,6 +1817,8 @@ function syncUI(): void {
 
   setToggleSwitch('sw-privacy', settings.privacyPasswordGuard !== false);
   setToggleSwitch('sw-bubbles', settings.showKeyBubbles);
+  setToggleSwitch('sw-lyrics', settings.showLyrics !== false);
+  renderMusic?.();
   setToggleSwitch('sw-lock', settings.clickThroughLocked);
   setToggleSwitch('sw-sound', settings.soundEnabled);
   setToggleSwitch('sw-idle-purr', Boolean(settings.idlePurrEnabled));
@@ -2184,7 +2194,14 @@ async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
   const seq = ++settingsPatchSeq;
   settings = { ...settings, ...patch };
   syncUI();
-  if (!inTauriMode) return;
+  if (!inTauriMode) {
+    await musicCommands.send({
+      type: 'preview',
+      showLyrics: settings.showLyrics !== false,
+      volume: settings.soundMuted ? 0 : normalizeVolume(settings.soundVolume),
+    });
+    return;
+  }
   try {
     const updated = await invoke<AppSettings>('update_settings', { patch: settings });
     if (seq !== settingsPatchSeq) return;
@@ -2399,12 +2416,11 @@ async function bootstrap(): Promise<void> {
         }
         const nextCollapsed = !interactCollapsed[section];
         interactCollapsed[section] = nextCollapsed;
-        // Keep the 4 top Hero inline drawers mutually exclusive so Interact tab stays ultra clean
-        if (!nextCollapsed && (section === 'fishing' || section === 'treat' || section === 'piano' || section === 'companionMode')) {
-          if (section !== 'fishing') interactCollapsed.fishing = true;
-          if (section !== 'treat') interactCollapsed.treat = true;
-          if (section !== 'piano') interactCollapsed.piano = true;
-          if (section !== 'companionMode') interactCollapsed.companionMode = true;
+        const drawers: InteractSectionId[] = ['fishing', 'treat', 'piano', 'companionMode', 'sing'];
+        if (!nextCollapsed && drawers.includes(section)) {
+          for (const other of drawers) {
+            if (other !== section) interactCollapsed[other] = true;
+          }
         }
         // Keep the 5 System Tab accordion sections mutually exclusive so System tab never balloons
         const isSysAcc = (SYSTEM_ACCORDION_SECTIONS as readonly string[]).includes(section);
@@ -2415,7 +2431,7 @@ async function bootstrap(): Promise<void> {
         }
         saveInteractCollapsed(interactCollapsed);
         syncInteractCollapseUI();
-        if (!nextCollapsed && isSysAcc) {
+        if (!nextCollapsed && (isSysAcc || section === 'sing')) {
           const openedCard = document.querySelector<HTMLElement>(`[data-collapse-card="${section}"]`);
           if (openedCard) {
             requestAnimationFrame(() => {
@@ -2620,6 +2636,9 @@ async function bootstrap(): Promise<void> {
       switch (target.dataset.action) {
         case 'toggle-privacy':
           void applySettingsPatch({ privacyPasswordGuard: !(settings.privacyPasswordGuard !== false) });
+          break;
+        case 'toggle-lyrics':
+          void applySettingsPatch({ showLyrics: settings.showLyrics === false });
           break;
         case 'toggle-bubbles':
           void applySettingsPatch({ showKeyBubbles: !settings.showKeyBubbles });
@@ -3383,6 +3402,7 @@ async function bootstrap(): Promise<void> {
     }
   }
   inTauriMode = inTauri;
+  renderMusic = initMusicMenu();
   initInlineWardrobe({
     isTauri: () => inTauriMode,
     getCatBreed: () => settings.catBreed || 'black',

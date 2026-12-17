@@ -12559,6 +12559,7 @@ pub fn run() {
 
             let http_handle = handle.clone();
             let agent_handle = handle.clone();
+            let sing_handle = handle.clone();
             let mcp_port = if s.mcp_port == 0 { 27420 } else { s.mcp_port };
             if s.mcp_enabled {
                 let _ = mcp::ensure_dsh_bridge_plugin(mcp_port);
@@ -12575,6 +12576,7 @@ pub fn run() {
                         obs::broadcast_raw("agentEvent", &raw);
                     }
                 },
+                move |ev| sing_handle.emit_to("main", "sing-music-event", &ev).is_ok(),
             );
 
             obs::sync_obs_server(&handle, s.obs_enabled, s.obs_port);

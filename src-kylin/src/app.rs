@@ -5362,6 +5362,7 @@ pub fn run_kylin_app() -> Result<(), String> {
     // Start local HTTP MCP + Hook server
     let http_handle = app.clone();
     let agent_handle = app.clone();
+    let sing_handle = app.clone();
     let mcp_port = if initial_settings.mcp_port == 0 {
         27420
     } else {
@@ -5380,6 +5381,7 @@ pub fn run_kylin_app() -> Result<(), String> {
                 obs::broadcast_raw("agentEvent", &raw);
             }
         },
+        move |ev| sing_handle.emit_to("main", "sing-music-event", &ev).is_ok(),
     );
 
     // Forward state broadcasts to OBS SSE clients

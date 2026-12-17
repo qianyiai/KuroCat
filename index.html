@@ -51,6 +51,10 @@
       <div id="hud-mode-toast" class="hud-mode-toast" role="status" aria-live="polite"></div>
     </div>
     <div id="overhead-stack" class="overhead-stack hidden" data-peek="none">
+      <div id="lyric-bubble" class="lyric-bubble" hidden>
+        <span id="lyric-text" dir="auto"></span>
+        <span id="singing-notes" aria-hidden="true"><i>♫</i><i>♪</i></span>
+      </div>
       <div id="agent-bubble" class="agent-bubble-stack hidden" role="status" aria-live="polite"></div>
       <div id="skill-bubble-lane" class="skill-bubble-lane hidden" role="status" aria-live="polite"></div>
       <div id="companion-bubble" class="companion-bubble hidden" role="status" aria-live="polite"></div>
@@ -230,6 +234,12 @@
       <div class="menu-sep"></div>
       <button class="menu-item" data-action="feed-treat" id="btn-legacy-feed-treat">
         <span data-i18n="menu.treat_feed_btn">🐟 喂一根猫条</span>
+      </button>
+      <button class="menu-item" data-action="sing-demo"><span data-i18n="menu.sing_demo">Demo Sing-Along</span></button>
+      <button class="menu-item" data-action="sing-stop"><span data-i18n="menu.sing_stop">Stop</span></button>
+      <button class="menu-item" data-action="toggle-lyrics">
+        <span data-i18n="menu.sing_lyrics">Lyric bubble</span>
+        <span class="menu-check" id="chk-lyrics">✓</span>
       </button>
       <button class="menu-item" data-action="toggle-privacy">
         <span data-i18n="menu.toggle_privacy">输密码自动闭眼防偷窥</span>

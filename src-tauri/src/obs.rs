@@ -159,6 +159,11 @@ fn ensure_wardrobe_event_bridge(app: &AppHandle) {
         app.listen("kuro-wardrobe", |ev| {
             broadcast_raw("wardrobe", ev.payload());
         });
+        app.listen("sing-display", |ev| {
+            if !OBS_PRIVACY_ACTIVE.load(Ordering::Relaxed) {
+                broadcast_raw("singDisplay", ev.payload());
+            }
+        });
         app.listen("kuro-fishing-state", |ev| {
             broadcast_raw("fishing", ev.payload());
         });

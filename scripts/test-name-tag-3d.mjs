@@ -109,6 +109,7 @@ test('#181 / PR #221: 3D name-tag strap matches ordinary collar scale without do
       bend: { x: 0.04, z: -0.02, squash: 0.01, bellySwell: 0.0 },
       headRot: { pitch: 0.08, yaw: 0, roll: 0 },
       sleepAmt: 0,
+      knittingPersisted: { christmasScarfUnlocked: false },
       scruffAmt: 0,
       scruffSwing: 0,
     });
