@@ -280,9 +280,13 @@
     "wardrobe_entry_btn": "Открыть",
     "tile_fishing_title": "Рыбалка",
     "tile_fishing_active": "На рыбалке",
+    "tile_wooden_fish_title": "Стучать по деревянной рыбе",
+    "tile_wooden_fish_sub": "Кот стучит сам · печатайте, чтобы получать заслуги",
+    "tile_wooden_fish_active": "Стучит",
     "tile_treat_title": "Лакомство",
     "tile_settings_title": "Настройки",
     "section_fishing_settings": "🎣 Настройки рыбалки",
+    "section_wooden_fish_settings": "🪵 Настройки деревянной рыбы",
     "section_treat_flavors": "🍖 Вкусы лакомств",
     "inline_import_btn": "+ Импорт",
     "inline_import_title": "Импорт кода скина или аксессуара (KC2D- / KC3D-)",
@@ -807,5 +811,17 @@
     "timed_out": "Время вышло",
     "feedback_allowed": "{answer} ✓",
     "feedback_denied": "{answer}"
+
+  },
+  "woodenFish": {
+    "merit": "🪵 Заслуг: {n}",
+    "float": "+1 заслуга",
+    "float_key": "Клавиша +1",
+    "combo": "Серия {n}",
+    "keys_switch": "Заслуги за нажатия клавиш",
+    "ratio_label": "Нажатий на одну заслугу",
+    "ratio_unit": "{n} нажатий",
+    "keys_privacy": "Учитывается только число нажатий; содержимое клавиш не записывается",
+    "exit": "✕ Выйти"
   }
 }

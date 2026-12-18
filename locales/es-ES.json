@@ -280,9 +280,13 @@
     "wardrobe_entry_btn": "Abrir",
     "tile_fishing_title": "Pescar",
     "tile_fishing_active": "Pescando",
+    "tile_wooden_fish_title": "Tocar el pez de madera",
+    "tile_wooden_fish_sub": "El gato toca solo · escribe para sumar méritos",
+    "tile_wooden_fish_active": "Tocando",
     "tile_treat_title": "Dar snack",
     "tile_settings_title": "Ver opciones",
     "section_fishing_settings": "🎣 Ajustes de pesca",
+    "section_wooden_fish_settings": "🪵 Opciones del pez de madera",
     "section_treat_flavors": "🍖 Sabores de snack",
     "inline_import_btn": "+ Importar",
     "inline_import_title": "Importar código de skin o accesorio (KC2D- / KC3D-)",
@@ -807,5 +811,17 @@
     "timed_out": "Tiempo agotado",
     "feedback_allowed": "{answer} ✓",
     "feedback_denied": "{answer}"
+
+  },
+  "woodenFish": {
+    "merit": "🪵 Mérito {n}",
+    "float": "Mérito +1",
+    "float_key": "Tecla +1",
+    "combo": "Racha {n}",
+    "keys_switch": "Ganar mérito al escribir",
+    "ratio_label": "Teclas por mérito",
+    "ratio_unit": "{n} teclas",
+    "keys_privacy": "Solo cuenta teclas; nunca se registra el contenido tecleado",
+    "exit": "✕ Salir"
   }
 }

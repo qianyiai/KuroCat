@@ -280,9 +280,13 @@
     "wardrobe_entry_btn": "Open",
     "tile_fishing_title": "Go Fishing",
     "tile_fishing_active": "Fishing",
+    "tile_wooden_fish_title": "Wooden Fish",
+    "tile_wooden_fish_sub": "Cat taps on its own · type to earn merit",
+    "tile_wooden_fish_active": "Tapping",
     "tile_treat_title": "Feed Treat",
     "tile_settings_title": "Toggle options",
     "section_fishing_settings": "🎣 Fishing Options",
+    "section_wooden_fish_settings": "🪵 Wooden Fish Options",
     "section_treat_flavors": "🍖 Treat Flavors",
     "inline_import_btn": "+ Import",
     "inline_import_title": "Import skin or accessory code (KC2D- / KC3D-)",
@@ -807,5 +811,17 @@
     "timed_out": "Timed out — skipped",
     "feedback_allowed": "{answer} ✓",
     "feedback_denied": "{answer}"
+
+  },
+  "woodenFish": {
+    "merit": "🪵 Merit {n}",
+    "float": "Merit +1",
+    "float_key": "Key +1",
+    "combo": "Combo {n}",
+    "keys_switch": "Earn merit from keystrokes",
+    "ratio_label": "Keystrokes per merit",
+    "ratio_unit": "{n} keys",
+    "keys_privacy": "Only counts keystrokes; key contents are never recorded",
+    "exit": "✕ Exit"
   }
 }

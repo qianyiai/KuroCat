@@ -120,6 +120,8 @@ import type {
   DesktopPianoController,
   StoredMcpPianoScore,
 } from './piano/catPianoDesktop';
+import type { DesktopWoodenFishController2D } from './woodenFishDesktop2d';
+import type { DesktopWoodenFishController3D } from './woodenFishDesktop3d';
 import {
   ALL_FISHING_CATCH_IDS,
   CROWN_BONUS_CASTS,
@@ -2711,6 +2713,9 @@ function startTreatModeDesktop(flavor?: string): void {
     return;
   }
   closeContextMenu();
+  // 与敲木鱼场景互斥：切换到其它互动前先结束木鱼（含仍在等待 3D 引擎的启动请求）
+  woodenFishPendingStart = false;
+  stopWoodenFishDesktop();
   engine3d?.cancelHandover();
   if (tailPickerOpen) closeTailPicker();
   if (activeVisitCoopGame || visitCoopLoadingGame) stopVisitCoopDesktop();
@@ -3571,6 +3576,9 @@ async function startFishingDesktop(testCatchId?: FishingCatchId): Promise<void> 
     stopTeaserWandDesktop('switch_mode');
   }
   closeContextMenu();
+  // 与敲木鱼场景互斥：切换到其它互动前先结束木鱼（含仍在等待 3D 引擎的启动请求）
+  woodenFishPendingStart = false;
+  stopWoodenFishDesktop();
   engine3d?.cancelHandover();
   if (tailPickerOpen) closeTailPicker();
   if (treatModeActive) cleanupTreatModeDesktop(true);
@@ -3894,7 +3902,283 @@ function handleFishingMenuCommand(cmd: FishingMenuCommand): void {
       if (isPianoActiveOrLoading()) stopPianoDesktop();
       else void startPianoDesktop();
       break;
+    case 'wooden-fish-start':
+      void startWoodenFishDesktop();
+      break;
+    case 'wooden-fish-stop':
+      stopWoodenFishDesktop();
+      break;
+    case 'wooden-fish-toggle':
+      if (woodenFishActive) stopWoodenFishDesktop();
+      else void startWoodenFishDesktop();
+      break;
+    case 'wooden-fish-set-keys':
+      applyWoodenFishPrefs({ autoFromKeys: Boolean(cmd.enabled) });
+      break;
+    case 'wooden-fish-set-ratio':
+      applyWoodenFishPrefs({ keysPerMerit: Math.round(Number(cmd.keysPerMerit) || 50) });
+      break;
   }
+}
+
+// ---- 桌面敲木鱼场景（2D/3D，与出海钓鱼互斥） ----
+type WoodenFishController = DesktopWoodenFishController2D | DesktopWoodenFishController3D;
+let woodenFishActive = false;
+let woodenFishForce3d = false; // DEV: ?woodenFish=3d 时绕过 headless 的 webgl 不可用判断
+// 3D 上下文彻底不可用时，本次木鱼场景降级到 2D 呈现（避免"点了没反应"）；下次开启会重试 3D
+let woodenFishRenderFallback2d = false;
+let woodenFishPendingStart = false; // 3D 引擎异步创建完成后再启动木鱼
+let woodenFishMode: '2d' | '3d' | null = null;
+let woodenFishController: WoodenFishController | null = null;
+let woodenFishLoadingPromise: Promise<WoodenFishController | null> | null = null;
+let woodenFishKeyCount = 0;
+const WOODEN_FISH_STORAGE_KEY = 'kurocat-wooden-fish-v1'; // 与 woodenFishDesktop2d/3d 共用
+
+interface WoodenFishPrefs {
+  autoFromKeys: boolean;
+  keysPerMerit: number;
+}
+
+/** 击键折算设置：场景启动过则读控制器快照，否则读 localStorage（与控制器共用同一存储键）。 */
+function readWoodenFishPrefs(): WoodenFishPrefs {
+  const live = woodenFishController?.getSnapshot();
+  if (live) return { autoFromKeys: live.autoFromKeys, keysPerMerit: live.keysPerMerit };
+  const out: WoodenFishPrefs = { autoFromKeys: true, keysPerMerit: 50 };
+  try {
+    const raw = window.localStorage.getItem(WOODEN_FISH_STORAGE_KEY);
+    if (raw) {
+      const o = JSON.parse(raw) as Partial<WoodenFishPrefs>;
+      if (typeof o.autoFromKeys === 'boolean') out.autoFromKeys = o.autoFromKeys;
+      const ratio = Math.round(Number(o.keysPerMerit));
+      if (Number.isFinite(ratio) && ratio > 0) out.keysPerMerit = Math.max(10, Math.min(500, ratio));
+    }
+  } catch {
+    /* keep defaults */
+  }
+  return out;
+}
+
+/** 菜单「敲木鱼设置」写入：控制器存在就直接改，否则落到 localStorage，下次启动场景时生效。 */
+function applyWoodenFishPrefs(patch: Partial<WoodenFishPrefs>): void {
+  const ctrl = woodenFishController;
+  if (ctrl) {
+    if (typeof patch.autoFromKeys === 'boolean') ctrl.setAutoFromKeys(patch.autoFromKeys);
+    if (patch.keysPerMerit !== undefined) ctrl.setKeysPerMerit(patch.keysPerMerit);
+  } else {
+    const next = { ...readWoodenFishPrefs(), ...patch };
+    try {
+      const raw = window.localStorage.getItem(WOODEN_FISH_STORAGE_KEY);
+      const o = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+      window.localStorage.setItem(
+        WOODEN_FISH_STORAGE_KEY,
+        JSON.stringify({ ...o, autoFromKeys: next.autoFromKeys, keysPerMerit: next.keysPerMerit }),
+      );
+    } catch {
+      /* quota / private mode: setting stays in memory for this session */
+    }
+  }
+  broadcastWoodenFishState();
+}
+
+function broadcastWoodenFishState(): void {
+  if (!isTauriRuntime) return;
+  const todayMerit = woodenFishController?.getSnapshot().todayMerit ?? 0;
+  const prefs = readWoodenFishPrefs();
+  void emit('kuro-wooden-fish-state', {
+    active: woodenFishActive,
+    todayMerit,
+    autoFromKeys: prefs.autoFromKeys,
+    keysPerMerit: prefs.keysPerMerit,
+  }).catch(() => {});
+}
+
+function disposeWoodenFishController(): void {
+  if (!woodenFishController) return;
+  woodenFishController.dispose();
+  woodenFishController = null;
+}
+
+async function ensureWoodenFishController(): Promise<DesktopWoodenFishController2D | null> {
+  if (!engine || !fishingHudCanvasEl || !fishingTopBarEl) return null;
+  if (woodenFishController && woodenFishMode === '2d') return woodenFishController as DesktopWoodenFishController2D;
+  if (woodenFishLoadingPromise) return (await woodenFishLoadingPromise) as DesktopWoodenFishController2D | null;
+  disposeWoodenFishController();
+  const targetEngine = engine;
+  const loading = import('./woodenFishDesktop2d')
+    .then(({ DesktopWoodenFishController2D }) => {
+      if (!engine || engine !== targetEngine) return null;
+      const ctrl = new DesktopWoodenFishController2D(
+        engine,
+        fishingHudCanvasEl,
+        fishingTopBarEl,
+        {
+          onExitRequested: () => stopWoodenFishDesktop(),
+          isSoundMuted: () => Boolean(settings.soundMuted),
+          getSoundVolume: () => normalizeVolume(settings.soundVolume),
+          isPrivacyActive: () => privacyActive,
+        },
+      );
+      woodenFishController = ctrl;
+      return ctrl;
+    })
+    .catch((err) => {
+      console.error('[KuroCat-WoodenFish] failed to load scene module:', err);
+      return null;
+    })
+    .finally(() => { woodenFishLoadingPromise = null; });
+  woodenFishLoadingPromise = loading as Promise<WoodenFishController | null>;
+  const result = await loading;
+  return (result as DesktopWoodenFishController2D | null);
+}
+
+/** 3D 引擎刚创建时可能瞬时丢失 WebGL 上下文；轮询等待恢复（最长 timeoutMs）。 */
+async function waitEngine3DContextRestored(engineRef: KuroCatEngine3D, timeoutMs: number): Promise<boolean> {
+  const deadline = performance.now() + timeoutMs;
+  while (performance.now() < deadline) {
+    if (engine3d !== engineRef) return false;
+    if (!engineRef.isContextLost()) return true;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  }
+  return engine3d === engineRef && !engineRef.isContextLost();
+}
+
+async function ensureWoodenFishController3D(): Promise<DesktopWoodenFishController3D | null> {
+  if (!engine3d || !fishingHudCanvasEl || !fishingTopBarEl) return null;
+  if (woodenFishController && woodenFishMode === '3d') return woodenFishController as DesktopWoodenFishController3D;
+  if (woodenFishLoadingPromise) return (await woodenFishLoadingPromise) as DesktopWoodenFishController3D | null;
+  disposeWoodenFishController();
+  const targetEngine = engine3d;
+  const loading = import('./woodenFishDesktop3d')
+    .then(async ({ DesktopWoodenFishController3D }) => {
+      // A freshly created engine can briefly report a lost WebGL context (GPU process
+      // restart right after creation). Wait for the restore instead of silently giving up,
+      // otherwise the 3D scene never appears.
+      if (!engine3d || engine3d !== targetEngine) return null;
+      if (engine3d.isContextLost()) {
+        const restored = await waitEngine3DContextRestored(targetEngine, 4000);
+        if (!restored || !engine3d || engine3d !== targetEngine || engine3d.isContextLost()) return null;
+      }
+      const ctrl = new DesktopWoodenFishController3D(
+        engine3d,
+        fishingHudCanvasEl,
+        fishingTopBarEl,
+        {
+          onExitRequested: () => stopWoodenFishDesktop(),
+          isSoundMuted: () => Boolean(settings.soundMuted),
+          getSoundVolume: () => normalizeVolume(settings.soundVolume),
+          isPrivacyActive: () => privacyActive,
+        },
+      );
+      woodenFishController = ctrl;
+      return ctrl;
+    })
+    .catch((err) => {
+      console.error('[KuroCat-WoodenFish] failed to load 3D scene module:', err);
+      return null;
+    })
+    .finally(() => { woodenFishLoadingPromise = null; });
+  woodenFishLoadingPromise = loading as Promise<WoodenFishController | null>;
+  const result = await loading;
+  return (result as DesktopWoodenFishController3D | null);
+}
+
+async function startWoodenFishDesktop(): Promise<void> {
+  if (privacyActive || isNonCatBreedId(settings.catBreed) || isActiveOpenCharacter(settings.catBreed)) return;
+  woodenFishRenderFallback2d = false;
+  closeContextMenu();
+  engine3d?.cancelHandover();
+  if (tailPickerOpen) closeTailPicker();
+  if (treatModeActive) cleanupTreatModeDesktop(true);
+  if (fishingSnapshot.active) stopFishingDesktop();
+  if (cafeModeActive) stopCafeDesktop();
+  setAllPeekEdge('none');
+  await launchWoodenFishDesktop();
+}
+
+/** 在当前渲染引擎上启动木鱼场景。入口：用户开启；渲染模式切换（2D <-> 3D）后由 activateRenderEngine 接续。 */
+async function launchWoodenFishDesktop(allow3d = true): Promise<void> {
+  // 3D 优先：用 engine3d 的 externalRenderHook 驱动猫本体（真 3D 手办敲木鱼）
+  const want3d = allow3d && settings.renderMode === '3d' && (!webgl3dUnavailable || woodenFishForce3d);
+  if (want3d) {
+    if (!engine3d || !active3d) {
+      woodenFishPendingStart = true;
+      activateRenderEngine();
+      return;
+    }
+    const ctrl = await ensureWoodenFishController3D();
+    if (!ctrl || !engine3d) {
+      // 3D 上下文不可用（GPU 进程重启等）：本轮回退到 2D 木鱼，避免"点了没反应"
+      woodenFishRenderFallback2d = true;
+      await launchWoodenFishDesktop(false);
+      return;
+    }
+    ctrl.start();
+    ctrl.attachHook();
+    woodenFishMode = '3d';
+    woodenFishActive = true;
+    broadcastWoodenFishState();
+    canvas3d.classList.add('fishing-mode');
+    agentCompanion.syncExternalActivityState();
+    syncSantaHatBubbleUI();
+    return;
+  }
+
+  // 2D 回退路径
+  if (active3d || !engine) {
+    activateRenderEngine();
+    const loaded = await ensureEngine2D();
+    if (!loaded || (allow3d && wants3DNow())) return;
+    canvas3d.classList.add('hidden');
+    canvas.classList.remove('hidden');
+    syncEngine2DState();
+    loaded.start();
+  }
+  const ctrl = await ensureWoodenFishController();
+  if (!ctrl || !engine || active3d) return;
+  ctrl.attachHook();
+  ctrl.start();
+  woodenFishMode = '2d';
+  woodenFishActive = true;
+  broadcastWoodenFishState();
+  canvas.classList.add('fishing-mode');
+  agentCompanion.syncExternalActivityState();
+  syncSantaHatBubbleUI();
+}
+
+/**
+ * 渲染模式切换时先卸下木鱼场景（保留 woodenFishActive，菜单入口不会闪成未激活），
+ * 等另一套引擎就绪后由 activateRenderEngine 调 launchWoodenFishDesktop() 接续。
+ */
+function suspendWoodenFishForHandoff(): void {
+  woodenFishController?.detachHook();
+  woodenFishController?.stop();
+  woodenFishMode = null;
+  woodenFishPendingStart = true;
+  canvas.classList.remove('fishing-mode');
+  canvas3d.classList.remove('fishing-mode');
+}
+
+function stopWoodenFishDesktop(): void {
+  woodenFishPendingStart = false;
+  if (!woodenFishActive && !woodenFishController?.isActive()) return;
+  const was3d = woodenFishMode === '3d';
+  if (was3d) woodenFishController?.detachHook();
+  woodenFishController?.stop();
+  woodenFishActive = false;
+  woodenFishMode = null;
+  broadcastWoodenFishState();
+  canvas.classList.remove('fishing-mode');
+  canvas3d.classList.remove('fishing-mode');
+  agentCompanion.syncExternalActivityState();
+  syncSantaHatBubbleUI();
+  if (!was3d && settings.renderMode === '3d') activateRenderEngine();
+}
+
+/** 引擎切换完成：若木鱼场景在切换中被卸下，则在当前引擎上重新启动。 */
+function resumeWoodenFishAfterEngineSwitch(): void {
+  if (!woodenFishPendingStart) return;
+  woodenFishPendingStart = false;
+  void launchWoodenFishDesktop();
 }
 
 // ---- Desktop 3D Cat Café Mode (Fishing-Style Seamless 3D Diorama) ----
@@ -4037,6 +4321,9 @@ async function startCafeDesktop(): Promise<void> {
     return;
   }
   closeContextMenu();
+  // 与敲木鱼场景互斥：切换到其它互动前先结束木鱼（含仍在等待 3D 引擎的启动请求）
+  woodenFishPendingStart = false;
+  stopWoodenFishDesktop();
   engine3d?.cancelHandover();
   if (tailPickerOpen) closeTailPicker();
   if (treatModeActive) cleanupTreatModeDesktop(true);
@@ -7484,6 +7771,8 @@ function shouldUseGamepadNow(): boolean {
 }
 
 function wants3DNow(): boolean {
+  if (woodenFishRenderFallback2d) return false;
+  if (woodenFishForce3d) return true;
   if (settings.catBreed === 'dafeiyu' || tailPickerOpen || webgl3dUnavailable) {
     return false;
   }
@@ -7790,6 +8079,7 @@ function activateRenderEngine(): void {
       syncExclusiveSceneActiveToBackend();
     }
     const handoffFrom3d = fishingSnapshot.active && fishingControllerKind === '3d';
+    if (woodenFishActive && woodenFishMode === '3d') suspendWoodenFishForHandoff();
     if (handoffFrom3d) {
       stopFishingDesktop();
       fishingPendingStart = true;
@@ -7879,13 +8169,16 @@ function activateRenderEngine(): void {
           pianoPendingPieceKey = undefined;
           void startPianoDesktop(pendingKey);
         }
+        resumeWoodenFishAfterEngineSwitch();
       });
     }
+    if (engine) resumeWoodenFishAfterEngineSwitch();
     schedule3dDisposeIf2D();
     return;
   }
 
   const handoffFrom2d = fishingSnapshot.active && fishingControllerKind === '2d';
+  if (woodenFishActive && woodenFishMode === '2d') suspendWoodenFishForHandoff();
   if (handoffFrom2d) {
     stopFishingDesktop();
     fishingPendingStart = true;
@@ -7953,6 +8246,7 @@ function activateRenderEngine(): void {
       pianoPendingPieceKey = undefined;
       void startPianoDesktop(pendingKey);
     }
+    resumeWoodenFishAfterEngineSwitch();
     schedule2dDisposeIf3D();
     return;
   }
@@ -8071,10 +8365,12 @@ function activateRenderEngine(): void {
           pianoPendingPieceKey = undefined;
           void startPianoDesktop(pendingKey);
         }
+        resumeWoodenFishAfterEngineSwitch();
       })
       .catch((err) => {
         console.warn('[KuroCat-3D] unavailable, falling back to 2D mode:', err);
         cafePendingStart = false;
+        woodenFishPendingStart = false;
         active3d = false;
         syncExclusiveSceneActiveToBackend();
         replaceCanvas3d();
@@ -8137,6 +8433,8 @@ function activateRenderEngine(): void {
           }
         }
         activateRenderEngine();
+        // 3D 不可用：切换中的木鱼场景改在 2D 上继续
+        if (woodenFishActive && !woodenFishMode) resumeWoodenFishAfterEngineSwitch();
       })
       .finally(() => {
         loading3dPromise = null;
@@ -8758,6 +9056,8 @@ function syncMenuUI(): void {
     !fishingNow &&
     !activeVisitCoopGame &&
     !visitCoopLoadingGame &&
+    // 木鱼场景相机近景，换班 film 会放大成满屏黄色闪光；两套渲染钩子互斥
+    !woodenFishActive &&
     !draggingNow &&
     !peekingNow;
 
@@ -8924,6 +9224,7 @@ function openContextMenu(clientX: number, clientY: number): void {
     : null;
   broadcastCafeState();
   broadcastPianoState();
+  broadcastWoodenFishState();
 
   if (!isTauriRuntime) {
     // Browser preview mode only: mount lightweight inline menu template
@@ -9918,6 +10219,16 @@ async function bootstrap(): Promise<void> {
         .catch((err) => {
           console.error('[KuroCat-Visit] dev preview lazy init failed:', err);
         });
+      if (q.get('woodenFish') === '1' || q.get('woodenFish') === '3d') {
+        if (q.get('woodenFish') === '1') { settings.renderMode = '2d'; woodenFishForce3d = false; }
+        else { settings.renderMode = '3d'; woodenFishForce3d = true; }
+        void startWoodenFishDesktop().then(() => {
+          (window as unknown as Record<string, unknown>).__kurocatWoodenFishDev = {
+            controller: () => woodenFishController,
+            knock: () => woodenFishController?.getSnapshot(),
+          };
+        });
+      }
       const qPeek = q.get('peek');
       if (qPeek === 'left' || qPeek === 'right') {
         setAllPeekEdge(qPeek);
@@ -10717,6 +11028,10 @@ async function bootstrap(): Promise<void> {
   // while `listen('kuro-input')` remains active for Windows, Linux, and fallback paths.
   const handleKuroInput = (p: InputEvent): void => {
     if (!p) return;
+    if (woodenFishActive && p.kind === 'keyDown' && !p.repeat && !isModifierVk(p.vk)) {
+      woodenFishKeyCount += 1;
+      woodenFishController?.onTypingActivity(woodenFishKeyCount);
+    }
     switch (p.kind) {
       case 'keyDown': {
         if (!p.repeat && !privacyActive) {
@@ -10761,6 +11076,10 @@ async function bootstrap(): Promise<void> {
               visitCoopModule.onTypingActivity?.();
             }
           }
+          break;
+        }
+        if (woodenFishActive) {
+          if (p.vk === 27 && document.hasFocus()) stopWoodenFishDesktop();
           break;
         }
         if (cafeModeActive) {

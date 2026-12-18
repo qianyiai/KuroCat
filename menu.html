@@ -761,6 +761,88 @@
               </button>
             </div>
 
+            <div class="interact-mode-tile" id="tile-mode-wooden-fish">
+              <button
+                class="interact-tile-main"
+                id="btn-tile-wooden-fish"
+                data-action="toggle-wooden-fish"
+                type="button"
+                aria-pressed="false"
+              >
+                <span class="interact-tile-icon" aria-hidden="true">🪵</span>
+                <span class="interact-tile-text">
+                  <span class="interact-tile-title" id="tile-wooden-fish-title" data-i18n="menu.tile_wooden_fish_title">敲木鱼</span>
+                  <span class="interact-tile-sub" id="tile-wooden-fish-sub" data-i18n="menu.tile_wooden_fish_sub">猫咪挂机敲 · 打字攒功德</span>
+                </span>
+              </button>
+            <button
+              class="interact-tile-gear"
+              data-collapse-toggle="wooden-fish"
+              type="button"
+              aria-expanded="false"
+              data-i18n-title="menu.tile_settings_title"
+              title="展开详细设置"
+              aria-label="Wooden Fish options"
+            >
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 9l6 6 6-6"></path>
+              </svg>
+            </button>
+</div>
+
+            <!-- Drawer 3: Wooden Fish settings (opens directly below the tiles) -->
+            <section class="menu-card collapsible-section interact-inline-drawer is-collapsed" id="wooden-fish-card" data-collapse-card="wooden-fish">
+              <button
+                class="card-head section-collapse-head"
+                data-collapse-toggle="wooden-fish"
+                type="button"
+                aria-expanded="false"
+                data-i18n-title="menu.section_toggle_title"
+                title="展开 / 折叠"
+              >
+                <span class="card-title-group">
+                  <span class="card-title" data-i18n="menu.section_wooden_fish_settings">🪵 敲木鱼设置</span>
+                </span>
+                <span class="card-head-right">
+                  <svg class="section-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6 9l6 6 6-6"></path>
+                  </svg>
+                </span>
+              </button>
+
+              <div class="section-collapse-body">
+              <div class="setting-row fishing-setting-row">
+                <span class="setting-label" data-i18n="woodenFish.keys_switch">击键折算功德</span>
+                <button
+                  class="inline-switch-btn"
+                  data-action="toggle-wooden-fish-keys"
+                  id="sw-wooden-fish-keys"
+                  type="button"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label="Earn merit from keystrokes"
+                >
+                  <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+                </button>
+              </div>
+
+              <div class="setting-row fishing-setting-row" id="wooden-fish-ratio-row">
+                <span class="setting-label" data-i18n="woodenFish.ratio_label">每点功德需要</span>
+                <div class="seg-control seg-4 seg-wf-ratio" role="radiogroup" aria-label="Keystrokes per merit">
+                  <button class="seg-btn" data-wfratio="10" type="button" role="radio" aria-checked="false">10 键</button>
+                  <button class="seg-btn" data-wfratio="20" type="button" role="radio" aria-checked="false">20 键</button>
+                  <button class="seg-btn" data-wfratio="50" type="button" role="radio" aria-checked="true">50 键</button>
+                  <button class="seg-btn" data-wfratio="100" type="button" role="radio" aria-checked="false">100 键</button>
+                </div>
+              </div>
+
+              <div class="fishing-mode-hint" data-i18n="woodenFish.keys_privacy">只统计按键次数，不记录按键内容</div>
+              </div>
+            </section>
+
+            <!-- Shown only when dafeiyu is selected -->
+            <div class="dafeiyu-fishing-note hidden" id="dafeiyu-fishing-note" data-i18n="menu.dafeiyu_fishing_note">🐳 大肥鱼已支持 2D 钓鱼（猫条仅猫咪可投喂）</div>
+
             <!-- Drawer 1: 2D / 3D Fishing Details (Hidden when collapsed; opens directly below Fishing/Treat tiles) -->
             <section class="menu-card fishing-card collapsible-section interact-inline-drawer is-collapsed" id="fishing-card" data-collapse-card="fishing">
               <button

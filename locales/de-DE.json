@@ -280,9 +280,13 @@
     "wardrobe_entry_btn": "Öffnen",
     "tile_fishing_title": "Angeln",
     "tile_fishing_active": "Angelt",
+    "tile_wooden_fish_title": "Holzfisch klopfen",
+    "tile_wooden_fish_sub": "Die Katze klopft von allein · Tippen bringt Verdienste",
+    "tile_wooden_fish_active": "Klopft",
     "tile_treat_title": "Leckerli",
     "tile_settings_title": "Optionen anzeigen",
     "section_fishing_settings": "🎣 Angel-Optionen",
+    "section_wooden_fish_settings": "🪵 Holzfish-Optionen",
     "section_treat_flavors": "🍖 Leckerli-Sorten",
     "inline_import_btn": "+ Import",
     "inline_import_title": "Skin- oder Zubehör-Code importieren (KC2D- / KC3D-)",
@@ -807,5 +811,17 @@
     "timed_out": "Zeit abgelaufen",
     "feedback_allowed": "{answer} ✓",
     "feedback_denied": "{answer}"
+
+  },
+  "woodenFish": {
+    "merit": "🪵 Verdienst {n}",
+    "float": "Verdienst +1",
+    "float_key": "Taste +1",
+    "combo": "Combo {n}",
+    "keys_switch": "Verdienst für Tastenanschläge",
+    "ratio_label": "Tastenanschläge pro Verdienst",
+    "ratio_unit": "{n} Tasten",
+    "keys_privacy": "Zählt nur Anschläge; Tasteninhalte werden nie aufgezeichnet",
+    "exit": "✕ Beenden"
   }
 }

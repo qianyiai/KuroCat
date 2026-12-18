@@ -280,9 +280,13 @@
     "wardrobe_entry_btn": "打开衣橱",
     "tile_fishing_title": "出海钓鱼",
     "tile_fishing_active": "钓鱼中",
+    "tile_wooden_fish_title": "敲木鱼",
+    "tile_wooden_fish_sub": "猫咪挂机敲 · 打字攒功德",
+    "tile_wooden_fish_active": "敲木鱼中",
     "tile_treat_title": "喂猫条",
     "tile_settings_title": "展开详细设置",
     "section_fishing_settings": "🎣 钓鱼设置",
+    "section_wooden_fish_settings": "🪵 敲木鱼设置",
     "section_treat_flavors": "🍖 猫条口味",
     "inline_import_btn": "+ 导入",
     "inline_import_title": "导入皮肤码（KC2D-/KC3D-）或饰品码（KCA-）",
@@ -807,5 +811,17 @@
     "timed_out": "已超时，未执行",
     "feedback_allowed": "已{answer} ✓",
     "feedback_denied": "已{answer}"
+
+  },
+  "woodenFish": {
+    "merit": "🪵 功德 {n}",
+    "float": "功德+1",
+    "float_key": "键+1",
+    "combo": "连击 {n}",
+    "keys_switch": "击键折算功德",
+    "ratio_label": "每点功德需要",
+    "ratio_unit": "{n} 键",
+    "keys_privacy": "只统计按键次数，不记录按键内容",
+    "exit": "✕ 退出"
   }
 }

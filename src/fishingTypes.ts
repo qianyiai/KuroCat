@@ -151,7 +151,12 @@ export type FishingMenuCommand =
   | { action: 'cafe-toggle' }
   | { action: 'piano-start' }
   | { action: 'piano-stop' }
-  | { action: 'piano-toggle' };
+  | { action: 'piano-toggle' }
+  | { action: 'wooden-fish-start' }
+  | { action: 'wooden-fish-stop' }
+  | { action: 'wooden-fish-toggle' }
+  | { action: 'wooden-fish-set-keys'; enabled: boolean }
+  | { action: 'wooden-fish-set-ratio'; keysPerMerit: number };
 
 export interface LiveFishingCatchEvent {
   speciesId: Exclude<FishingCatchId, 'drumstick' | 'crown' | 'diamond_crown' | 'twin_bond_crown'>;

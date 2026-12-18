@@ -1046,8 +1046,8 @@ export class AnimeChibi2DRenderer {
     const sprites = this.sprites;
     if (!sprites) return;
     const g = this.computeGeom(layout);
-    const isHappy = !layout.privacyMode && layout.petEnergy > 0.25;
-    const isBlinking = now < this.blinkUntil;
+    const isHappy = !layout.privacyMode && layout.petEnergy > 0.25 && !this.noBlink;
+    const isBlinking = !this.noBlink && now < this.blinkUntil;
     const peekP = Math.max(0, Math.min(1, peekAmount));
 
     let exprKey: 'idle' | 'blink' | 'happy' = 'idle';
@@ -1575,6 +1575,9 @@ export class AnimeChibi2DRenderer {
     return { x: pt.x, y: pt.y, tilt: this.bodyTilt };
   }
 
+  /** 场景要求全程睁眼（如敲木鱼）：屏蔽自动眨眼与 happy（眯眼）表情切换。 */
+  public noBlink = false;
+
   public stepFishing(
     dt: number,
     now: number,
@@ -1582,7 +1585,7 @@ export class AnimeChibi2DRenderer {
   ): void {
     const safeDt = Math.max(0.001, Math.min(0.05, dt));
     this.breathPhase = (this.breathPhase + safeDt * 2.8) % (Math.PI * 200);
-    if (now >= this.nextBlinkAt) {
+    if (!this.noBlink && now >= this.nextBlinkAt) {
       this.blinkUntil = now + 115 + Math.random() * 65;
       this.nextBlinkAt = now + 3200 + Math.random() * 2800;
     }
@@ -1673,10 +1676,10 @@ export class AnimeChibi2DRenderer {
     const sprites = this.sprites;
     if (!sprites) return g;
 
-    const isBlinking = now < this.blinkUntil;
+    const isBlinking = !this.noBlink && now < this.blinkUntil;
     let exprKey: 'idle' | 'blink' | 'happy' = 'idle';
     if (layout.privacyMode) exprKey = 'blink';
-    else if (pose?.happy) exprKey = 'happy';
+    else if (pose?.happy && !this.noBlink) exprKey = 'happy';
     else if (isBlinking && !(pose?.curious && pose.curious > 0.5)) exprKey = 'blink';
 
     const img = sprites[exprKey] || sprites.idle;

@@ -221,6 +221,17 @@ function compactDuetKpiLabel(raw: string): string {
   return (parts[0] || trimmed).trim();
 }
 
+/** MCP / 导入曲目按作曲家归入内置分类（例如 composer=周杰伦 → 周杰伦歌单） */
+function customMatchesCategory(cat: BuiltinPieceEntry['category'], composer: string): boolean {
+  const c = (composer || '').toLowerCase().replace(/\s+/g, '');
+  if (!c) return false;
+  if (cat === 'jay') return c.includes('周杰伦') || c.includes('周杰倫') || c.includes('jaychou') || c === 'jay';
+  if (cat === 'beyond') return c.includes('beyond') || c.includes('黄家驹') || c.includes('黃家駒');
+  if (cat === 'classical')
+    return /chopin|肖邦|beethoven|贝多芬|mozart|莫扎特|(^|[^a-z])bach|巴赫|liszt|李斯特|debussy|德彪西|schubert|舒伯特|schumann|舒曼|tchaikovsky|柴可夫斯基|rachmaninoff|拉赫玛尼诺夫|mendelssohn|门德尔松|brahms|勃拉姆斯|haydn|海顿|handel|亨德尔|vivaldi|维瓦尔第|satie|萨蒂|ravel|拉威尔|scarlatti|斯卡拉蒂|grieg|格里格|dvorak|德沃夏克|saint-saens|圣桑|paganini|帕格尼尼|albeniz|阿尔贝尼兹|granados|格拉纳多斯/.test(c);
+  return false;
+}
+
 interface PersistedPianoPrefs {
   pieceKey?: string;
   mode?: PianoPlayMode;
@@ -6506,6 +6517,19 @@ export class DesktopPianoController {
       }
     }
     if (this.activeCategory !== 'custom') {
+      if (this.activeCategory !== 'all') {
+        for (const c of this.getMergedCustomPieces()) {
+          if (!customMatchesCategory(this.activeCategory, c.composer || '')) continue;
+          items.push({
+            key: c.customId,
+            title: c.title,
+            sub: c.composer || 'MIDI',
+            haystack: `${c.title} ${c.composer || 'MIDI'}`.toLowerCase(),
+            isCustom: true,
+            isMcp: mcpIdSet.has(c.customId),
+          });
+        }
+      }
       for (const e of this.catalog) {
         if (this.activeCategory !== 'all' && e.category !== this.activeCategory) continue;
         items.push({

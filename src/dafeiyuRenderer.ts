@@ -147,6 +147,8 @@ export class DaFeiYuRenderer {
   private moodChangedAt = -10000;
   private nextBlinkAt = performance.now() + 3600 + Math.random() * 2600;
   private blinkUntil = 0;
+  /** 场景要求全程睁眼（如敲木鱼）：屏蔽自动眨眼与 happy（眯眼）表情切换。 */
+  public noBlink = false;
 
   // Live2D eye gaze offset in native 224x278 sprite pixel coordinates
   private eyeGazeX = 0;
@@ -1109,8 +1111,8 @@ export class DaFeiYuRenderer {
     peekAmount = 0,
   ): void {
     const g = this.computeGeom(now, layout);
-    const isHappy = !layout.privacyMode && layout.petEnergy > 0.25;
-    const isBlinking = now < this.blinkUntil;
+    const isHappy = !layout.privacyMode && layout.petEnergy > 0.25 && !this.noBlink;
+    const isBlinking = !this.noBlink && now < this.blinkUntil;
     const peekP = Math.max(0, Math.min(1, peekAmount));
 
     // Draw whale tail behind body sprite & keyboard so its root emerges naturally from her waist
@@ -1718,7 +1720,7 @@ export class DaFeiYuRenderer {
     pose: DaFeiYuFishingPose | null,
   ): void {
     const safeDt = Math.max(0.001, Math.min(0.05, dt));
-    if (now >= this.nextBlinkAt) {
+    if (!this.noBlink && now >= this.nextBlinkAt) {
       this.blinkUntil = now + 110 + Math.random() * 65;
       this.nextBlinkAt = now + 3200 + Math.random() * 2800;
     }
@@ -1842,10 +1844,10 @@ export class DaFeiYuRenderer {
     );
 
     // 2) Full unclipped maid sprite perched cozily on her nautical pier cushion!
-    const isBlinking = now < this.blinkUntil;
+    const isBlinking = !this.noBlink && now < this.blinkUntil;
     let exprKey: 'idle' | 'blink' | 'shy' | 'happy' = 'idle';
     if (layout.privacyMode) exprKey = 'blink';
-    else if (pose?.happy) exprKey = 'happy';
+    else if (pose?.happy && !this.noBlink) exprKey = 'happy';
     else if ((pose?.cross ?? 0) > 0.7) exprKey = 'shy';
     else if (isBlinking && !(pose?.curious && pose.curious > 0.5)) exprKey = 'blink';
 

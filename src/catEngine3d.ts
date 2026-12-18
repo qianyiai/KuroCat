@@ -2169,6 +2169,7 @@ export class KuroCatEngine3D {
   private teaserWandGrumpyAmt = 0;
   private teaserWandState: TeaserWandVisualState | null = null;
   private readonly teaserWandPose = new TeaserWandPoseDriver();
+  private externalHookAllowsTap = false; // 钩子场景（如敲木鱼）是否保留点击猫身体的互动
   private crownGroup: THREE.Group | null = null;
   private diamondCrownGroup: THREE.Group | null = null;
   private twinCrownGroup: THREE.Group | null = null;
@@ -7235,7 +7236,7 @@ export class KuroCatEngine3D {
   }
 
   public onCatTapAtClientPoint(clientX: number, clientY: number): CatHitZone {
-    if (this.treatActive || this.externalRenderHook || this.deskPeripheralsHidden) return null;
+    if (this.treatActive || (this.externalRenderHook && !this.externalHookAllowsTap) || this.deskPeripheralsHidden) return null;
     const zone = this.hitTestCatZoneAtClientPoint(clientX, clientY);
     if (!zone || this.privacyMode) return zone;
     this.applyRemoteTap(zone);
@@ -7243,7 +7244,7 @@ export class KuroCatEngine3D {
   }
 
   public applyRemoteTap(zone: PetTapZone): void {
-    if (!zone || this.privacyMode || this.treatActive || this.externalRenderHook || this.deskPeripheralsHidden) return;
+    if (!zone || this.privacyMode || this.treatActive || (this.externalRenderHook && !this.externalHookAllowsTap) || this.deskPeripheralsHidden) return;
     this.activeCustomAdapter?.onTapZone?.(zone);
     if (this.currentSkin?.id === 'naiwa') {
       // Naiwa has its own tap reaction + laugh SFX (never run cat boop-sneeze or tail yowl!)
@@ -7855,7 +7856,7 @@ export class KuroCatEngine3D {
 
   public setExternalRenderHook(
     hook: ((dt: number) => void) | null,
-    opts?: { drivesCustomAdapter?: boolean },
+    opts?: { allowTap?: boolean; drivesCustomAdapter?: boolean },
   ): void {
     this.externalRenderHook = hook;
     this.externalDrivesCustomAdapter = Boolean(hook && opts?.drivesCustomAdapter);
@@ -7864,6 +7865,7 @@ export class KuroCatEngine3D {
       this.externalHookPoseDriven = false;
       this.pendingExternalCustomAdapterUpdate = false;
     }
+    this.externalHookAllowsTap = Boolean(hook && opts?.allowTap);
     if (hook) {
       this.petting = false;
       this.petUntil = -100;

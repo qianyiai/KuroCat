@@ -94,6 +94,8 @@ export interface Fishing2DRenderContext {
 
 export interface Fishing2DHook {
   catOffsetY?: number;
+  /** 场景期间保持睁眼，不自动眨眼 / 不做慢眨（敲木鱼时猫专注看着木鱼） */
+  noBlink?: boolean;
   step?: (dt: number) => Fishing2DPose | void;
   drawBackground: (rc: Fishing2DRenderContext) => void;
   drawHeadOverlay?: (rc: Fishing2DRenderContext) => void;
@@ -5309,6 +5311,8 @@ export class KuroCatEngine {
       !boopActive &&
       !chinActive &&
       !this.treatActive &&
+      // 场景要求全程睁眼（如敲木鱼）：不生成任何 idle 小动作（含 slowBlink）
+      !this.fishing2dHook?.noBlink &&
       this.petEnergy < 0.15 &&
       !this.isCross &&
       !curiousNow
@@ -5755,6 +5759,7 @@ export class KuroCatEngine {
 
     if (this.isAnimeSprite2DBreed()) {
       const anime = this.activeAnimeRenderer();
+      anime.noBlink = Boolean(this.fishing2dHook?.noBlink);
       if (this.fishing2dHook && !this.treatActive) {
         this.lastActionAt = now;
         this.asleep = false;
@@ -5973,7 +5978,14 @@ export class KuroCatEngine {
     if (curiousNow && this.elapsed >= this.nextBlinkAt - 0.2) {
       this.nextBlinkAt = this.elapsed + 0.6;
     }
-    if (!this.isBlinking && this.elapsed >= this.nextBlinkAt) {
+    // 场景要求全程睁眼（如敲木鱼）：打断进行中的眨眼，并把下一次推迟到循环外
+    if (this.fishing2dHook?.noBlink) {
+      if (this.isBlinking) {
+        this.isBlinking = false;
+        this.blinkProgress = 0;
+      }
+      this.nextBlinkAt = this.elapsed + 0.6;
+    } else if (!this.isBlinking && this.elapsed >= this.nextBlinkAt) {
       this.isBlinking = true;
       this.blinkProgress = 0;
     }
@@ -6092,7 +6104,8 @@ export class KuroCatEngine {
           if (typeof pose.faceTurnX === 'number') {
             this.faceTurnX = pose.faceTurnX;
           }
-          const blissGoal = pose.happy ? 1 : 0;
+          // noBlink 场景（敲木鱼）：happy 会让眼睛闭成「^ ^」眯眼，看起来像每敲一下眨一次眼，故忽略
+          const blissGoal = pose.happy && !this.fishing2dHook?.noBlink ? 1 : 0;
           this.treatBlissAmt += (blissGoal - this.treatBlissAmt) * (1 - Math.exp(-14 * dt));
           if (typeof pose.curious === 'number') {
             this.curiousAmount += (pose.curious - this.curiousAmount) * (1 - Math.exp(-12 * dt));

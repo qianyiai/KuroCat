@@ -280,9 +280,13 @@
     "wardrobe_entry_btn": "開く",
     "tile_fishing_title": "釣りへ",
     "tile_fishing_active": "釣り中",
+    "tile_wooden_fish_title": "木魚をたたく",
+    "tile_wooden_fish_sub": "猫が一人でたたきます · タイピングで功徳を積む",
+    "tile_wooden_fish_active": "たたき中",
     "tile_treat_title": "おやつ",
     "tile_settings_title": "詳細設定を開く",
     "section_fishing_settings": "🎣 釣り設定",
+    "section_wooden_fish_settings": "🪵 木魚の設定",
     "section_treat_flavors": "🍖 おやつの味",
     "inline_import_btn": "+ 読込",
     "inline_import_title": "スキン・アクセサリのコードを読み込む（KC2D- / KC3D-）",
@@ -807,5 +811,17 @@
     "timed_out": "タイムアウト（未実行）",
     "feedback_allowed": "{answer}しました ✓",
     "feedback_denied": "{answer}しました"
+
+  },
+  "woodenFish": {
+    "merit": "🪵 功徳 {n}",
+    "float": "功徳+1",
+    "float_key": "キー+1",
+    "combo": "コンボ {n}",
+    "keys_switch": "キー入力を功徳に変換",
+    "ratio_label": "功徳1あたりの入力数",
+    "ratio_unit": "{n}回",
+    "keys_privacy": "入力回数のみ数えます。入力内容は記録しません",
+    "exit": "✕ 終了"
   }
 }

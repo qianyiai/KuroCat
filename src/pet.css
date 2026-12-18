@@ -28,6 +28,7 @@ html.win7-ulw-mode .treat-hud-pill,
 html.win7-ulw-mode .kc-fish-topbar-inner,
 html.win7-ulw-mode .kc-cafe-topbar-inner,
 html.win7-ulw-mode .kc-crown-choice-inner,
+html.win7-ulw-mode .kc-wf-topbar-inner,
 html.win7-ulw-mode .skill-dock-tray,
 html.win7-ulw-mode .kc-piano-topbar-inner,
 html.win7-ulw-mode .kc-piano-rhythm-tip,
@@ -1418,6 +1419,77 @@ html.win7-ulw-mode .santa-hat-bubble::after {
 }
 
 .kc-fish-exit-btn:hover {
+  background: rgba(239, 68, 68, 0.34);
+  color: #ffffff;
+}
+
+/* ---- Desktop Wooden Fish Mode ---- */
+.kc-wf-topbar-inner {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: rgba(24, 17, 11, 0.92);
+  border: 1px solid rgba(240, 177, 110, 0.4);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.44);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #f3f4f6;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.kc-wf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e5e7eb;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.kc-wf-pill-merit {
+  background: rgba(120, 53, 15, 0.9);
+  border-color: rgba(251, 191, 36, 0.6);
+  color: #fde68a;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.kc-wf-pill-combo {
+  background: rgba(212, 240, 68, 0.14);
+  border-color: rgba(212, 240, 68, 0.35);
+  color: #d9f99d;
+}
+
+.kc-wf-btn {
+  appearance: none;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.kc-wf-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.kc-wf-btn-exit {
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(239, 68, 68, 0.18);
+  color: #fecaca;
+}
+
+.kc-wf-btn-exit:hover {
   background: rgba(239, 68, 68, 0.34);
   color: #ffffff;
 }

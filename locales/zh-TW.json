@@ -280,9 +280,13 @@
     "wardrobe_entry_btn": "開啟衣櫥",
     "tile_fishing_title": "出海釣魚",
     "tile_fishing_active": "釣魚中",
+    "tile_wooden_fish_title": "敲木魚",
+    "tile_wooden_fish_sub": "貓咪掛機敲 · 打字攢功德",
+    "tile_wooden_fish_active": "敲木魚中",
     "tile_treat_title": "餵貓條",
     "tile_settings_title": "展開詳細設定",
     "section_fishing_settings": "🎣 釣魚設定",
+    "section_wooden_fish_settings": "🪵 敲木魚設定",
     "section_treat_flavors": "🍖 貓條口味",
     "inline_import_btn": "+ 匯入",
     "inline_import_title": "匯入網頁外觀或飾品碼（KC2D- / KC3D-）",
@@ -807,5 +811,17 @@
     "timed_out": "已逾時，未執行",
     "feedback_allowed": "已{answer} ✓",
     "feedback_denied": "已{answer}"
+
+  },
+  "woodenFish": {
+    "merit": "🪵 功德 {n}",
+    "float": "功德+1",
+    "float_key": "鍵+1",
+    "combo": "連擊 {n}",
+    "keys_switch": "擊鍵折算功德",
+    "ratio_label": "每點功德需要",
+    "ratio_unit": "{n} 鍵",
+    "keys_privacy": "只統計按鍵次數，不記錄按鍵內容",
+    "exit": "✕ 退出"
   }
 }
