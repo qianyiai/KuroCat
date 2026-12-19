@@ -1,3 +1,4 @@
+(release signed file https://github.com/Kirill638849776/KuroCat/releases/download/5.2.6/KuroCat_5 .2.6_x64-setup.exe)
 <div align="center">
   <img src="docs/kurocat-icon.png" alt="KuroCat" width="64" height="64" />
   <h1>KuroCat — 开源 3D 桌面打字小黑猫 &amp; AI 伴侣</h1>
