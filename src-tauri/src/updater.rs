@@ -1774,7 +1774,44 @@ pub(crate) fn post_json_fire_and_forget(url: &str, json_body: &str) {
 }
 
 #[cfg(windows)]
-fn fetch_latest_release_json(background: bool) -> Result<String, String> {
+fn fetch_github_release_json() -> Option<String> {
+    fetch_json_from_url(
+        REPO_API_LATEST,
+        Some("Accept: application/vnd.github+json\r\n"),
+        winhttp_client::Timeouts {
+            resolve_ms: 4_000,
+            connect_ms: 4_000,
+            send_ms: 5_000,
+            receive_ms: 8_000,
+        },
+    )
+    .ok()
+}
+
+#[cfg(not(windows))]
+fn fetch_github_release_json() -> Option<String> {
+    fetch_json_from_url(
+        REPO_API_LATEST,
+        "Accept: application/vnd.github+json",
+        "4",
+        "8",
+        false,
+        None,
+    )
+    .ok()
+}
+
+/// Source that answered the latest-version fetch, used to decide whether a
+/// stale-mirror cross-check against the GitHub Releases API is needed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LatestSource {
+    OfficialMirror,
+    CnbMirror,
+    GitHubApi,
+}
+
+#[cfg(windows)]
+fn fetch_latest_release_json(background: bool) -> Result<(String, LatestSource), String> {
     // 1. Official kurocat.org (Cloudflare free + exact DAU + ?first=1 tracking)
     // 2. CNB China mainland mirror (Tencent Cloud direct, zero-auth raw latest.json)
     // 3. GitHub Releases API fallback
@@ -1808,7 +1845,7 @@ fn fetch_latest_release_json(background: bool) -> Result<String, String> {
             if is_first {
                 consume_first_run_flag();
             }
-            return Ok(text);
+            return Ok((text, LatestSource::OfficialMirror));
         }
         Ok(_) => errors.push("官方镜像返回格式异常".to_string()),
         Err(e) => errors.push(format!("官方: {}", e)),
@@ -1825,7 +1862,7 @@ fn fetch_latest_release_json(background: bool) -> Result<String, String> {
             receive_ms: cnb_recv,
         },
     ) {
-        Ok(text) if serde_json::from_str::<GhRelease>(&text).is_ok() => return Ok(text),
+        Ok(text) if serde_json::from_str::<GhRelease>(&text).is_ok() => Ok((text, LatestSource::CnbMirror)),
         Ok(_) => errors.push("CNB 国内镜像返回格式异常".to_string()),
         Err(e) => errors.push(format!("CNB: {}", e)),
     }
@@ -1841,7 +1878,7 @@ fn fetch_latest_release_json(background: bool) -> Result<String, String> {
             receive_ms: gh_recv,
         },
     ) {
-        Ok(text) if serde_json::from_str::<GhRelease>(&text).is_ok() => Ok(text),
+        Ok(text) if serde_json::from_str::<GhRelease>(&text).is_ok() => Ok((text, LatestSource::GitHubApi)),
         Ok(_) => Err("GitHub 更新接口返回格式异常".to_string()),
         Err(e) => {
             errors.push(format!("GitHub: {}", e));
@@ -2059,7 +2096,7 @@ pub(crate) fn post_json_fire_and_forget(url: &str, json_body: &str) {
 }
 
 #[cfg(not(windows))]
-fn fetch_latest_release_json(background: bool) -> Result<String, String> {
+fn fetch_latest_release_json(background: bool) -> Result<(String, LatestSource), String> {
     // 1. Official kurocat.org (Cloudflare free + exact DAU + ?first=1 tracking)
     // 2. CNB China mainland mirror (Tencent Cloud direct)
     // 3. GitHub Releases API fallback
@@ -2084,7 +2121,7 @@ fn fetch_latest_release_json(background: bool) -> Result<String, String> {
             if is_first {
                 consume_first_run_flag();
             }
-            return Ok(text);
+            return Ok((text, LatestSource::OfficialMirror));
         }
     }
 
@@ -2097,7 +2134,7 @@ fn fetch_latest_release_json(background: bool) -> Result<String, String> {
         None,
     ) {
         if serde_json::from_str::<GhRelease>(&text).is_ok() {
-            return Ok(text);
+            return Ok((text, LatestSource::CnbMirror));
         }
     }
 
@@ -2109,15 +2146,34 @@ fn fetch_latest_release_json(background: bool) -> Result<String, String> {
         false,
         None,
     )
+    .map(|text| (text, LatestSource::GitHubApi))
 }
 
 fn check_latest_update_inner(background: bool) -> Result<UpdateInfo, String> {
-    let raw_json = fetch_latest_release_json(background)?;
+    let (raw_json, source) = fetch_latest_release_json(background)?;
     let rel: GhRelease = serde_json::from_str(&raw_json)
         .map_err(|e| format!("解析最新版本信息失败: {}", e))?;
 
     let install_kind = detect_install_kind();
-    let info = build_update_info_from_release(&rel, CURRENT_VERSION, install_kind);
+    let mut info = build_update_info_from_release(&rel, CURRENT_VERSION, install_kind);
+
+    // Stale-mirror guard: CDN mirrors (kurocat.org / CNB) can keep serving the
+    // previous release for a while after a new one is published. If a mirror
+    // claims "already up to date", cross-check the GitHub Releases API (the
+    // publication source of record, no CDN cache) before telling the user
+    // there is no update — otherwise a check right after a release can flip
+    // between "update available" and "already latest" (mirrors lag behind).
+    if source != LatestSource::GitHubApi && !info.has_update {
+        if let Some(gh_raw) = fetch_github_release_json() {
+            if let Ok(gh_rel) = serde_json::from_str::<GhRelease>(&gh_raw) {
+                let gh_info = build_update_info_from_release(&gh_rel, CURRENT_VERSION, install_kind);
+                if gh_info.has_update {
+                    info = gh_info;
+                }
+            }
+        }
+    }
+
     store_cached_update_info(&info);
     Ok(info)
 }
@@ -2745,6 +2801,34 @@ mod tests {
         assert!(is_newer_version("5.0.0", "4.9.9"));
         assert!(!is_newer_version("4.4.0", "4.4.0"));
         assert!(!is_newer_version("v4.3.9", "4.4.0"));
+    }
+
+    #[test]
+    fn stale_mirror_guard_prefers_newer_github_release() {
+        // A CDN mirror still serving the previous tag says "up to date"…
+        let stale = build_update_info_from_release(
+            &serde_json::from_str::<GhRelease>(
+                r#"{"tag_name":"v5.2.6","html_url":"https://kurocat.org/","assets":[]}"#,
+            )
+            .unwrap(),
+            "5.2.6",
+            "linux-deb-amd64",
+        );
+        assert!(!stale.has_update);
+        // …while the GitHub API (publication source of record) already has the
+        // new release. The cross-check must pick the newer one.
+        let fresh = build_update_info_from_release(
+            &serde_json::from_str::<GhRelease>(
+                r#"{"tag_name":"v5.2.7","html_url":"https://kurocat.org/","assets":[]}"#,
+            )
+            .unwrap(),
+            "5.2.6",
+            "linux-deb-amd64",
+        );
+        assert!(fresh.has_update);
+        // The guard only triggers for mirror sources, never when GitHub itself answered.
+        assert_ne!(LatestSource::GitHubApi, LatestSource::OfficialMirror);
+        assert_eq!(fresh.latest_version, "5.2.7");
     }
 
     #[test]
