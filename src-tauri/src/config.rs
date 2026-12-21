@@ -772,6 +772,8 @@ pub struct AppSettings {
     pub companion_bubble_style: String,
     #[serde(default = "default_companion_night_lamp")]
     pub companion_night_lamp: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill_companion_id: Option<String>,
 }
 
 impl Default for AppSettings {
@@ -838,6 +840,7 @@ impl Default for AppSettings {
             companion_mode: default_companion_mode(),
             companion_bubble_style: default_companion_bubble_style(),
             companion_night_lamp: default_companion_night_lamp(),
+            skill_companion_id: None,
         }
     }
 }

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "skill-companion",
+  "description": "Event delivery for the desktop skill companion host",
+  "windows": ["skill-host-companion"],
+  "permissions": ["core:event:default"]
+}

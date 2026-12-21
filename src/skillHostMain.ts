@@ -203,7 +203,10 @@ const urlParams = new URLSearchParams(window.location.search);
 const loopbackRoleParam = urlParams.get('loopbackRole');
 const loopbackRole: 'host' | 'guest' | null =
   loopbackRoleParam === 'host' || loopbackRoleParam === 'guest' ? loopbackRoleParam : null;
-const currentWindowLabel = loopbackRole === 'guest' ? 'skill-host-peer' : 'skill-host';
+const isCompanionDock = urlParams.get('mode') === 'companion-dock';
+const isCompanionPanel = urlParams.get('mode') === 'companion-panel';
+const currentWindowLabel = isCompanionDock ? 'skill-host-companion' : loopbackRole === 'guest' ? 'skill-host-peer' : 'skill-host';
+document.documentElement.classList.toggle('is-companion-window', isCompanionDock || isCompanionPanel);
 
 let activeSkillId = '';
 let activePermissions = new Set<string>();
@@ -395,7 +398,7 @@ function updateHostChrome(): void {
 
   document.body.classList.toggle('is-interactive', activeInteractiveMode);
   document.body.classList.toggle('is-stage-overlay', activeStageOverlayMode);
-  document.body.classList.toggle('show-dev-bar', (isDev || Boolean(loopbackRole)) && !activeStageOverlayMode);
+  document.body.classList.toggle('show-dev-bar', (isDev || Boolean(loopbackRole)) && !activeStageOverlayMode && !isCompanionDock && !isCompanionPanel);
 
   if (interactiveTitleEl) {
     interactiveTitleEl.textContent = isDev ? `[DEV] ${title}` : title;
@@ -639,6 +642,7 @@ function buildInjectedBridgeScript(nonce: string): string {
       copyPng: function (dataUrl) { return callHost('image.copyPng', { dataUrl: dataUrl }); }
     }),
     window: Object.freeze({
+      openCompanionPanel: function () { return callHost('window.openCompanionPanel'); },
       openSource: function () { return callHost('window.openSource'); },
       close: function () { return callHost('window.close'); }
     }),
@@ -835,7 +839,12 @@ async function refreshPetMeta(): Promise<void> {
   }
 }
 
+const companionReadMethods = new Set([
+  'ready', 'activity.getDay', 'activity.getHistory', 'storage.get', 'window.openCompanionPanel',
+]);
+
 async function handleBridgeCall(method: string, params: Record<string, unknown>): Promise<unknown> {
+  if (isCompanionDock && !companionReadMethods.has(method)) throw new Error('The companion window is read-only');
   switch (method) {
     case 'ready':
       await refreshPetMeta();
@@ -845,7 +854,7 @@ async function handleBridgeCall(method: string, params: Record<string, unknown>)
       return {
         apiVersion: 3,
         locale: resolvedLocale,
-        mode: activeStageOverlayMode ? 'stage-overlay' : activeInteractiveMode ? 'interactive' : 'panel',
+        mode: isCompanionDock ? 'companion-dock' : isCompanionPanel ? 'companion-panel' : activeStageOverlayMode ? 'stage-overlay' : activeInteractiveMode ? 'interactive' : 'panel',
         loopbackRole,
         skill: activePkg
           ? {
@@ -1524,7 +1533,9 @@ async function handleBridgeCall(method: string, params: Record<string, unknown>)
     case 'storage.set': {
       requirePerm('storage.local');
       const key = typeof params.key === 'string' ? params.key : '';
-      return invoke('skills_storage_set', { id: activeSkillId, key, value: params.value ?? null });
+      const result = await invoke('skills_storage_set', { id: activeSkillId, key, value: params.value ?? null });
+      if (isCompanionPanel) void emitTo('skill-host-companion', 'kuro-skill-companion-changed', activeSkillId).catch(() => {});
+      return result;
     }
 
     case 'storage.remove': {
@@ -1580,6 +1591,12 @@ async function handleBridgeCall(method: string, params: Record<string, unknown>)
     case 'window.close':
       await stopInteractiveSkill('skill_close');
       return { ok: true };
+
+    case 'window.openCompanionPanel':
+      if (!isCompanionDock || !activeSkillId) {
+        throw new Error('Only the desktop companion can open this panel');
+      }
+      return invoke('skills_open_window', { id: activeSkillId });
 
     case 'dock.set': {
       if (!activeSkillId) throw new Error('No active skill');
@@ -1724,7 +1741,7 @@ window.addEventListener('message', (ev: MessageEvent) => {
     return;
   }
   if (req.type === 'hostEscape') {
-    if (activeInteractiveMode || activeStageOverlayMode) {
+    if (activeInteractiveMode || activeStageOverlayMode || isCompanionPanel) {
       void stopInteractiveSkill('escape');
     }
     return;
@@ -1952,6 +1969,12 @@ function handleSkillHudMessage(msg: SkillHudBroadcastMessage | null | undefined)
 }
 
 async function init(): Promise<void> {
+  if (isCompanionDock) {
+    await listen<string>('kuro-skill-companion-changed', (ev) => {
+      if (ev.payload !== activeSkillId) return;
+      postToSkill({ type: 'event', event: 'companion-changed', payload: {} });
+    }, { target: currentWindowLabel });
+  }
   // Attach BroadcastChannel (or Tauri event fallback on Safari 13-15.3 / WebKitGTK 2.28)
   // BEFORE loading the skill so initial `visit-state-push` replies from the main window are never dropped.
   if (skillHudChannel) {
@@ -1993,6 +2016,7 @@ async function init(): Promise<void> {
     'kuro-skill-select',
     (ev) => {
       if (typeof ev.payload === 'string' && ev.payload) {
+        if ((isCompanionDock || isCompanionPanel) && ev.payload !== urlParams.get('skill')) return;
         const sameSkill = ev.payload === activeSkillId;
         void loadSkill(ev.payload, sameSkill);
       }
