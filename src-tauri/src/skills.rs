@@ -212,6 +212,12 @@ pub struct SkillWindowSpec {
     pub min_height: f64,
     #[serde(default = "default_window_mode")]
     pub mode: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub companion: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 fn default_win_w() -> f64 {
@@ -242,6 +248,7 @@ impl Default for SkillWindowSpec {
             min_width: default_min_w(),
             min_height: default_min_h(),
             mode: default_window_mode(),
+            companion: false,
         }
     }
 }
@@ -563,6 +570,7 @@ fn build_builtin_cat_piano_meta() -> InstalledSkillMeta {
             min_width: 380.0,
             min_height: 500.0,
             mode: default_window_mode(),
+            companion: false,
         },
     }
 }
@@ -2588,6 +2596,24 @@ pub fn poll_due_custom_reminders() -> Vec<SkillReminderDue> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn desktop_companion_is_opt_in_and_keeps_the_panel_mode() {
+        let legacy: SkillWindowSpec = serde_json::from_value(serde_json::json!({
+            "mode": "panel",
+            "width": 540,
+            "height": 500
+        })).unwrap();
+        assert!(!legacy.companion);
+        assert!(serde_json::to_value(&legacy).unwrap().get("companion").is_none());
+
+        let opted_in: SkillWindowSpec = serde_json::from_value(serde_json::json!({
+            "mode": "panel",
+            "companion": true
+        })).unwrap();
+        assert!(opted_in.companion);
+        assert_eq!(opted_in.mode, "panel");
+    }
 
     #[test]
     fn normalize_skill_code_supports_plain_and_urls() {

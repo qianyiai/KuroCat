@@ -1,0 +1,7 @@
+# Desktop companion windows for skills
+
+A desktop skill can add `"companion": true` to its existing `"window": { "mode": "panel" }` manifest. Clients without this feature still open its regular panel. Android, Kylin, and Win7 clients use the regular panel. This manifest option uses the existing skill API and does not raise `minClientVersion`.
+
+When the user opens an enabled skill with this option, the desktop client shows a small transparent window alongside the pet. The user can open another ordinary skill while the companion stays visible. Only one desktop companion can be active. Opening a different companion replaces the current companion window. Disabling or uninstalling the companion removes its window. The client remembers the last installed companion across restarts. Local development previews last for the current run.
+
+`KuroSkill.ready()` returns `mode: "companion-dock"` in the small window and `mode: "companion-panel"` in the matching transparent panel. The small window has a read-only bridge. A skill can read its own state with `storage.get`, read key totals with the existing `activity.daily_stats` permission, and open its panel with `window.openCompanionPanel()`. The panel uses the existing storage methods. A successful `storage.set` in the panel triggers `companion-changed` in the small window so it can re-read its state. The small window follows the desktop pet's position and visibility through the native host.

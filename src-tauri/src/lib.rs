@@ -2,6 +2,7 @@
 
 mod activity_stats;
 mod aquarium_window;
+mod skill_companion_window;
 mod visit_guest_window;
 mod bubble_headroom;
 mod cats;
@@ -1115,6 +1116,7 @@ pub fn set_pet_visible(app: &AppHandle, visible: bool) {
         let _ = app.emit("kuro-win7-visibility", visible);
         let _ = app.emit("kuro-pet-visibility", visible);
         aquarium_window::sync_visibility(app, visible);
+        skill_companion_window::sync_visibility(app, visible);
         visit_guest_window::sync_visibility(app, visible);
         return;
     }
@@ -1173,6 +1175,7 @@ pub fn set_pet_visible(app: &AppHandle, visible: bool) {
     }
     let _ = app.emit("kuro-pet-visibility", visible);
     aquarium_window::sync_visibility(app, visible);
+    skill_companion_window::sync_visibility(app, visible);
     visit_guest_window::sync_visibility(app, visible);
 }
 
@@ -1205,6 +1208,7 @@ pub fn set_pet_always_on_top_with_yield(
         }
     }
     aquarium_window::sync_always_on_top(app, on_top, yield_on_fullscreen);
+    skill_companion_window::sync_always_on_top(app, on_top, yield_on_fullscreen);
     visit_guest_window::sync_always_on_top(app, on_top, yield_on_fullscreen);
 }
 
@@ -2407,6 +2411,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
                     patch.y = s.y;
                 }
             }
+            patch.skill_companion_id = s.skill_companion_id.clone();
             *s = patch.clone();
             s.clone()
         };
@@ -4449,6 +4454,9 @@ fn skills_set_enabled(
     enabled: bool,
 ) -> Result<Vec<skills::InstalledSkillMeta>, String> {
     let list = skills::set_skill_enabled(&id, enabled)?;
+    if !enabled {
+        skill_companion_window::forget(&app, &id);
+    }
     let _ = app.emit("kuro-skills-updated", &list);
     if app.get_webview_window("skill-host").is_some() {
         let snap = activity_stats::get_day_snapshot(None);
@@ -4463,6 +4471,7 @@ fn skills_uninstall(
     id: String,
 ) -> Result<Vec<skills::InstalledSkillMeta>, String> {
     let list = skills::uninstall_skill(&id)?;
+    skill_companion_window::forget(&app, &id);
     if let Some(win) = app.get_webview_window("skill-host") {
         let _ = win.close();
     }
@@ -4610,7 +4619,17 @@ fn prepare_skill_host_window_on_main(
         meta.window.mode.eq_ignore_ascii_case("interactive") && extra_query.is_empty();
     let is_stage_overlay =
         meta.window.mode.eq_ignore_ascii_case("stage-overlay") && extra_query.is_empty();
-    let (win_w, win_h, min_w, min_h, decorations, always_on_top) = if is_interactive {
+    let companion_dock = label == skill_companion_window::LABEL;
+    let companion_panel = label == "skill-host"
+        && extra_query.is_empty()
+        && skill_companion_window::supported(&meta.window);
+    let (win_w, win_h, min_w, min_h, decorations, always_on_top) = if companion_dock {
+        (skill_companion_window::WIDTH, skill_companion_window::HEIGHT, skill_companion_window::WIDTH, skill_companion_window::HEIGHT, false, true)
+    } else if companion_panel {
+        let w = meta.window.width.clamp(240.0, 960.0);
+        let h = meta.window.height.clamp(110.0, 960.0);
+        (w, h, w, h, false, false)
+    } else if is_interactive {
         (340.0, 46.0, 260.0, 42.0, false, true)
     } else if is_stage_overlay {
         let w = meta.window.width.clamp(220.0, 1280.0);
@@ -4629,7 +4648,9 @@ fn prepare_skill_host_window_on_main(
         .or_else(|| meta.name.get("en-US"))
         .cloned()
         .unwrap_or_else(|| "KuroCat Skill".to_string());
-    let full_title = if extra_query.contains("loopbackRole=guest") {
+    let full_title = if companion_dock {
+        format!("KuroCat · {title}（桌面）")
+    } else if extra_query.contains("loopbackRole=guest") {
         format!("KuroCat · {title} [Guest 模拟]")
     } else if extra_query.contains("loopbackRole=host") {
         format!("KuroCat · {title} [Host 模拟]")
@@ -4644,12 +4665,18 @@ fn prepare_skill_host_window_on_main(
                 .try_state::<AppState>()
                 .map(|s| s.skill_stage_overlay_open.load(Ordering::Acquire))
                 .unwrap_or(false);
-        let had_loopback = existing
-            .url()
-            .map(|u| u.as_str().contains("loopbackRole="))
-            .unwrap_or(false);
+        let existing_url = existing.url().ok();
+        let had_loopback = existing_url.as_ref().is_some_and(|url| url.as_str().contains("loopbackRole="));
+        let was_companion_panel = existing_url
+            .as_ref()
+            .is_some_and(|url| url.query_pairs().any(|(key, mode)| key == "mode" && mode == "companion-panel"));
+        let same_skill = existing_url.as_ref().is_some_and(|url| {
+            url.query_pairs().any(|(key, id)| key == "skill" && id == clean_id)
+        });
         // Recreate cleanly when switching between panel / interactive / stage-overlay / coop modes
         if same_decor
+            && (!(companion_dock || companion_panel) || same_skill)
+            && was_companion_panel == companion_panel
             && !is_stage_overlay
             && !was_stage_overlay
             && extra_query.is_empty()
@@ -4671,7 +4698,7 @@ fn prepare_skill_host_window_on_main(
             let _ = existing.set_always_on_top(always_on_top);
             let _ = existing.unminimize();
             let _ = existing.show();
-            if !is_interactive {
+            if !is_interactive && !companion_dock {
                 let _ = existing.set_focus();
             }
             let _ = app.emit_to(label, "kuro-skill-select", &clean_id);
@@ -4708,8 +4735,18 @@ fn build_skill_host_window_on_main(
         meta.window.mode.eq_ignore_ascii_case("interactive") && extra_query.is_empty();
     let is_stage_overlay =
         meta.window.mode.eq_ignore_ascii_case("stage-overlay") && extra_query.is_empty();
+    let companion_dock = label == skill_companion_window::LABEL;
+    let companion_panel = label == "skill-host"
+        && extra_query.is_empty()
+        && skill_companion_window::supported(&meta.window);
     let (win_w, win_h, min_w, min_h, resizable, decorations, always_on_top, transparent) =
-        if is_interactive {
+        if companion_dock {
+            (skill_companion_window::WIDTH, skill_companion_window::HEIGHT, skill_companion_window::WIDTH, skill_companion_window::HEIGHT, false, false, true, true)
+        } else if companion_panel {
+            let w = meta.window.width.clamp(240.0, 960.0);
+            let h = meta.window.height.clamp(110.0, 960.0);
+            (w, h, w, h, false, false, false, true)
+        } else if is_interactive {
             (340.0, 46.0, 260.0, 42.0, false, false, true, true)
         } else if is_stage_overlay {
             let w = meta.window.width.clamp(220.0, 1280.0);
@@ -4728,7 +4765,9 @@ fn build_skill_host_window_on_main(
         .or_else(|| meta.name.get("en-US"))
         .cloned()
         .unwrap_or_else(|| "KuroCat Skill".to_string());
-    let full_title = if extra_query.contains("loopbackRole=guest") {
+    let full_title = if companion_dock {
+        format!("KuroCat · {title}（桌面）")
+    } else if extra_query.contains("loopbackRole=guest") {
         format!("KuroCat · {title} [Guest 模拟]")
     } else if extra_query.contains("loopbackRole=host") {
         format!("KuroCat · {title} [Host 模拟]")
@@ -4737,7 +4776,11 @@ fn build_skill_host_window_on_main(
     };
 
     let encoded_id = clean_id.replace(':', "%3A");
-    let mode_qs = if is_stage_overlay {
+    let mode_qs = if companion_dock {
+        "&mode=companion-dock"
+    } else if companion_panel {
+        "&mode=companion-panel"
+    } else if is_stage_overlay {
         "&mode=stage-overlay"
     } else if is_interactive {
         "&mode=interactive"
@@ -4762,8 +4805,9 @@ fn build_skill_host_window_on_main(
     .transparent(transparent)
     .shadow(!transparent)
     .always_on_top(always_on_top)
-    .skip_taskbar(is_interactive || is_stage_overlay)
-    .visible(true)
+    .skip_taskbar(is_interactive || is_stage_overlay || companion_dock || companion_panel)
+    .focused(!companion_dock)
+    .visible(!companion_dock)
     .additional_browser_args(WEBVIEW_BROWSER_ARGS);
 
     if is_interactive {
@@ -4813,7 +4857,7 @@ fn build_skill_host_window_on_main(
     #[cfg(target_os = "macos")]
     {
         macos_window::apply_webview_low_memory(&created);
-        if is_stage_overlay || is_interactive {
+        if is_stage_overlay || is_interactive || companion_dock {
             let (on_top, yield_fs) = app
                 .try_state::<AppState>()
                 .and_then(|s| {
@@ -4827,7 +4871,12 @@ fn build_skill_host_window_on_main(
         }
     }
     #[cfg(target_os = "linux")]
-    linux_webview::apply_low_memory(&created);
+    {
+        if companion_dock || companion_panel {
+            let _ = linux_webview::configure_transparent_webview(&created, Arc::new(AtomicBool::new(false)));
+        }
+        linux_webview::apply_low_memory(&created);
+    }
 
     let my_gen = if label == "skill-host" {
         if let Some(state) = app.try_state::<AppState>() {
@@ -4864,7 +4913,7 @@ fn build_skill_host_window_on_main(
 
     if is_stage_overlay && label == "skill-host" {
         keep_skill_stage_overlay_above_pet(app);
-    } else if !is_interactive {
+    } else if !is_interactive && !companion_dock {
         let _ = created.set_focus();
     }
     Ok(())
@@ -4933,7 +4982,8 @@ async fn skills_open_window(app: AppHandle, id: String) -> Result<(), String> {
     close_context_menu_inner(&app);
     let handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        open_skill_host_window_blocking(&handle, "skill-host", &id, "", None)
+        open_skill_host_window_blocking(&handle, "skill-host", &id, "", None)?;
+        skill_companion_window::open(&handle, &id)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -4954,6 +5004,7 @@ fn skills_reload_dev_package(id: String) -> Result<skills::SkillPackage, String>
 #[tauri::command]
 fn skills_remove_dev(app: AppHandle, id: String) -> Vec<skills::InstalledSkillMeta> {
     let list = skills::remove_dev_skill(&id);
+    skill_companion_window::forget(&app, &id);
     let _ = app.emit("kuro-skills-updated", &list);
     list
 }
@@ -13307,6 +13358,7 @@ pub fn run() {
                         handover_stage::dpi_changed(&stage_handle);
                         bubble_headroom::dpi_changed(&stage_handle);
                         let _ = aquarium_window::sync_if_docked(&stage_handle, None);
+                        skill_companion_window::sync_position(&stage_handle);
                         let _ = visit_guest_window::sync_if_docked(&stage_handle, None);
                         reposition_piano_menu_if_open(&stage_handle);
                     }
@@ -13318,6 +13370,7 @@ pub fn run() {
                         #[cfg(not(target_os = "macos"))]
                         let _ = pos;
                         let _ = aquarium_window::sync_if_docked(&stage_handle, None);
+                        skill_companion_window::sync_position(&stage_handle);
                         let _ = visit_guest_window::sync_if_docked(&stage_handle, None);
                     }
                     tauri::WindowEvent::Resized(size) => {
@@ -13328,11 +13381,13 @@ pub fn run() {
                         #[cfg(not(target_os = "macos"))]
                         let _ = size;
                         let _ = aquarium_window::sync_if_docked(&stage_handle, None);
+                        skill_companion_window::sync_position(&stage_handle);
                         let _ = visit_guest_window::sync_if_docked(&stage_handle, None);
                         reposition_piano_menu_if_open(&stage_handle);
                     }
                     tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed => {
                         close_piano_menu_inner(&stage_handle);
+                        skill_companion_window::close(&stage_handle);
                         if let Some(w) = stage_handle.get_webview_window("piano-menu") {
                             let _ = w.destroy();
                         }
@@ -13859,6 +13914,19 @@ pub fn run() {
                 set_pet_visible(&handle, false);
             }
 
+            // Restore the installed desktop companion without opening the skill panel.
+            if !std::env::args().any(|arg| arg == "--dev-skill") {
+                if let Some(id) = s.skill_companion_id.clone() {
+                    let dock_handle = handle.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(Duration::from_millis(900));
+                        if let Err(err) = skill_companion_window::open(&dock_handle, &id) {
+                            eprintln!("[skill-companion] could not restore {id}: {err}");
+                        }
+                    });
+                }
+            }
+
             // Optional `--dev-skill <dir>` CLI flag for instant local community skill testing
             {
                 let mut cli_args = std::env::args().skip(1);
@@ -13870,13 +13938,11 @@ pub fn run() {
                                 std::thread::sleep(Duration::from_millis(900));
                                 match skills::load_dev_skill_from_dir(&dir) {
                                     Ok(meta) => {
-                                        let _ = open_skill_host_window_blocking(
-                                            &dev_handle,
-                                            "skill-host",
-                                            &meta.id,
-                                            "",
-                                            None,
-                                        );
+                                        if let Err(err) = open_skill_host_window_blocking(
+                                            &dev_handle, "skill-host", &meta.id, "", None,
+                                        ).and_then(|()| skill_companion_window::open(&dev_handle, &meta.id)) {
+                                            eprintln!("[dev-skill] failed to open {}: {err}", meta.id);
+                                        }
                                     }
                                     Err(err) => {
                                         eprintln!("[dev-skill] failed to load {}: {}", dir, err);
