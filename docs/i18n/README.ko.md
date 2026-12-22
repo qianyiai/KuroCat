@@ -44,6 +44,10 @@
 
 > 🚨 **가짜 악성 사이트 `kurocat.net` 주의!** 공식: [**kurocat.org**](https://kurocat.org/ko/) · [GitHub](https://github.com/qianyiai/KuroCat) · [**보안 공지**](https://kurocat.org/ko/security/) · [`SECURITY.md`](../../.github/SECURITY.md)
 
+[![KuroCat 온라인으로 체험하기](https://socialistic.ai/api/embed/kurocat-feae5b?lang=ko)](https://socialistic.ai/ko/skill/kurocat-feae5b?utm_source=github&utm_medium=readme&utm_campaign=20261213-recent-fortune-companion-apps&utm_content=badge)
+
+설치 전에 OS별 설정, OBS 투명 소스 또는 MCP 커스텀 방법을 먼저 확인하고 싶다면 [KuroCat 가이드 어시스턴트 온라인으로 열기](https://socialistic.ai/ko/skill/kurocat-feae5b?utm_source=github&utm_medium=readme&utm_campaign=20261213-recent-fortune-companion-apps&utm_content=hyperlink) 에서 질문하거나 스크린샷을 올려 바로 안내받으세요(로컬 설정 불필요).
+
 ## 🎬 실시간 데모 &nbsp;<a href="https://trendshift.io/repositories/372353?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-372353" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/372353/daily?language=TypeScript" alt="qianyiai/KuroCat | Trendshift" width="155" height="34" align="absmiddle" /></a>&nbsp;<a href="https://trendshift.io/repositories/372353?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-372353" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/372353/daily?language=Rust" alt="qianyiai/KuroCat | Trendshift Rust #8" width="155" height="34" align="absmiddle" /></a>
 
 <a href="https://kurocat.org/ko/" target="_blank" rel="noopener">

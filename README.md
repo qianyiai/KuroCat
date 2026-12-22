@@ -47,6 +47,10 @@
 
 **KuroCat** is a free, open-source 3D/2D desktop typing black cat pet & AI companion (**[kurocat.org](https://kurocat.org/)**). Built with lightweight Rust + Tauri v2, it mirrors your keyboard and mouse in real time with transparent OBS overlay, privacy password eye-cover, community skins & skills plaza, and a built-in MCP server for Claude Code, Cursor, and Codex.
 
+[![在线试用 KuroCat](https://socialistic.ai/api/embed/kurocat-feae5b?lang=zh)](https://socialistic.ai/zh/skill/kurocat-feae5b?utm_source=github&utm_medium=readme&utm_campaign=20261213-recent-fortune-companion-apps&utm_content=badge)
+
+想先了解安装、OBS 透明源或 MCP 捏猫配置再下载？可直接 [在线打开 KuroCat 引导助手](https://socialistic.ai/zh/skill/kurocat-feae5b?utm_source=github&utm_medium=readme&utm_campaign=20261213-recent-fortune-companion-apps&utm_content=hyperlink) 提问或上传截图排查（无需本地配置）。
+
 ## 🎬 实机演示 &nbsp;<a href="https://trendshift.io/repositories/372353?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-372353" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/372353/daily?language=TypeScript" alt="qianyiai/KuroCat | Trendshift" width="155" height="34" align="absmiddle" /></a>&nbsp;<a href="https://trendshift.io/repositories/372353?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-372353" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/372353/daily?language=Rust" alt="qianyiai/KuroCat | Trendshift Rust #8" width="155" height="34" align="absmiddle" /></a>
 
 <a href="https://kurocat.org/" target="_blank" rel="noopener">

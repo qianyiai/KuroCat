@@ -44,6 +44,10 @@
 
 > 🚨 **Fake-Malware-Seite `kurocat.net`!** Offiziell: [**kurocat.org**](https://kurocat.org/de/) · [GitHub](https://github.com/qianyiai/KuroCat) · [**Sicherheit**](https://kurocat.org/de/security/) · [`SECURITY.md`](../../.github/SECURITY.md)
 
+[![KuroCat online testen](https://socialistic.ai/api/embed/kurocat-feae5b?lang=de)](https://socialistic.ai/de/skill/kurocat-feae5b?utm_source=github&utm_medium=readme&utm_campaign=20261213-recent-fortune-companion-apps&utm_content=badge)
+
+Du möchtest vor dem Download Details zu Plattform-Setup, OBS-Alpha-Overlay oder MCP-Haustier-Anpassung klären? [Öffne den interaktiven KuroCat-Guide online](https://socialistic.ai/de/skill/kurocat-feae5b?utm_source=github&utm_medium=readme&utm_campaign=20261213-recent-fortune-companion-apps&utm_content=hyperlink), um Fragen zu stellen oder Screenshots hochzuladen – ganz ohne lokales Setup.
+
 ## 🎬 Live-Demos &nbsp;<a href="https://trendshift.io/repositories/372353?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-372353" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/372353/daily?language=TypeScript" alt="qianyiai/KuroCat | Trendshift" width="155" height="34" align="absmiddle" /></a>&nbsp;<a href="https://trendshift.io/repositories/372353?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-372353" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/372353/daily?language=Rust" alt="qianyiai/KuroCat | Trendshift Rust #8" width="155" height="34" align="absmiddle" /></a>
 
 <a href="https://kurocat.org/de/" target="_blank" rel="noopener">
