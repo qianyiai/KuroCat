@@ -61,7 +61,9 @@
           "Spanish",
           "PortugueseBR",
           "Russian",
-          "German"
+          "German",
+          "French",
+          "Italian"
         ],
         "displayLanguageSelector": true,
         "installerIcon": "icons/icon.ico",

@@ -808,6 +808,20 @@ function getFollowPopoverCopy(): FollowPopoverCopy {
       ghBtn: '⭐ Star auf GitHub geben ↗',
       discBtn: '💬 Feedback & Diskussionen ↗',
     },
+    'fr-FR': {
+      btnTitle: 'Suivre et commenter',
+      title: 'Soutenir KuroCat',
+      sub: 'Projet open source · ta Star nous motive',
+      ghBtn: '⭐ Mettre une Star sur GitHub ↗',
+      discBtn: '💬 Avis et discussions ↗',
+    },
+    'it-IT': {
+      btnTitle: 'Segui e feedback',
+      title: 'Sostieni KuroCat',
+      sub: 'Progetto open source · la tua Star ci motiva',
+      ghBtn: '⭐ Metti una Star su GitHub ↗',
+      discBtn: '💬 Feedback e discussioni ↗',
+    },
     'ar-EG': {
       btnTitle: 'متابعة واقتراحات',
       title: 'دعم KuroCat',
