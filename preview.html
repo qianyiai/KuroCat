@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KuroCat · 键盘农场</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #1b1d22; overflow: hidden; }
+    #canvas-viewport {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #kurocat-canvas { width: min(96vw, 1100px); height: min(92vh, 760px); }
+  </style>
+</head>
+<body>
+  <div id="canvas-viewport">
+    <canvas id="kurocat-canvas"></canvas>
+  </div>
+  <script type="module" src="/src/preview.ts"></script>
+</body>
+</html>

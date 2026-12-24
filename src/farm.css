@@ -1,0 +1,284 @@
+.kuro-farm-button, .kuro-farm-overlay, .kuro-farm-panel {
+  --farm-panel-bg: #f6efe2;
+  --farm-yard-bg: #f6ecd7;
+  --farm-ink: #553f36;
+  --farm-muted: #766257;
+  --farm-green: #446044;
+  --farm-panel-border: #cbb5a1;
+  --farm-wood-border: #8e7354;
+  --farm-card-bg: #fff8eb;
+  --farm-card-border: #e4d8c8;
+  --farm-secondary-bg: #fff9ee;
+  --farm-secondary-hover: #efe3d2;
+  --farm-secondary-border: #ddcbbb;
+  --farm-primary-bg: #e0e8d4;
+  --farm-primary-hover: #e7efcf;
+  --farm-primary-ink: #3b543a;
+  --farm-primary-border: #a9bb96;
+  --farm-badge-bg: #efe1c8;
+  --farm-badge-ink: #78593a;
+  --farm-icon-bg: #f0e6d5;
+  --farm-focus: #688365;
+  --farm-scrim: #242c24a6;
+  --farm-shadow-panel: 0 14px 45px #28212158;
+  --farm-shadow-wood: 0 6px 0 #574532, 0 19px 50px #211d1a64;
+  --farm-shadow-button: 0 2px 0 #d6ba90;
+  --farm-radius-panel: 17px;
+  --farm-radius-card: 10px;
+  --farm-radius-control: 9px;
+  --farm-radius-frame: 11px;
+  --farm-image-panel: none;
+  --farm-image-toolbar: none;
+  --farm-image-card: none;
+  --farm-image-planner: none;
+  --farm-image-badge: none;
+  --farm-image-button: none;
+  font: 14px/1.45 "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  color: var(--farm-ink);
+  letter-spacing: normal;
+  text-align: left;
+}
+
+.kuro-farm-button, .kuro-farm-overlay button, .kuro-farm-panel button,
+.kuro-farm-overlay select, .kuro-farm-panel select, .kuro-farm-panel input {
+  appearance: auto;
+  font: 600 13px/1.2 "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  color: var(--farm-ink);
+  background-color: var(--farm-secondary-bg);
+  border: 1px solid var(--farm-secondary-border);
+  border-radius: var(--farm-radius-control);
+  min-height: 34px;
+  padding: 6px 10px;
+}
+
+.kuro-farm-overlay button, .kuro-farm-panel button, .kuro-farm-button { cursor: pointer; }
+.kuro-farm-overlay button:hover, .kuro-farm-panel button:hover, .kuro-farm-button:hover { background-color: var(--farm-secondary-hover); }
+.kuro-farm-overlay button:focus-visible, .kuro-farm-panel button:focus-visible, .kuro-farm-button:focus-visible,
+.kuro-farm-overlay select:focus-visible, .kuro-farm-panel select:focus-visible,
+.kuro-farm-panel input:focus-visible { outline: 2px solid var(--farm-focus); outline-offset: 2px; }
+.kuro-farm-panel button:disabled, .kuro-farm-overlay button:disabled { opacity: .55; cursor: default; }
+
+.kuro-farm-button {
+  position: fixed;
+  z-index: 10004;
+  right: 16px;
+  bottom: 16px;
+  border-radius: 999px;
+  padding: 10px 16px;
+  background-color: var(--farm-panel-bg);
+  box-shadow: 0 4px 18px #2c201e40;
+}
+
+.kuro-farm-overlay {
+  position: fixed;
+  z-index: 10010;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  box-sizing: border-box;
+  background: var(--farm-scrim);
+}
+
+.kuro-farm-overlay[hidden], .kuro-farm-panel[hidden], .kuro-farm-overlay [hidden], .kuro-farm-panel [hidden] { display: none; }
+
+.kuro-farm-zoom, .kuro-farm-panel {
+  box-sizing: border-box;
+  background-color: var(--farm-panel-bg);
+  border: 1px solid var(--farm-panel-border);
+  border-radius: var(--farm-radius-panel);
+  padding: 13px;
+  box-shadow: var(--farm-shadow-panel);
+}
+
+.kuro-farm-zoom {
+  width: min(100%, 1010px);
+  max-height: 100%;
+  overflow: auto;
+  background-color: var(--farm-yard-bg);
+  border: 2px solid var(--farm-wood-border);
+  box-shadow: var(--farm-shadow-wood);
+}
+.kuro-farm-panel { position: fixed; z-index: 10012; bottom: 66px; right: 16px; width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 82px); overflow: auto; }
+.kuro-farm-panel.embedded { bottom: 12px; right: 12px; width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
+.kuro-farm-panel.warehouse-expanded {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(720px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+}
+
+/* Skin-specific token overrides live under [data-skin]. Registered bitmaps fill the same surfaces. */
+.kuro-farm-surface--panel { background-image: var(--farm-image-panel); }
+.kuro-farm-surface--toolbar { background-image: var(--farm-image-toolbar); }
+.kuro-farm-surface--card { background-image: var(--farm-image-card); }
+.kuro-farm-surface--planner { background-image: var(--farm-image-planner); }
+.kuro-farm-surface--badge { background-image: var(--farm-image-badge); }
+.kuro-farm-panel button, .kuro-farm-overlay button { background-image: var(--farm-image-button); }
+.kuro-farm-surface--panel, .kuro-farm-surface--toolbar, .kuro-farm-surface--card,
+.kuro-farm-surface--planner, .kuro-farm-surface--badge, .kuro-farm-panel button, .kuro-farm-overlay button {
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.kuro-farm-title, .kuro-farm-zoom h2, .kuro-farm-panel h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 750;
+}
+.kuro-farm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.kuro-farm-row > .spacer { flex: 1 1 0; }
+.kuro-farm-row .primary, .kuro-farm-panel [aria-pressed="true"] {
+  background-color: var(--farm-primary-bg);
+  color: var(--farm-primary-ink);
+  border-color: var(--farm-primary-border);
+}
+.kuro-farm-row .primary:hover, .kuro-farm-panel [aria-pressed="true"]:hover { background-color: var(--farm-primary-hover); }
+.kuro-farm-panel-header { padding: 2px 0 7px; border-bottom: 1px solid var(--farm-panel-border); }
+.kuro-farm-content-slot { min-width: 0; }
+.kuro-farm-status-slot { overflow-wrap: anywhere; }
+.kuro-farm-note { color: var(--farm-muted); margin: 5px 0; font-size: 12px; }
+.kuro-farm-storage:is([data-state="failed"],[data-state="waiting"],[data-state="readonly"],[data-state="recovery"]) {
+  border-inline-start: 2px solid currentColor;
+  padding-inline-start: 8px;
+  overflow-wrap: anywhere;
+}
+.kuro-farm-guide { margin: 6px 0; font-size: 13px; }
+.kuro-farm-guide summary { cursor: pointer; font-weight: 650; }
+.kuro-farm-guide dl { margin: 6px 0; }
+.kuro-farm-guide dt { font-weight: 650; }
+.kuro-farm-guide dd { margin: 0 0 6px; color: var(--farm-muted); }
+.kuro-farm-hud { color: var(--farm-badge-ink); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.kuro-farm-hud:not(:empty) { padding: 2px 6px; border-radius: var(--farm-radius-control); background-color: var(--farm-badge-bg); }
+.kuro-farm-message { min-height: 18px; margin: 5px 0; color: var(--farm-green); font-size: 12px; }
+.kuro-farm-board { position: relative; margin: 8px 0; }
+.kuro-farm-board canvas {
+  display: block;
+  width: 100%;
+  border-radius: var(--farm-radius-frame);
+  box-shadow: 0 0 0 1px #8b8f66, 0 2px 0 #b7b08a;
+  touch-action: manipulation;
+}
+.kuro-farm-board canvas:focus { outline: none; }
+.kuro-farm-board canvas:focus-visible { outline: 2px solid #57734f; outline-offset: 2px; }
+.kuro-farm-board .paw { position: absolute; bottom: 3px; right: 4px; min-height: 27px; padding: 3px 7px; font-size: 13px; background: #f6ecdc; }
+.kuro-farm-yard-tip {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  padding: 3px 9px;
+  border: 1px solid rgba(111, 87, 57, .38);
+  border-radius: 999px;
+  background: rgba(249, 239, 216, .91);
+  color: #624e3b;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.kuro-farm-plan-hover { max-width: calc(100% - 28px); overflow: hidden; text-overflow: ellipsis; }
+.kuro-farm-tabs { margin: 8px 0; }
+.kuro-farm-tabs button { flex: 1; white-space: nowrap; font-size: 12px; padding: 5px; }
+.kuro-farm-list { display: grid; gap: 6px; margin-top: 5px; }
+.kuro-farm-stock-controls { margin: 7px 0; }
+.kuro-farm-stock-controls select { flex: 1; min-width: 110px; }
+.kuro-farm-stock-controls input { box-sizing: border-box; width: 69px; }
+.kuro-farm-social-form { margin: 6px 0; }
+.kuro-farm-social-form label { display: flex; align-items: center; flex: 1; gap: 6px; min-width: 150px; }
+.kuro-farm-social-form input { box-sizing: border-box; min-width: 80px; flex: 1; width: 100%; }
+.kuro-farm-social-title { margin: 12px 0 4px; font-size: 14px; }
+.kuro-farm-quality { display: inline-block; margin-right: 3px; }
+.kuro-farm-quality[data-seen="true"] { color: var(--farm-green); font-weight: 700; }
+.kuro-farm-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--farm-card-border);
+  border-radius: var(--farm-radius-card);
+  background-color: var(--farm-card-bg);
+}
+.kuro-farm-card strong { display: block; font-size: 13px; }
+.kuro-farm-card small { color: var(--farm-muted); display: block; font-size: 11px; }
+.kuro-farm-card button { flex: 0 0 auto; }
+.kuro-farm-catalog-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 7px; }
+.kuro-farm-catalog-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+.kuro-farm-card-copy { min-width: 0; overflow-wrap: anywhere; }
+.kuro-farm-card-actions { grid-column: 1 / -1; }
+.kuro-farm-card-actions button { width: 100%; white-space: normal; }
+.farm-partner {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
+  margin: 8px 0; padding: 9px 12px; border: 1px solid #cfa96a;
+  border-radius: var(--farm-radius-card); background: #ffedbf; color: #73461f;
+}
+.farm-partner[data-active="true"] { background: #e6edcc; border-color: #a3b67a; color: #415b2c; }
+.farm-partner div { flex: 2 1 220px; }
+.farm-partner .farm-hot { flex: 1 1 155px; }
+.kuro-farm-panel .kuro-farm-catalog-card button:disabled { opacity: 1; background: #eee3d1; color: #705c43; }
+.kuro-farm-panel .kuro-farm-catalog-card button:enabled,
+.kuro-farm-panel .farm-partner button:enabled {
+  border-color: #9e7336; background: #ffdf99; color: #543316; box-shadow: inset 0 1px #fff0bc, 0 2px #be904c;
+}
+.kuro-farm-panel .kuro-farm-catalog-card button:enabled:hover,
+.kuro-farm-panel .farm-partner button:enabled:hover { background: #ffd477; }
+.kuro-farm-panel .kuro-farm-catalog-card small { font-size: 12px; }
+.kuro-farm-panel .kuro-farm-catalog-card strong { font-size: 15px; }
+.farm-partner small { display: block; font-size: 12px; }
+.farm-partner button:disabled { opacity: 1; color: inherit; }
+.farm-hot { color: #a2441b; }
+.farm-blueprint-next { display: inline-block; color: #42612f; margin-top: 4px; }
+.kuro-farm-panel .kuro-farm-catalog-card [data-action="upgrade-blueprint"]:enabled {
+  color: #fff8df; border-color: #46622c; background: linear-gradient(#7a9b47, #527433);
+  box-shadow: inset 0 1px #bbd481, 0 2px #425929;
+}
+@media (max-width: 760px) {
+  .kuro-farm-panel[data-page="shop"] .farm-partner { display: grid; grid-template-columns: auto minmax(0,1fr) auto; }
+  .farm-partner div:first-of-type { grid-column: 2 / -1; }
+  .farm-partner .farm-hot { grid-column: 1 / 3; }
+  .farm-partner .farm-hot strong { font-size: 12px; }
+  .farm-partner .farm-hot small { display: inline; margin-inline-start: 4px; }
+}
+@media (max-width: 410px) {
+  .farm-partner .farm-hot, .farm-partner button { grid-column: 1 / -1; }
+}
+@media (max-width: 540px) {
+  .kuro-farm-catalog-grid { grid-template-columns: minmax(0,1fr); }
+}
+.kuro-farm-icon-slot {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  aspect-ratio: 1;
+  border-radius: var(--farm-radius-control);
+  background-color: var(--farm-icon-color, var(--farm-icon-bg));
+  overflow: hidden;
+  font-size: 19px;
+}
+.kuro-farm-icon-slot img, .kuro-farm-icon-slot canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+.kuro-farm-section-title, .kuro-farm-crate-header h3 { margin: 0; font-size: 14px; }
+.kuro-farm-section-title { margin-top: 12px; }
+.kuro-farm-crate {
+  padding: 8px;
+  border: 1px solid var(--farm-wood-border);
+  border-radius: var(--farm-radius-frame);
+  background-color: var(--farm-yard-bg);
+}
+.kuro-farm-crate-viewport { margin: 7px 0; }
+.kuro-farm-crate-viewport canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 27 / 17;
+  border-radius: var(--farm-radius-control);
+  touch-action: none;
+  user-select: none;
+}
+.kuro-farm-crate-hint { min-height: 1.45em; margin-bottom: 0; }
+.kuro-farm-crate-controls { gap: 5px; }
+.kuro-farm-crate-controls button { flex: 1 0 auto; }
+.kuro-farm-heat { height: 7px; border-radius: 5px; background: #a6bd92; }
+@media (max-width: 480px) {
+  .kuro-farm-overlay { padding: 7px; }
+  .kuro-farm-zoom { padding: 9px; }
+  .kuro-farm-zoom h2 { font-size: 16px; }
+}

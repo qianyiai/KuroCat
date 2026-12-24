@@ -20,6 +20,11 @@ export interface KeyboardLayoutDef {
   keys: KeySpec[];
 }
 
+/** Key bounds in layout units, before either view applies its own projection. */
+export function keyUnitRect(key: Readonly<KeySpec>) {
+  return { x: key.uStart, y: key.rowY ?? key.row, w: key.uWidth, h: key.rowSpan ?? 1 };
+}
+
 export const VK_NUMPAD_ENTER = 0x10d;
 
 export const TOTAL_UNITS = 15;

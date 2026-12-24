@@ -1,6 +1,9 @@
 import { KuroCatEngine, type KeyboardOrientation } from '../../src/catEngine';
 import { catAudio } from '../../src/audio';
-import type { KeyboardLayoutId } from '../../src/keyboardLayout';
+import { getKeyboardLayout, type KeyboardLayoutId } from '../../src/keyboardLayout';
+import { FarmPanel } from '../../src/farmPanel';
+import { FarmZoomView } from '../../src/farmZoom';
+import { farmSession } from '../../src/farmSession';
 import { BUILTIN_WEB_CATS } from './builtinCats';
 import { keyboardEventToVk } from './webKeyMap';
 
@@ -236,6 +239,22 @@ function initPlayground(): void {
 
   engine.setCatAppearance('black', BUILTIN_WEB_CATS[0]);
   engine.setKeyboardConfig(currentLayout, currentOrient);
+  const farm = engine.getFarm();
+  const { social, testFriendCode } = farmSession(farm, () => engine.catBreed);
+  const panel = new FarmPanel(farm, {
+    social, testFriendCode,
+    visitFarm: snapshot => zoom.visitFriend(snapshot),
+    openFarm: () => zoom.open(),
+    onToggle: open => { if (!open) zoom.refreshPlan(); },
+  });
+  const zoom = new FarmZoomView(farm, () => getKeyboardLayout(currentLayout), {
+    social,
+    openShop: () => panel.open(),
+    onToggle: open => {
+      engine.farmZoomOpen = open;
+      if (!open) panel.close();
+    },
+  });
   engine.start();
   updateStatusPill();
 
@@ -266,7 +285,7 @@ function initPlayground(): void {
   const setLayout = (layout: KeyboardLayoutId) => {
     currentLayout = layout;
     engine.setKeyboardConfig(currentLayout, currentOrient);
-    document.querySelectorAll('[data-layout]').forEach((el) => {
+    document.querySelectorAll('button[data-layout]').forEach((el) => {
       el.classList.toggle('active', (el as HTMLElement).dataset.layout === layout);
     });
     updateStatusPill();
@@ -281,7 +300,7 @@ function initPlayground(): void {
     updateStatusPill();
   };
 
-  document.querySelectorAll('[data-layout]').forEach((btn) => {
+  document.querySelectorAll('button[data-layout]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const val = (btn as HTMLElement).dataset.layout === '108' ? '108' : '65';
       setLayout(val);
@@ -389,10 +408,10 @@ function initPlayground(): void {
     const item = DEMO_SCRIPT[demoStep % DEMO_SCRIPT.length];
     demoStep += 1;
     if (item.type === 'key') {
-      engine.onKeyDown(item.vk, false);
+      engine.onKeyDown(item.vk, false, false);
       window.setTimeout(() => engine.onKeyUp(item.vk), item.hold);
     } else {
-      engine.onMouseDown(item.btn);
+      engine.onMouseDown(item.btn, false);
       window.setTimeout(() => engine.onMouseUp(item.btn), item.hold);
     }
     autoDemoTimer = window.setTimeout(runDemoTick, item.gap);
@@ -420,11 +439,11 @@ function initPlayground(): void {
   if (btnMouseDemo) {
     btnMouseDemo.addEventListener('click', () => {
       stopAutoDemo();
-      engine.onMouseDown('left');
+      engine.onMouseDown('left', false);
       window.setTimeout(() => {
         engine.onMouseUp('left');
         window.setTimeout(() => {
-          engine.onMouseDown('right');
+          engine.onMouseDown('right', false);
           window.setTimeout(() => engine.onMouseUp('right'), 320);
         }, 120);
       }, 320);
@@ -434,11 +453,13 @@ function initPlayground(): void {
   // Real physical keyboard interaction
   window.addEventListener('keydown', (e) => {
     const tag = (e.target as HTMLElement | null)?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+      || (e.target as HTMLElement | null)?.isContentEditable || e.defaultPrevented || e.isComposing) return;
+    if ((tag === 'BUTTON' || tag === 'SUMMARY') && (e.key === 'Enter' || e.key === ' ')) return;
     const vk = keyboardEventToVk(e);
     if (vk !== null) {
       if (autoDemoRunning) stopAutoDemo();
-      engine.onKeyDown(vk, e.repeat);
+      engine.onKeyDown(vk, e.repeat, !panel.isOpen() && !zoom.isVisiting() && !(zoom.isOpen() && e.key === 'Escape'));
     }
   });
 
@@ -480,7 +501,11 @@ function initPlayground(): void {
   viewport.addEventListener('pointerdown', (e) => {
     if (autoDemoRunning) stopAutoDemo();
     const btnName = e.button === 2 ? 'right' : e.button === 1 ? 'middle' : 'left';
-    engine.onMouseDown(btnName);
+    if (e.button === 0 && engine.hitTestKeyboard(e.clientX, e.clientY)) {
+      zoom.open();
+      return;
+    }
+    engine.onMouseDown(btnName, !zoom.isOpen() && !panel.isOpen());
   });
 
   window.addEventListener('pointerup', (e) => {

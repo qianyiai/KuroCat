@@ -1,11 +1,14 @@
 import './style.css';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { currentMonitor, getCurrentWindow, PhysicalPosition, PhysicalSize } from '@tauri-apps/api/window';
 import { KuroCatEngine, type KeyboardOrientation } from './catEngine';
 import { catAudio } from './audio';
 import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
-import type { KeyboardLayoutId } from './keyboardLayout';
+import { getKeyboardLayout, type KeyboardLayoutId } from './keyboardLayout';
+import { FarmPanel } from './farmPanel';
+import { FarmZoomView } from './farmZoom';
+import { farmSession } from './farmSession';
 
 interface AppSettings {
   x: number | null;
@@ -100,6 +103,62 @@ const btnToastOpenEl = document.getElementById('btn-toast-open') as HTMLButtonEl
 const btnToastCloseEl = document.getElementById('btn-toast-close') as HTMLButtonElement;
 const engine = new KuroCatEngine(canvas);
 
+const farm = engine.getFarm();
+const { social, testFriendCode } = farmSession(farm, () => engine.catBreed);
+const farmPanel = new FarmPanel(farm, {
+  embedded: true,
+  social, testFriendCode,
+  visitFarm: (snapshot) => farmZoom.visitFriend(snapshot),
+  openFarm: () => farmZoom.open(),
+  onToggle: (open) => {
+    if (!open) farmZoom.refreshPlan();
+    syncNativeInteraction();
+  },
+});
+const farmZoom = new FarmZoomView(farm, () => getKeyboardLayout(settings.keyboardLayout === '108' ? '108' : '65'), {
+  social,
+  openShop: () => farmPanel.open(),
+  onToggle: (open) => {
+    engine.farmZoomOpen = open;
+    if (!open) farmPanel.close();
+    syncNativeInteraction();
+    updateFarmWindowSize();
+  },
+});
+let petWindowBounds: { position: PhysicalPosition; size: PhysicalSize } | null = null;
+let farmResize = Promise.resolve();
+
+function syncNativeInteraction(): void {
+  const open = !menuEl.classList.contains('hidden') || farmZoom.isOpen() || farmPanel.isOpen();
+  void invoke('set_menu_open', { open });
+}
+
+function updateFarmWindowSize(): void {
+  farmResize = farmResize.then(async () => {
+    const win = getCurrentWindow();
+    const open = farmZoom.isOpen();
+    if (!open) {
+      if (!petWindowBounds) return;
+      await win.setSize(petWindowBounds.size);
+      await win.setPosition(petWindowBounds.position);
+      petWindowBounds = null;
+      return;
+    }
+    if (petWindowBounds) return;
+
+    const [monitor, size, position] = await Promise.all([currentMonitor(), win.innerSize(), win.outerPosition()]);
+    if (!monitor || !farmZoom.isOpen()) return;
+    const area = monitor.workArea;
+    const width = Math.min(area.size.width, Math.max(size.width, Math.round(920 * monitor.scaleFactor)));
+    const height = Math.min(area.size.height, Math.max(size.height, Math.round(650 * monitor.scaleFactor)));
+    const x = Math.round(Math.min(area.position.x + area.size.width - width, Math.max(area.position.x, position.x + (size.width - width) / 2)));
+    const y = Math.round(Math.min(area.position.y + area.size.height - height, Math.max(area.position.y, position.y + (size.height - height) / 2)));
+    petWindowBounds = { position, size };
+    await win.setSize(new PhysicalSize(width, height));
+    await win.setPosition(new PhysicalPosition(x, y));
+  }).catch((error) => console.warn('Unable to resize farm window:', error));
+}
+
 function renderBreedPills(): void {
   if (!breedPillsEl) return;
   breedPillsEl.innerHTML = '';
@@ -176,14 +235,14 @@ function syncMenuUI(): void {
 function closeContextMenu(): void {
   if (!menuEl.classList.contains('hidden')) {
     menuEl.classList.add('hidden');
-    void invoke('set_menu_open', { open: false });
+    syncNativeInteraction();
   }
 }
 
 function openContextMenu(clientX: number, clientY: number): void {
   syncMenuUI();
   menuEl.classList.remove('hidden');
-  void invoke('set_menu_open', { open: true });
+  syncNativeInteraction();
 
   const rect = menuEl.getBoundingClientRect();
   const maxX = Math.max(8, window.innerWidth - rect.width - 8);
@@ -486,9 +545,17 @@ async function bootstrap(): Promise<void> {
   await listen<InputEvent>('kuro-input', (ev) => {
     const p = ev.payload;
     switch (p.kind) {
-      case 'keyDown':
-        engine.onKeyDown(p.vk, p.repeat);
+      case 'keyDown': {
+        const focused = document.hasFocus() ? document.activeElement : null;
+        const tag = focused?.tagName;
+        const controlKey = focused?.closest('.kuro-farm-picker')
+          || (p.vk === 0x09 && focused?.closest('.kuro-farm-ui'))
+          || tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA'
+          || ((tag === 'BUTTON' || tag === 'SUMMARY') && (p.vk === 0x0d || p.vk === 0x20));
+        engine.onKeyDown(p.vk, p.repeat, !farmPanel.isOpen() && !farmZoom.isVisiting() && !controlKey
+          && !(p.vk === 0x1b && (farmZoom.isOpen() || farmPanel.isOpen())));
         break;
+      }
       case 'keyUp':
         engine.onKeyUp(p.vk);
         break;
@@ -496,7 +563,7 @@ async function bootstrap(): Promise<void> {
         engine.onGlobalMouseMove(p.nx, p.ny);
         break;
       case 'mouseDown':
-        engine.onMouseDown(p.button);
+        engine.onMouseDown(p.button, !farmZoom.isOpen() && !farmPanel.isOpen());
         break;
       case 'mouseUp':
         engine.onMouseUp(p.button);
@@ -586,6 +653,10 @@ async function bootstrap(): Promise<void> {
     }
 
     switch (target.dataset.action) {
+      case 'open-farm':
+        farmZoom.open();
+        closeContextMenu();
+        break;
       case 'toggle-privacy':
         void applySettingsPatch({ privacyPasswordGuard: !(settings.privacyPasswordGuard !== false) });
         break;

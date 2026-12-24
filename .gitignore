@@ -7,3 +7,6 @@ src-tauri/target/
 *.log
 .DS_Store
 Thumbs.db
+.env*
+!.env.example
+src/assets/farm/farmer/farmer.local.png

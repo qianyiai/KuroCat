@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="wood" x2=".09" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#e2a663"/><stop offset=".12" stop-color="#ad6d3c"/><stop offset=".51" stop-color="#cc8a4d"/><stop offset="1" stop-color="#965b35"/>
+    </linearGradient>
+    <linearGradient id="paper">
+      <stop stop-color="#f7dcaf"/><stop offset=".05" stop-color="#fff0d5"/><stop offset=".4" stop-color="#fff1d9"/>
+      <stop offset=".442" stop-color="#f2d4a6"/><stop offset=".45" stop-color="#d2aa78"/><stop offset=".46" stop-color="#f4dcb4"/>
+      <stop offset=".5" stop-color="#fff2de"/><stop offset=".94" stop-color="#fff0d6"/><stop offset="1" stop-color="#f2d4a7"/>
+    </linearGradient>
+    <path id="spread" d="M19 24 Q25 15 57 13 Q213 3 388 12 Q432 14 450 27 Q469 14 515 12 Q719 3 945 13 Q981 15 983 26 L986 595 Q987 608 967 609 Q748 597 510 605 Q467 606 450 621 Q433 606 391 605 Q206 596 37 610 Q15 613 15 596Z"/>
+  </defs>
+  <path d="M5 32 Q6 12 45 8 Q202 -2 388 5 Q431 7 450 20 Q472 7 512 5 Q748 -2 955 8 Q994 11 995 32 L998 601 Q999 627 971 629 Q724 617 510 626 Q467 627 456 636 Q450 641 442 635 Q430 626 389 625 Q208 617 33 631 Q3 632 2 607Z" fill="url(#wood)" stroke="#78482c" stroke-width="3"/>
+  <path d="M10 37 Q8 16 50 13 Q249 1 389 10 Q431 12 450 25 Q473 11 518 9 Q748 1 950 13 Q990 14 990 35
+           M10 607 Q10 624 35 623 Q198 610 388 619 Q433 620 449 632 Q468 620 510 619 Q740 608 970 622 Q989 623 992 603" stroke="#f6c58a" stroke-width="1.7" stroke-dasharray="5 5" opacity=".76"/>
+  <use href="#spread" transform="translate(0 8)" fill="#c69962" stroke="#97663a" stroke-width="2"/>
+  <use href="#spread" transform="translate(0 5)" fill="#f6d7a6" stroke="#d2ab78" stroke-width="1.5"/>
+  <use href="#spread" transform="translate(0 2)" fill="#ffe8c2" stroke="#cda36d"/>
+  <use href="#spread" fill="url(#paper)" stroke="#ba8a58" stroke-width="1.4"/>
+  <path d="M28 32 Q44 21 74 21 Q242 14 377 21 Q424 23 441 34 M458 34 Q475 21 527 20 Q755 12 947 21 Q969 22 975 32
+           M28 592 Q204 580 390 590 Q424 591 441 602 M460 601 Q475 591 513 590 Q747 580 975 592" stroke="#e6bf87" opacity=".65"/>
+  <path d="M450 28 Q445 224 450 621" stroke="#ad804c" stroke-width="1.3" opacity=".52"/>
+</svg>

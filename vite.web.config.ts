@@ -3,6 +3,7 @@ import path from 'node:path';
 
 export default defineConfig({
   root: path.resolve(__dirname, 'website'),
+  envDir: __dirname,
   base: '/kurocat/',
   publicDir: path.resolve(__dirname, 'website/public'),
   build: {

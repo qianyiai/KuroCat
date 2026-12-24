@@ -10,6 +10,14 @@ import {
 import { catAudio } from './audio';
 import { resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
 import { DaFeiYuRenderer, type DaFeiYuLayout } from './dafeiyuRenderer';
+import { FarmGame, type FarmSceneReader } from './farm';
+import { drawFarmFeedback, drawFarmDecoration, drawFarmTheme, drawFarmVisitors, drawPlotLife, type FarmRect } from './farmArt';
+import { farmCellPoint } from './farmMap';
+import { drawFarmer, drawSleepingFarmers, projectFarmer } from './farmFarmerArt';
+import { getFarmAssetRevision } from './farmSprites';
+import { idleLand, paintFieldBank, paintLand, traceLand, type LandUse } from './farmTerrain';
+import type { BuildingId } from './farmCatalog';
+import { drawVillageBuilding, layoutCompactVillageSites, paintVillageGround } from './farmVillageArt';
 
 export const LOGICAL_W = 420;
 export const LOGICAL_H = 440;
@@ -86,11 +94,13 @@ export class KuroCatEngine {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private rafId = 0;
+  private running = false;
   private lastTime = 0;
   private elapsed = 0;
 
   public showKeyBubbles = true;
   public privacyMode = false;
+  public farmZoomOpen = false;
   public catBreed: CatBreed = 'black';
   public customSkin: ResolvedSkin | null = null;
   public keyboardLayout: KeyboardLayoutId = '65';
@@ -183,6 +193,7 @@ export class KuroCatEngine {
     const nextOrientation: KeyboardOrientation = orientation === 'viewer' ? 'viewer' : 'cat';
     const layoutChanged = this.keyboardLayout !== nextLayout;
     this.keyboardLayout = nextLayout;
+    this.farm.setKeyboardLayout(nextLayout);
     this.keyboardOrientation = nextOrientation;
 
     this.syncLayoutPositions();
@@ -307,6 +318,14 @@ export class KuroCatEngine {
 
   // Keys & bubbles
   private keyAnims = new Map<string, KeyAnim>();
+  private readonly farm = new FarmGame();
+  private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly farmScene: FarmSceneReader = this.farm;
+  private readonly keyboardLand = new Map<string, { use: LandUse; canvas: HTMLCanvasElement }>();
+  private readonly keyboardBeds = new Map<string, FarmRect>();
+  private keyboardGround?: HTMLCanvasElement;
+  private keyboardLandStamp = '';
+  private viewTransform = { ox: 0, oy: 0, scale: 1 };
   private bubbles: KeyBubble[] = [];
   private nextBubbleId = 1;
 
@@ -360,6 +379,10 @@ export class KuroCatEngine {
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    window.addEventListener('pagehide', () => this.farm.suspendStorage());
+    window.addEventListener('pageshow', () => this.farm.resumeStorage());
+    window.addEventListener('storage', (event) => this.farm.refreshReadOnlySave(event.key));
+    document.addEventListener('visibilitychange', () => this.farm.setWorkerClockActive(this.running && !document.hidden));
   }
 
   public resize(): void {
@@ -371,6 +394,8 @@ export class KuroCatEngine {
   }
 
   public start(): void {
+    this.running = true;
+    this.farm.setWorkerClockActive(!document.hidden);
     this.lastTime = performance.now();
     const tick = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
@@ -384,6 +409,8 @@ export class KuroCatEngine {
 
   public stop(): void {
     cancelAnimationFrame(this.rafId);
+    this.running = false;
+    this.farm.setWorkerClockActive(false);
   }
 
   // ---- Flexible spine coordinate system (exact match to measured 0.3s -> 2.2s shear!) ----
@@ -424,9 +451,47 @@ export class KuroCatEngine {
     };
   }
 
+  // ---- Keyboard Farm access ----
+
+  public getFarm(): FarmGame {
+    return this.farm;
+  }
+
+  private clientToLogical(clientX: number, clientY: number): Vec2 | null {
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0 || this.viewTransform.scale <= 0) return null;
+    const { ox, oy, scale } = this.viewTransform;
+    return {
+      x: ((clientX - rect.left) * this.canvas.width / rect.width - ox) / scale,
+      y: ((clientY - rect.top) * this.canvas.height / rect.height - oy) / scale,
+    };
+  }
+
+  public onCanvasCursor(clientX: number, clientY: number): void {
+    const point = this.clientToLogical(clientX, clientY);
+    if (!point) return;
+    const x = point.x / this.logicalW;
+    const y = point.y / this.logicalH;
+    const overHead = x >= 0.30 && x <= 0.72 && y >= 0.14 && y <= 0.52;
+    this.onWindowCursor(x, y, overHead);
+  }
+
+  /** True when the client-space point lands on the keyboard (farm zoom trigger). */
+  public hitTestKeyboard(clientX: number, clientY: number): boolean {
+    const point = this.clientToLogical(clientX, clientY);
+    if (!point) return false;
+    const dx = point.x - this.kbCenterX;
+    const dy = point.y - (this.kbCenterY + this.kbBounce * 1.1);
+    const cos = Math.cos(-this.kbTiltRad);
+    const sin = Math.sin(-this.kbTiltRad);
+    const kx = dx * cos - dy * sin;
+    const ky = dx * sin + dy * cos;
+    return Math.abs(kx) < this.kbWidth * 0.56 && Math.abs(ky) < this.kbHeight * 0.62;
+  }
+
   // ---- Input event handlers ----
 
-  public onKeyDown(vk: number, repeat: boolean): void {
+  public onKeyDown(vk: number, repeat: boolean, farmInput = true): void {
     if (this.privacyMode) {
       if (!repeat) this.onPrivacyTyping();
       return;
@@ -434,6 +499,7 @@ export class KuroCatEngine {
     const now = performance.now();
     const spec = resolveKeyByVk(vk, this.keyboardLayout);
     if (!spec) return;
+    if (farmInput) this.farm.onKeyPress(spec.id, now, repeat);
 
     const anim = this.keyAnims.get(spec.id);
     if (anim) {
@@ -443,7 +509,6 @@ export class KuroCatEngine {
     }
 
     if (repeat) return;
-
     this.lastAnyKeyAt = now;
     this.recentKeyTimes.push(now);
     if (this.recentKeyTimes.length > 26) this.recentKeyTimes.shift();
@@ -631,8 +696,9 @@ export class KuroCatEngine {
     });
   }
 
-  public onMouseDown(button: string): void {
+  public onMouseDown(button: string, farmInput = true): void {
     const now = performance.now();
+    if (farmInput && !this.privacyMode) this.farm.onMouseClick(now);
     if (button === 'left') {
       this.mouseLeftDown = true;
       this.mouseLeftPress = 1;
@@ -866,7 +932,8 @@ export class KuroCatEngine {
       this.spineLean * 0.085;
     this.headTilt += (desiredHeadTilt - this.headTilt) * (1 - Math.exp(-12 * dt));
 
-    this.petEnergy = Math.max(0, this.petEnergy - dt * (this.cursorOverCat ? 0.22 : 0.65));
+    this.petEnergy = Math.max(0, this.petEnergy - dt * (this.cursorOverCat ? 0.22 : 1.15));
+    this.farm.tick(now);
     this.lastDt = dt;
     const wantSquint = this.petEnergy > 0.3 ? 1 : 0;
     this.squintAmount += (wantSquint - this.squintAmount) * (1 - Math.exp(-12 * dt));
@@ -1041,6 +1108,7 @@ export class KuroCatEngine {
       const drawH = this.logicalH * uniformScale;
       const offsetX = (cw - drawW) * 0.5;
       const offsetY = (ch - drawH) * 0.52;
+      this.viewTransform = { ox: offsetX, oy: offsetY, scale: uniformScale };
       ctx.translate(offsetX, offsetY);
       ctx.scale(uniformScale, uniformScale);
     } else {
@@ -1052,6 +1120,7 @@ export class KuroCatEngine {
       const drawH = this.logicalH * uniformScale;
       const offsetX = cw - drawW;
       const offsetY = ch - drawH;
+      this.viewTransform = { ox: offsetX, oy: offsetY, scale: uniformScale };
       ctx.translate(offsetX, offsetY);
       ctx.scale(uniformScale, uniformScale);
     }
@@ -1876,103 +1945,124 @@ export class KuroCatEngine {
     ctx.restore();
   }
 
+  private drawKeyboardLand(ctx: CanvasRenderingContext2D, id: string, cell: FarmRect, restY: number,
+    use: LandUse, resolution: number, night: boolean): void {
+    let tile = this.keyboardLand.get(id);
+    if (!tile || tile.use !== use) {
+      const canvas = tile?.canvas ?? document.createElement('canvas');
+      canvas.width = Math.ceil(cell.w * resolution);
+      canvas.height = Math.ceil(cell.h * resolution);
+      const surface = canvas.getContext('2d');
+      if (!surface) {
+        paintLand(ctx, cell, use, true);
+        return;
+      }
+      // Bake the unpressed texture at display resolution. A press moves the cached bed as one piece.
+      surface.setTransform(resolution, 0, 0, resolution, -cell.x * resolution, -restY * resolution);
+      paintLand(surface, { ...cell, y: restY }, use, true);
+      if (night) {
+        surface.globalCompositeOperation = 'source-atop';
+        surface.fillStyle = 'rgba(36, 48, 81, .23)';
+        surface.fillRect(cell.x, restY, cell.w, cell.h);
+      }
+      tile = { use, canvas };
+      this.keyboardLand.set(id, tile);
+    }
+    ctx.drawImage(tile.canvas, cell.x, cell.y, tile.canvas.width / resolution, tile.canvas.height / resolution);
+  }
+
   private drawKeyboard(ctx: CanvasRenderingContext2D): void {
     const layout = getKeyboardLayout(this.keyboardLayout);
     const isCatFacing = this.keyboardOrientation === 'cat';
     const is108 = this.keyboardLayout === '108';
-    const padX = 7;
-    const padY = 6;
-    const innerW = this.kbWidth - padX * 2;
-    const innerH = this.kbHeight - padY * 2;
+    const innerW = this.kbWidth - 14;
+    const innerH = this.kbHeight - 12;
 
     ctx.save();
     ctx.translate(this.kbCenterX, this.kbCenterY + this.kbBounce * 1.1);
     ctx.rotate(this.kbTiltRad);
 
-    // True 3D desk trapezoid perspective: far edge (top) is narrower, near edge (bottom) is wider,
-    // cleanly re-projected for BOTH cat-facing (Spacebar at narrow top) and viewer-facing (Esc/F-row at narrow top)!
     const topHalfW = (this.kbWidth * 0.955) / 2;
     const botHalfW = (this.kbWidth * 1.035) / 2;
     const halfH = this.kbHeight / 2;
-
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.34)';
-    ctx.shadowBlur = 11;
-    ctx.shadowOffsetY = 5;
-    ctx.fillStyle = '#191a1e';
-    this.trapezoidPath(ctx, topHalfW, botHalfW, -halfH + 3.5, halfH + 5.5, 6.5);
-    ctx.fill();
-    ctx.restore();
-
-    ctx.fillStyle = '#24262c';
-    ctx.strokeStyle = '#363840';
-    ctx.lineWidth = 1.1;
-    this.trapezoidPath(ctx, topHalfW, botHalfW, -halfH, halfH, 6.5);
-    ctx.fill();
-    ctx.stroke();
-
-    // Bright clean light-grey inner keybed matching ORIG 0.3s bright airy white keyboard!
-    ctx.fillStyle = '#d4d6d1';
-    this.trapezoidPath(ctx, topHalfW - 5, botHalfW - 5, -halfH + 4, halfH - 4, 3.5);
-    ctx.fill();
-
     const rowH = innerH / layout.totalRows;
     const unitW = innerW / layout.totalUnits;
     const gap = is108 ? 0.85 : 0.9;
+    const now = performance.now();
+    const cells = new Map<string, FarmRect>();
+    const buildings = new Map<string, BuildingId>();
+    const cssScale = this.viewTransform.scale / (window.devicePixelRatio || 1);
+    const resolution = Math.min(4, Math.max(1, Math.ceil(this.viewTransform.scale)));
+    const night = this.farm.getWeather() === 'night';
+    const landStamp = `${this.keyboardLayout}/${this.keyboardOrientation}/${resolution}/${getFarmAssetRevision()}/${night}`;
+    if (this.keyboardLandStamp !== landStamp) {
+      this.keyboardLandStamp = landStamp;
+      this.keyboardLand.clear();
+      this.keyboardBeds.clear();
+      for (const key of layout.keys) {
+        const row = key.rowY ?? key.row;
+        const span = key.rowSpan ?? 1;
+        const top = isCatFacing ? layout.totalRows - (row + span) : row;
+        const start = isCatFacing ? layout.totalUnits - (key.uStart + key.uWidth) : key.uStart;
+        const depth = .94 + (top + span * .5) / layout.totalRows * .09;
+        this.keyboardBeds.set(key.id, {
+          x: (-innerW / 2 + start * unitW + gap * .5) * depth,
+          y: -innerH / 2 + top * rowH + gap * .5,
+          w: (key.uWidth * unitW - gap) * depth,
+          h: span * rowH - gap - .8 - .9,
+        });
+      }
+      const ground = this.keyboardGround ??= document.createElement('canvas');
+      ground.width = Math.ceil(botHalfW * 2 * resolution);
+      ground.height = Math.ceil((this.kbHeight + 6) * resolution);
+      const surface = ground.getContext('2d');
+      if (surface) {
+        surface.setTransform(resolution, 0, 0, resolution, botHalfW * resolution, halfH * resolution);
+        paintFieldBank(surface, { x: -innerW / 2, y: -innerH / 2, w: innerW, h: innerH - gap - 1.7 },
+          this.keyboardBeds, Math.min(rowH, unitW));
+        if (night) {
+          surface.resetTransform();
+          surface.globalCompositeOperation = 'source-atop';
+          surface.fillStyle = 'rgba(36, 48, 81, .23)';
+          surface.fillRect(0, 0, ground.width, ground.height);
+        }
+      }
+    }
+    const ground = this.keyboardGround;
+    if (ground) ctx.drawImage(ground, -botHalfW, -halfH, ground.width / resolution, ground.height / resolution);
+    const pressedColor = this.customSkin?.accentColor
+      ?? (this.catBreed === 'dafeiyu' ? '#5cc8ff' : this.catBreed === 'ragdoll' ? '#7ac7ff' : '#ffdc86');
 
     for (const key of layout.keys) {
       const anim = this.keyAnims.get(key.id);
       const press = anim ? anim.pressAmount : 0;
-
-      const rY = key.rowY ?? key.row;
-      const rSpan = key.rowSpan ?? 1;
-      const screenRowTop = isCatFacing ? layout.totalRows - (rY + rSpan) : rY;
-      const screenUStart = isCatFacing
-        ? layout.totalUnits - (key.uStart + key.uWidth)
-        : key.uStart;
-
-      const rowCenterFrac = (screenRowTop + rSpan * 0.5) / layout.totalRows;
-      const depthScale = 0.94 + rowCenterFrac * 0.09;
-
-      const rawX = -innerW / 2 + screenUStart * unitW + gap * 0.5;
-      const rawW = key.uWidth * unitW - gap;
-      const x = rawX * depthScale;
-      const w = rawW * depthScale;
-      const y = -innerH / 2 + screenRowTop * rowH + gap * 0.5 + press * 2.0;
-      const h = rSpan * rowH - gap - 0.8;
-
-      let topColor = '#f8f8f5';
-      let sideColor = '#d0d2cc';
-      if (press > 0.14) {
-        topColor = this.customSkin
-          ? this.customSkin.accentColor
-          : this.catBreed === 'dafeiyu'
-            ? '#5cc8ff'
-            : this.catBreed === 'ragdoll'
-              ? '#7ac7ff'
-              : '#d2f244';
-        sideColor = this.customSkin
-          ? this.customSkin.accentSideColor
-          : this.catBreed === 'dafeiyu'
-            ? '#2563eb'
-            : this.catBreed === 'ragdoll'
-              ? '#4690d8'
-              : '#8cb014';
-      } else if (key.accent === 'orange') {
-        topColor = '#f4a524';
-        sideColor = '#c27a10';
-      } else if (key.accent === 'mod') {
-        topColor = '#efefeb';
-        sideColor = '#c7c9c3';
+      const bed = this.keyboardBeds.get(key.id)!;
+      const cell = { ...bed, y: bed.y + press * 2 };
+      const { x, y, w, h } = cell;
+      cells.set(key.id, cell);
+      const plot = this.farmScene.getPlot(key.id);
+      const building = this.farmScene.getBuilding(key.id);
+      if (building && !this.privacyMode) buildings.set(key.id, building);
+      const use = building ? 'grass' : plot?.soil ?? idleLand(key.id);
+      this.drawKeyboardLand(ctx, key.id, cell, bed.y, use, resolution, night);
+      const unit = Math.min(cell.w, cell.h);
+      const wetAge = plot ? now - plot.wetAt : Infinity;
+      if (press > .14 || (wetAge >= 0 && wetAge < 290)) {
+        ctx.save();
+        traceLand(ctx, cell, true);
+        if (wetAge >= 0 && wetAge < 290) {
+          ctx.fillStyle = `rgba(56, 47, 43, ${.24 * (1 - wetAge / 290)})`;
+          ctx.fill();
+        }
+        if (press > .14) {
+          ctx.globalAlpha *= .50 * press;
+          ctx.fillStyle = pressedColor;
+          ctx.fill();
+        }
+        ctx.restore();
       }
-
-      ctx.fillStyle = sideColor;
-      this.roundRect(ctx, x, y + 1.4, w, h, 1.8);
-      ctx.fill();
-
-      ctx.fillStyle = topColor;
-      this.roundRect(ctx, x, y, w, h - 0.9, 1.8);
-      ctx.fill();
+      const effect = this.farm.getEffect(key.id);
+      if (plot || effect) drawPlotLife(ctx, cell, plot, effect, now, false, unit * cssScale >= 12, true, 0, false);
 
       // Keycap legends: rotated 180° in cat-facing mode, upright 0° in viewer-facing mode!
       const legend = key.id === 'space' ? '' : key.id === 'esc' ? 'Esc' : key.label;
@@ -1990,21 +2080,52 @@ export class KuroCatEngine {
               ? 6.4
               : 7.8;
         ctx.save();
-        ctx.translate(x + w * 0.5, y + (h - 0.9) * 0.50);
+        const smallLegend = plot || building;
+        if (smallLegend) ctx.translate(isCatFacing ? x + w - 2.5 : x + 2.5, isCatFacing ? y + h - 2.1 : y + 2.5);
+        else {
+          const center = farmCellPoint(cell, 0.5, 0.5, isCatFacing);
+          ctx.translate(center.x, center.y);
+        }
         if (isCatFacing) {
           ctx.rotate(Math.PI);
         }
-        ctx.font = `700 ${fontSize}px "Segoe UI", system-ui, sans-serif`;
-        ctx.fillStyle = press > 0.14
-          ? '#111214'
-          : key.accent === 'orange'
-            ? '#ffffff'
-            : '#2c2f36';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
+        ctx.font = `700 ${smallLegend ? Math.min(5.4, fontSize * 0.78) : fontSize}px "Segoe UI", system-ui, sans-serif`;
+        ctx.fillStyle = use === 'grass' ? '#374527' : '#fae5bf';
+        ctx.textAlign = smallLegend ? 'left' : 'center';
+        ctx.textBaseline = smallLegend ? 'top' : 'middle';
         ctx.fillText(legend, 0, 0);
         ctx.restore();
       }
+    }
+
+    if (this.privacyClose < 0.08) {
+      if (!this.privacyMode) {
+        const sites = layoutCompactVillageSites(this.keyboardBeds, buildings, innerW - 8, halfH - 3.5, rowH);
+        paintVillageGround(ctx, sites);
+        const farmers = this.farmScene.getFarmers().map(farmer => projectFarmer(farmer, cells, isCatFacing))
+          .filter(pose => pose !== null).sort((a, b) => a.y - b.y);
+        if (!night) for (const pose of farmers) drawFarmer(ctx, pose, true);
+        for (const { key, cell, type } of sites) {
+          drawVillageBuilding(ctx, cell, type, now, now - this.farm.getBuildingPress(key), night, this.farm.getBlueprintLevel(type));
+        }
+        if (night && !this.farmZoomOpen) drawSleepingFarmers(ctx, farmers, this.farm.getNightElapsed(), true, !this.reducedMotion.matches);
+      }
+      const bounds = { x: -this.kbWidth * 0.5, y: -halfH, w: this.kbWidth, h: this.kbHeight };
+      drawFarmVisitors(ctx, this.farm, bounds, cells, now, false);
+      drawFarmDecoration(ctx, this.farm.getDecoration(), bounds.x + 14, bounds.y, 12);
+      drawFarmTheme(ctx, this.farm.getTheme().id, bounds.x + 31, bounds.y - 3, 8);
+      const label = this.farm.getCoins() + ' 金 · ' + this.farm.getRipeCount() + ' 熟';
+      const hudX = this.kbWidth * 0.5 - 56;
+      this.roundRect(ctx, hudX, -halfH - 13, 54, 12, 6);
+      ctx.fillStyle = '#f6efe2';
+      ctx.fill();
+      ctx.font = '700 7.4px system-ui,sans-serif';
+      ctx.fillStyle = '#6b5146';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, hudX + 27, -halfH - 7, 50);
+      const batch = this.farm.getBatch();
+      if (batch) drawFarmFeedback(ctx, batch.label, 0, -halfH - 9, 11, 1 - (now - batch.at) / 1100);
     }
 
     if (this.privacyClose > 0.08) {
