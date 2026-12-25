@@ -9,7 +9,7 @@
 export function isOpaqueSessionId(raw: string): boolean {
   const s = raw.trim();
   if (!s) return true;
-  if (/^dsh:/i.test(s)) return true;
+  if (/^(dsh|opencode):/i.test(s)) return true;
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) return true;
   if (/^[0-9a-f_-]{14,}$/i.test(s)) return true;
   // `<prefix><4+ hex>` optionally followed by more `-`/`_` separated hex groups, so a hyphenated

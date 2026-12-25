@@ -2348,9 +2348,9 @@ function postHook(payload) {{
   }} catch {{}}
 }}
 
-function post(sid, status, text, extra) {{
+function post(sid, status, text, extra, label) {{
   postHook(Object.assign({{
-    session: sid,
+    session: label || sid,
     source: 'OpenCode',
     status,
     text,
@@ -2362,37 +2362,69 @@ function post(sid, status, text, extra) {{
 }}
 
 // Shared state machine for both the OpenCode 1.x and 2.x plugin hosts.
-function createBridge() {{
+function createBridge(ctx) {{
   const busySessions = new Set();
   const sidOf = (raw) => `opencode:${{raw || 'default'}}`;
 
+  // Bubble label: prefer the real session title. When unknown, fall back to a
+  // `dsh:`-prefixed opaque key so KuroCat's isOpaqueSessionId() shows the
+  // `source` ("OpenCode") instead of a raw `opencode:ses_xxx` id.
+  const titles = new Map();
+  const titleOf = (sessionID) => (sessionID && titles.get(sessionID)) || '';
+  const labelOf = (sessionID) => titleOf(sessionID) || `dsh:${{sidOf(sessionID)}}`;
+  const hydrateTitle = (sessionID) => {{
+    if (!sessionID || titles.has(sessionID)) return;
+    titles.set(sessionID, ''); // reserve so concurrent calls do not stack up
+    Promise.resolve()
+      .then(() => ctx?.session?.get({{ sessionID }}))
+      .then((info) => {{
+        const title = String(info?.title || '').trim();
+        if (title) titles.set(sessionID, title);
+        else titles.delete(sessionID);
+      }})
+      .catch(() => titles.delete(sessionID));
+  }};
+
+  const rawOf = (sid) => (String(sid || '').startsWith('opencode:') ? String(sid).slice('opencode:'.length) : String(sid || ''));
+  const labelForSid = (sid) => labelOf(rawOf(sid));
+
   const finish = (sid) => {{
     if (!busySessions.delete(sid)) return;
-    post(sid, 'done', '任务完成！', {{ sound: true, ttlMs: 6500 }});
+    post(sid, 'done', '任务完成！', {{ sound: true, ttlMs: 6500 }}, labelForSid(sid));
   }};
 
   return {{
     toolBefore(rawSid, toolName) {{
       const sid = sidOf(rawSid);
       const tool = String(toolName || '');
+      hydrateTitle(rawSid);
       busySessions.add(sid);
       if (isQuestionTool(tool)) {{
-        post(sid, 'waiting', '等你确认操作', {{ tool, sound: true }});
+        post(sid, 'waiting', '等你确认操作', {{ tool, sound: true }}, labelOf(rawSid));
         return;
       }}
-      post(sid, 'working', describeTool(tool), {{ tool, autoType: true }});
+      post(sid, 'working', describeTool(tool), {{ tool, autoType: true }}, labelOf(rawSid));
     }},
 
     toolAfter(rawSid, toolName) {{
       const sid = sidOf(rawSid);
       if (!busySessions.has(sid)) return;
-      post(sid, 'thinking', '整理结果中…', {{ tool: String(toolName || '') }});
+      hydrateTitle(rawSid);
+      post(sid, 'thinking', '整理结果中…', {{ tool: String(toolName || '') }}, labelOf(rawSid));
     }},
 
     // `props` is event.properties (1.x) or event.data (2.x).
     event(type, props) {{
       props = props || {{}};
-      const sid = sidOf(props.sessionID || props.info?.id);
+      const rawSid = props.sessionID || props.info?.id;
+      const sid = sidOf(rawSid);
+      if (type === 'session.renamed') {{
+        const title = String(props.title || '').trim();
+        if (rawSid && title) titles.set(rawSid, title);
+        return;
+      }}
+      hydrateTitle(rawSid);
+      const label = labelOf(rawSid);
 
       switch (type) {{
         case 'session.status': {{
@@ -2401,7 +2433,7 @@ function createBridge() {{
             busySessions.add(sid);
             post(sid, st === 'retry' ? 'working' : 'thinking', st === 'retry' ? '重试中…' : '思考分析中…', {{
               autoType: st === 'retry',
-            }});
+            }}, label);
           }} else if (st === 'idle') {{
             finish(sid);
           }}
@@ -2409,7 +2441,7 @@ function createBridge() {{
         }}
         case 'session.execution.started':
           busySessions.add(sid);
-          post(sid, 'thinking', '思考分析中…');
+          post(sid, 'thinking', '思考分析中…', null, label);
           break;
         case 'session.idle':
         case 'session.execution.succeeded':
@@ -2418,16 +2450,16 @@ function createBridge() {{
         case 'session.error':
         case 'session.execution.failed':
           busySessions.delete(sid);
-          post(sid, 'error', '任务出错了', {{ sound: true, ttlMs: 8500 }});
+          post(sid, 'error', '任务出错了', {{ sound: true, ttlMs: 8500 }}, label);
           break;
         case 'session.execution.interrupted':
         case 'session.deleted':
           busySessions.delete(sid);
-          post(sid, 'idle', '', {{ ttlMs: 1000 }});
+          post(sid, 'idle', '', {{ ttlMs: 1000 }}, label);
           break;
         case 'permission.asked':
         case 'permission.updated':
-          post(sid, 'waiting', '等你确认权限', {{ sound: true }});
+          post(sid, 'waiting', '等你确认权限', {{ sound: true }}, label);
           break;
       }}
     }},
@@ -2435,8 +2467,8 @@ function createBridge() {{
 }}
 
 // OpenCode 1.x: `default.server(input)` returns a hooks object.
-async function server() {{
-  const bridge = createBridge();
+async function server(input) {{
+  const bridge = createBridge(input);
   return {{
     'tool.execute.before': async (input) => bridge.toolBefore(input?.sessionID, input?.tool),
     'tool.execute.after': async (input) => bridge.toolAfter(input?.sessionID, input?.tool),
@@ -2446,7 +2478,7 @@ async function server() {{
 
 // OpenCode 2.x: `default.setup(ctx)` registers hooks and returns a cleanup function.
 async function setup(ctx) {{
-  const bridge = createBridge();
+  const bridge = createBridge(ctx);
   const registrations = [];
   const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
 
@@ -4764,6 +4796,13 @@ mod tests {
         assert!(oc_js.contains("setup,"));
         assert!(oc_js.contains("server,"));
         assert!(oc_js.contains("session.execution.succeeded"));
+        // Bubble label: cache real session titles, fall back to `dsh:`-prefixed opaque key.
+        assert!(oc_js.contains("const titles = new Map()"));
+        assert!(oc_js.contains("session.renamed"));
+        assert!(oc_js.contains("ctx?.session?.get("));
+        assert!(oc_js.contains("`dsh:${{sidOf(sessionID)}}`"));
+        assert!(oc_js.contains("function post(sid, status, text, extra, label)"));
+        assert!(oc_js.contains("session: label || sid"));
     }
 
     #[test]

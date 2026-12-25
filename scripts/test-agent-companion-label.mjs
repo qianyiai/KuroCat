@@ -26,6 +26,9 @@ test('agent companion label: ids that were already opaque stay opaque', () => {
   for (const id of [
     '',
     'dsh:abc123',
+    'opencode:ses_abc12345',
+    'opencode:ses_814b715b-056c-4548-95b8-7a8442952a48',
+    'opencode:default',
     '8f4c2d1e-7b3a-4c5d-9e6f-1a2b3c4d5e6f',
     'sess_abc123',
     'task-1234',
@@ -37,6 +40,18 @@ test('agent companion label: ids that were already opaque stay opaque', () => {
     assert.equal(isOpaqueSessionId(id), true, id);
     assert.equal(labelFor(id, 'Cursor'), 'Cursor', id);
   }
+});
+
+test('agent companion label: OpenCode bridge session keys fall back to OpenCode', () => {
+  // The generated OpenCode bridge sends `opencode:<sessionID>` as the session key;
+  // OpenCode v2 session IDs are opaque (e.g. `ses_abc12345`) and must not be printed verbatim.
+  assert.equal(labelFor('opencode:ses_abc12345', 'OpenCode'), 'OpenCode');
+  assert.equal(
+    labelFor('opencode:ses_814b715b-056c-4548-95b8-7a8442952a48', 'OpenCode'),
+    'OpenCode',
+  );
+  assert.equal(labelFor('opencode:default', 'OpenCode'), 'OpenCode');
+  assert.equal(labelFor('dsh:opencode:ses_abc12345', 'OpenCode'), 'OpenCode');
 });
 
 test('agent companion label: custom session names are still shown verbatim', () => {
