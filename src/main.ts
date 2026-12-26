@@ -9048,7 +9048,6 @@ function syncMenuUI(): void {
     if (legacyTreatBtnEl) {
       legacyTreatBtnEl.classList.toggle('hidden', isNonCat);
     }
-    const isDafeiyu = settings.catBreed === 'dafeiyu';
     const renderModeRowEl = document.getElementById('render-mode-row');
     if (renderModeRowEl) {
       // DaFeiYu is 2D-only and Naiwa is 3D-only — hide render mode switcher for both!
@@ -9138,10 +9137,6 @@ function syncMenuUI(): void {
     menuEl.querySelectorAll<HTMLButtonElement>('[data-hoverfade]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.hoverfade === hoverFadeMode);
     });
-    const eyeGazeRowEl = document.getElementById('eye-gaze-row');
-    if (eyeGazeRowEl) {
-      eyeGazeRowEl.classList.toggle('hidden', isDafeiyu);
-    }
     const gamepadRowEl = document.getElementById('gamepad-row');
     if (gamepadRowEl) {
       gamepadRowEl.classList.remove('hidden');

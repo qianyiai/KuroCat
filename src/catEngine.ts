@@ -2328,6 +2328,7 @@ export class KuroCatEngine {
     const mouseAllowed = this.mouseVisible && !this.gamepadActive;
     return {
       logicalW: this.logicalW,
+      logicalH: this.logicalH,
       kbCenterX: this.kbCenterX,
       kbCenterY: this.kbCenterY,
       kbWidth: this.kbWidth,
@@ -2341,6 +2342,12 @@ export class KuroCatEngine {
       mouseRight: mouseAllowed ? this.mouseRightDown : false,
       mouseActiveAt: mouseAllowed ? this.lastMouseMoveAt : -10000,
       mouseClickAt: mouseAllowed ? this.lastMouseClickAt : -10000,
+      eyeGazeMode: this.eyeGazeMode,
+      screenGazeAnchor: this.screenGazeAnchor,
+      hasGlobalScreenCursor: this.hasGlobalScreenCursor && !this.embedded,
+      globalMouseNX: this.lastMouseNX,
+      globalMouseNY: this.lastMouseNY,
+      cursorOverCat: this.cursorOverCat,
       petEnergy: this.petEnergy,
       privacyMode: this.privacyMode,
       privacyTypingAt: this.privacyTypingAt,
