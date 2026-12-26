@@ -217,6 +217,7 @@ interface AppSettings {
   whiteKeyboard?: boolean;
   keyboardOrientation: KeyboardOrientation;
   privacyPasswordGuard: boolean;
+  hideFromCapture?: boolean;
   tailKeyMode: TailKeyMode;
   tailKeyIds: string[];
   obsEnabled?: boolean;
@@ -381,6 +382,7 @@ let settings: AppSettings = {
   whiteKeyboard: false,
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
+  hideFromCapture: false,
   tailKeyMode: 'smart',
   tailKeyIds: [...DEFAULT_TAIL_KEY_IDS],
   obsEyeAnchor: 'center',
@@ -3326,18 +3328,9 @@ let fishingIdleDisposeTimer: number | null = null;
 let fishingPostTrimTimer: number | null = null;
 
 // Peer exclusive interactive mode: Teaser Wand (mutually exclusive with Fishing, Treat, Cafe & Piano)
-const TEASER_WAND_HIDE_HUD_KEY = 'kurocat_teaser_wand_hide_hud';
-function loadTeaserWandHideHud(): boolean {
-  try {
-    return window.localStorage.getItem(TEASER_WAND_HIDE_HUD_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-let teaserWandHideHud = loadTeaserWandHideHud();
 let teaserWandSnapshot: TeaserWandSnapshot = {
   ...createDefaultTeaserWandSnapshot(),
-  hideHud: teaserWandHideHud,
+  hideHud: true,
 };
 let teaserWandController: TeaserWandController | null = null;
 
@@ -3426,7 +3419,6 @@ async function startTeaserWandDesktop(): Promise<void> {
     });
   }
 
-  teaserWandController.setHideHud(teaserWandHideHud);
   applyTeaserWandPeripheralsHidden(true);
   await teaserWandController.start();
   if (isMultiplayerVisitBlockingSolo()) {
@@ -3455,18 +3447,6 @@ function handleTeaserWandMenuCommand(cmd: TeaserWandMenuCommand): void {
       }
       break;
     case 'set-hide-hud':
-      teaserWandHideHud = Boolean(cmd.hideHud);
-      try {
-        window.localStorage.setItem(TEASER_WAND_HIDE_HUD_KEY, teaserWandHideHud ? '1' : '0');
-      } catch {
-        // ignore storage errors
-      }
-      teaserWandSnapshot = { ...teaserWandSnapshot, hideHud: teaserWandHideHud };
-      if (teaserWandController) {
-        teaserWandController.setHideHud(teaserWandHideHud);
-      } else {
-        syncTeaserWandSnapshotToBackend();
-      }
       break;
   }
 }
@@ -6494,6 +6474,42 @@ function syncBubblePadCssFromApplied(): void {
 }
 
 /**
+ * Syncs `--bubble-headroom` and `--bubble-pad-left/right` from Rust-applied insets, clamped
+ * strictly against the real extra viewport space (`window.innerHeight - canonicalBaseStageH`,
+ * `window.innerWidth - canonicalBaseStageW`). Guarantees `.pet-stage` (`calc(100vh - headroom)`)
+ * can NEVER shrink the pet if WebView2 lags behind native `WM_SIZE` or OS clamps the window.
+ */
+function syncBubbleInsetsCssClampedToViewport(): void {
+  let effTop = appliedBubbleHeadroomLog;
+  if (effTop > 0 && canonicalBaseStageH > 0 && window.innerHeight > 0) {
+    const actualExtraH = Math.max(0, Math.round(window.innerHeight - canonicalBaseStageH));
+    if (actualExtraH < effTop - 2) {
+      effTop = actualExtraH;
+    }
+  }
+  document.documentElement.style.setProperty('--bubble-headroom', `${effTop}px`);
+
+  const appliedHoriz = appliedBubbleLeftLog + appliedBubbleRightLog;
+  if (appliedHoriz > 0) {
+    let effLeft = appliedBubbleLeftLog;
+    let effRight = appliedBubbleRightLog;
+    if (canonicalBaseStageW > 0 && window.innerWidth > 0) {
+      const actualExtraW = Math.max(0, Math.round(window.innerWidth - canonicalBaseStageW));
+      if (actualExtraW < appliedHoriz - 2) {
+        const ratio = appliedBubbleLeftLog / appliedHoriz;
+        effLeft = Math.round(actualExtraW * ratio);
+        effRight = Math.max(0, actualExtraW - effLeft);
+      }
+    }
+    document.documentElement.style.setProperty('--bubble-pad-left', `${effLeft}px`);
+    document.documentElement.style.setProperty('--bubble-pad-right', `${effRight}px`);
+  } else {
+    document.documentElement.style.removeProperty('--bubble-pad-left');
+    document.documentElement.style.removeProperty('--bubble-pad-right');
+  }
+}
+
+/**
  * Mirrors Rust `compute_horizontal_extension` (symmetric split with bezel spill) so in-flight
  * CSS `--bubble-pad-left` matches Rust's exact `left / (left + right)` ratio even when parked
  * against the right/left screen bezel (#232).
@@ -6631,8 +6647,7 @@ function applyBubbleHeadroomSync(raw: BubbleHeadroomInsets | null): void {
   updateCanonicalBaseStage(raw.baseWidth, raw.baseHeight);
 
   clearHeadroomWmSizeWait();
-  document.documentElement.style.setProperty('--bubble-headroom', `${nextTop}px`);
-  syncBubblePadCssFromApplied();
+  syncBubbleInsetsCssClampedToViewport();
   clearTransientStageLocks();
   if (insetsChanged) {
     engine?.resize();
@@ -7136,16 +7151,22 @@ function flushBubbleHeadroomRequest(req: BubbleHeadroomRequest): void {
 
       document.documentElement.style.setProperty('--bubble-headroom', `${parsed.top}px`);
       const expectedHoriz = parsed.left + parsed.right;
-      const expectedMinW = expectedHoriz + Math.max(32, Math.round((parsed.baseWidth || 0) * 0.5));
-      const expectedMinH = parsed.top + Math.max(32, Math.round((parsed.baseHeight || 0) * 0.5));
+      const baseW = Math.max(1, Math.round(parsed.baseWidth || canonicalBaseStageW || getPetStageWidth()));
+      const baseH = Math.max(1, Math.round(parsed.baseHeight || canonicalBaseStageH || getPetStageHeight()));
+      // Require the actual viewport (`window.innerWidth`/`window.innerHeight`) to reach `base + inset`
+      // (within 2px DPI rounding tolerance) BEFORE releasing stage locks; otherwise `.pet-stage`
+      // (`calc(100vh - var(--bubble-headroom))`) would subtract headroom from the un-expanded window
+      // and visibly shrink the cat while the notification bubble is open!
+      const expectedMinW = Math.round(baseW + expectedHoriz) - 2;
+      const expectedMinH = Math.round(baseH + parsed.top) - 2;
       const horizPendingWmSize = expectedHoriz > 0 && window.innerWidth < expectedMinW;
       const vertPendingWmSize = parsed.top > 0 && window.innerHeight < expectedMinH;
       if (horizPendingWmSize || vertPendingWmSize) {
         // WebView2 IPC can resolve 1-2 frames BEFORE native `WM_SIZE` updates `100vw`/`100vh`.
         // Keep `.pet-stage` size locked + reactive left-pad until `window.resize` commits the
-        // expanded viewport so `calc(100vw - left - right)` NEVER collapses to 0px/1px!
-        const lockW = Math.max(1, Math.round(parsed.baseWidth || getPetStageWidth()));
-        const lockH = Math.max(1, Math.round(parsed.baseHeight || getPetStageHeight()));
+        // expanded viewport so `calc(100vw - left - right)` / `calc(100vh - top)` NEVER shrinks!
+        const lockW = Math.max(1, baseW);
+        const lockH = Math.max(1, baseH);
         if (horizPendingWmSize) {
           document.documentElement.style.setProperty('--bubble-stage-w', `${lockW}px`);
           setInFlightBubblePadLeft(lockW, expectedHoriz > 0 ? parsed.left / expectedHoriz : 0.5);
@@ -7165,11 +7186,12 @@ function flushBubbleHeadroomRequest(req: BubbleHeadroomRequest): void {
           headroomWmSizeTimer = null;
           if (!awaitingHeadroomWmSize || waitEpoch !== bubbleHeadroomEpoch) return;
           awaitingHeadroomWmSize = false;
-          syncBubblePadCssFromApplied();
+          syncBubbleInsetsCssClampedToViewport();
           clearTransientStageLocks();
           engine?.resize();
           engine3d?.resize();
           desktopVisit?.onStageLayoutUpdated();
+          scheduleAgentBubbleLayout();
           refreshNightLampOverlayAndHitRect();
           syncCompanionGiftHitRectToBackend();
           syncAskBubbleHitRectToBackend();
@@ -7180,7 +7202,7 @@ function flushBubbleHeadroomRequest(req: BubbleHeadroomRequest): void {
         }, 180);
       } else {
         clearHeadroomWmSizeWait();
-        syncBubblePadCssFromApplied();
+        syncBubbleInsetsCssClampedToViewport();
         // Always release temporary px locks so `.pet-stage` tracks real viewport dimensions
         // via `calc(100vw - left - right)` / `calc(100vh - top)`.
         clearTransientStageLocks();
@@ -7521,13 +7543,19 @@ window.addEventListener('resize', () => {
   }
   if (awaitingHeadroomWmSize) {
     const expectedHoriz = appliedBubbleLeftLog + appliedBubbleRightLog;
-    const expectedMinW = expectedHoriz + Math.max(32, Math.round(canonicalBaseStageW * 0.5));
-    const expectedMinH = appliedBubbleHeadroomLog + Math.max(32, Math.round(canonicalBaseStageH * 0.5));
+    const expectedMinW =
+      canonicalBaseStageW > 0
+        ? Math.round(canonicalBaseStageW + expectedHoriz) - 2
+        : Math.round(expectedHoriz) + 32;
+    const expectedMinH =
+      canonicalBaseStageH > 0
+        ? Math.round(canonicalBaseStageH + appliedBubbleHeadroomLog) - 2
+        : Math.round(appliedBubbleHeadroomLog) + 32;
     const horizReady = expectedHoriz <= 0 || window.innerWidth >= expectedMinW;
     const vertReady = appliedBubbleHeadroomLog <= 0 || window.innerHeight >= expectedMinH;
     if (horizReady && vertReady) {
       clearHeadroomWmSizeWait();
-      syncBubblePadCssFromApplied();
+      syncBubbleInsetsCssClampedToViewport();
       clearTransientStageLocks();
       engine?.resize();
       engine3d?.resize();
@@ -7550,6 +7578,13 @@ window.addEventListener('resize', () => {
       window.innerWidth <= appliedBubbleLeftLog + appliedBubbleRightLog + 32)
   ) {
     resetBubbleHeadroomCss();
+  } else if (
+    appliedBubbleHeadroomLog > 0 ||
+    appliedBubbleLeftLog > 0 ||
+    appliedBubbleRightLog > 0
+  ) {
+    // Re-sync clamped headroom/pads whenever a late `WM_SIZE` finally expands or adjusts the viewport.
+    syncBubbleInsetsCssClampedToViewport();
   } else if (
     appliedBubbleHeadroomLog <= 0 &&
     appliedBubbleLeftLog <= 0 &&
@@ -8662,6 +8697,7 @@ function applyPetOpacity(opacityVal: number | undefined): void {
   const cssOpacity = isWin7Ulw ? '1' : effective.toFixed(3);
   canvas.style.opacity = cssOpacity;
   canvas3d.style.opacity = cssOpacity;
+  document.documentElement.style.setProperty('--pet-canvas-opacity', cssOpacity);
   if (skillDockEl) {
     const insideOverhead = Boolean(overheadStackEl && skillDockEl.parentElement === overheadStackEl);
     const dockOpacity =
@@ -8835,7 +8871,10 @@ function setHoverFadeState(nextActive: boolean, immediateRestore = false): void 
   }
 }
 
-let adminStatus: { supported: boolean; elevated: boolean } = { supported: false, elevated: false };
+let adminStatus: { supported: boolean; elevated: boolean; captureExclusionSupported?: boolean } = {
+  supported: false,
+  elevated: false,
+};
 
 function syncMenuUI(): void {
   setActiveLocale(settings.language, resolvedBackendLocale);
@@ -8918,6 +8957,15 @@ function syncMenuUI(): void {
       if (el) el.textContent = on ? '✓' : '';
     };
     setCheck('chk-privacy', settings.privacyPasswordGuard !== false);
+    setCheck('chk-hide-from-capture', Boolean(settings.hideFromCapture));
+    const btnHideFromCapture = document.getElementById('btn-hide-from-capture') as HTMLButtonElement | null;
+    if (btnHideFromCapture) {
+      const captureHideSupported =
+        adminStatus.captureExclusionSupported !== undefined
+          ? adminStatus.captureExclusionSupported
+          : isWindowsPlatform() || isMacPlatform();
+      btnHideFromCapture.classList.toggle('hidden', !captureHideSupported);
+    }
     setCheck('chk-bubbles', settings.showKeyBubbles);
     setCheck('chk-lock', settings.clickThroughLocked);
     setCheck('chk-sound', settings.soundEnabled);
@@ -9955,7 +10003,7 @@ async function bootstrap(): Promise<void> {
       invoke<WardrobeState>('get_wardrobe_state').catch(() => wardrobeState),
       invoke<string>('get_app_version'),
       invoke<string>('get_resolved_locale').catch(() => ''),
-      invoke<{ supported: boolean; elevated: boolean }>('get_admin_status').catch(() => ({
+      invoke<{ supported: boolean; elevated: boolean; captureExclusionSupported?: boolean }>('get_admin_status').catch(() => ({
         supported: false,
         elevated: false,
       })),
@@ -12995,6 +13043,9 @@ async function bootstrap(): Promise<void> {
         break;
       case 'toggle-privacy':
         void applySettingsPatch({ privacyPasswordGuard: !(settings.privacyPasswordGuard !== false) });
+        break;
+      case 'toggle-hide-from-capture':
+        void applySettingsPatch({ hideFromCapture: !settings.hideFromCapture });
         break;
       case 'toggle-bubbles':
         void applySettingsPatch({ showKeyBubbles: !settings.showKeyBubbles });

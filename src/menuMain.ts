@@ -35,6 +35,15 @@ import {
   type VisitPublicSnapshot,
 } from './visit/visitTypes';
 import {
+  VISIT_CHAT_HISTORY_UPDATED_EVENT,
+  clearVisitChatHistory,
+  formatVisitChatTime,
+  listVisitChatHistory,
+  setVisitChatHistoryEnabled,
+  type VisitChatHistoryUpdatedEvent,
+  type VisitChatRecord,
+} from './visit/visitChatHistory';
+import {
   isSkillPinnedToDock,
   setSkillPinnedToDock,
   SKILL_DOCK_EVENT_PIN,
@@ -58,6 +67,7 @@ import {
   checkInlineSkillUpdates,
   clearSkillWorkflowActive,
   getEnabledPublicCoopSkills,
+  setCoopSkillLiveRooms,
   hasLoadedInlineSkills,
   initInlineSkills,
   isSkillTextInputFocused,
@@ -154,6 +164,7 @@ interface AppSettings {
   whiteKeyboard?: boolean;
   keyboardOrientation: KeyboardOrientation;
   privacyPasswordGuard: boolean;
+  hideFromCapture?: boolean;
   tailKeyMode: TailKeyMode;
   tailKeyIds: string[];
   obsEnabled: boolean;
@@ -206,6 +217,7 @@ interface AdminStatus {
   elevated: boolean;
   macInputDiag?: boolean;
   linuxWaylandInputHint?: boolean;
+  captureExclusionSupported?: boolean;
 }
 
 interface PetRuntimeStatus {
@@ -240,7 +252,6 @@ type InteractSectionId =
   | 'display'
   | 'fishing'
   | 'treat'
-  | 'teaserWand'
   | 'piano'
   | 'companionMode'
   | SystemAccordionSectionId;
@@ -264,7 +275,6 @@ const DEFAULT_INTERACT_COLLAPSED: Record<InteractSectionId, boolean> = {
   display: true,
   fishing: true,
   treat: true,
-  teaserWand: true,
   piano: true,
   companionMode: true,
   sysAudio: true,
@@ -355,6 +365,7 @@ let settings: AppSettings = {
   whiteKeyboard: false,
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
+  hideFromCapture: false,
   tailKeyMode: 'smart',
   tailKeyIds: [...DEFAULT_TAIL_KEY_IDS],
   obsEnabled: false,
@@ -1238,19 +1249,9 @@ const tileModeTeaserWandEl = document.getElementById('tile-mode-teaser-wand') as
 const btnTileTeaserWandEl = document.getElementById('btn-tile-teaser-wand') as HTMLButtonElement | null;
 const tileTeaserWandTitleEl = document.getElementById('tile-teaser-wand-title') as HTMLSpanElement | null;
 const tileTeaserWandSubEl = document.getElementById('tile-teaser-wand-sub') as HTMLSpanElement | null;
-const teaserWandSummaryPillEl = document.getElementById('teaser-wand-summary-pill') as HTMLSpanElement | null;
-const swTeaserWandHideHudEl = document.getElementById('sw-teaser-wand-hide-hud') as HTMLButtonElement | null;
-const TEASER_WAND_HIDE_HUD_STORAGE_KEY = 'kurocat_teaser_wand_hide_hud';
-function loadTeaserWandHideHudPref(): boolean {
-  try {
-    return window.localStorage.getItem(TEASER_WAND_HIDE_HUD_STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
 let teaserWandState: TeaserWandSnapshot = {
   ...createDefaultTeaserWandSnapshot(),
-  hideHud: loadTeaserWandHideHudPref(),
+  hideHud: true,
 };
 const tileModeTreatEl = document.getElementById('tile-mode-treat') as HTMLDivElement | null;
 const btnTileTreatEl = document.getElementById('btn-tile-treat') as HTMLButtonElement | null;
@@ -2116,14 +2117,6 @@ function syncTeaserWandUI(): void {
         : '全屏逗猫 · 扑中消气';
     tileTeaserWandSubEl.title = lockNotice;
   }
-  const hideHud = Boolean(teaserWandState.hideHud);
-  if (swTeaserWandHideHudEl) {
-    swTeaserWandHideHudEl.setAttribute('aria-checked', hideHud ? 'true' : 'false');
-    swTeaserWandHideHudEl.classList.toggle('is-on', hideHud);
-  }
-  if (teaserWandSummaryPillEl) {
-    teaserWandSummaryPillEl.textContent = hideHud ? '状态栏已隐藏' : '状态栏显示';
-  }
 }
 
 async function sendFishingCommand(cmd: FishingMenuCommand): Promise<void> {
@@ -2665,9 +2658,21 @@ function syncInteractCollapseUI(): void {
       sysSumPrivacyEl.textContent = t('menu.summary_startup_paused');
       sysSumPrivacyEl.className = 'sys-acc-summary is-warn';
     } else {
-      sysSumPrivacyEl.textContent = t(
-        settings.privacyPasswordGuard !== false ? 'menu.summary_privacy_on' : 'menu.summary_privacy_off',
-      );
+      const captureHideSupported =
+        adminStatus.captureExclusionSupported !== undefined
+          ? adminStatus.captureExclusionSupported
+          : isWindowsPlatform() || isMacPlatform();
+      const captureHideOn = captureHideSupported && Boolean(settings.hideFromCapture);
+      const privacyOn = settings.privacyPasswordGuard !== false;
+      if (captureHideOn && privacyOn) {
+        sysSumPrivacyEl.textContent = `${t('menu.summary_privacy_on')} · ${t('menu.summary_capture_hide_on')}`;
+      } else if (captureHideOn) {
+        sysSumPrivacyEl.textContent = t('menu.summary_capture_hide_on');
+      } else {
+        sysSumPrivacyEl.textContent = t(
+          privacyOn ? 'menu.summary_privacy_on' : 'menu.summary_privacy_off',
+        );
+      }
       sysSumPrivacyEl.className = 'sys-acc-summary';
     }
   }
@@ -2837,6 +2842,15 @@ function syncUI(): void {
   });
 
   setToggleSwitch('sw-privacy', settings.privacyPasswordGuard !== false);
+  setToggleSwitch('sw-hide-from-capture', Boolean(settings.hideFromCapture));
+  const swHideFromCaptureEl = document.getElementById('sw-hide-from-capture');
+  if (swHideFromCaptureEl) {
+    const captureHideSupported =
+      adminStatus.captureExclusionSupported !== undefined
+        ? adminStatus.captureExclusionSupported
+        : isWindowsPlatform() || isMacPlatform();
+    swHideFromCaptureEl.classList.toggle('hidden', !captureHideSupported);
+  }
   setToggleSwitch('sw-bubbles', settings.showKeyBubbles);
   setToggleSwitch('sw-lock', settings.clickThroughLocked);
   setToggleSwitch('sw-sound', settings.soundEnabled);
@@ -3470,10 +3484,9 @@ async function bootstrap(): Promise<void> {
           if (section !== 'display') interactCollapsed.display = true;
         }
         // Keep the top Hero inline drawers mutually exclusive so Interact tab stays ultra clean
-        if (!nextCollapsed && (section === 'fishing' || section === 'treat' || section === 'teaserWand' || section === 'piano' || section === 'companionMode')) {
+        if (!nextCollapsed && (section === 'fishing' || section === 'treat' || section === 'piano' || section === 'companionMode')) {
           if (section !== 'fishing') interactCollapsed.fishing = true;
           if (section !== 'treat') interactCollapsed.treat = true;
-          if (section !== 'teaserWand') interactCollapsed.teaserWand = true;
           if (section !== 'piano') interactCollapsed.piano = true;
           if (section !== 'companionMode') interactCollapsed.companionMode = true;
         }
@@ -3694,6 +3707,9 @@ async function bootstrap(): Promise<void> {
       switch (target.dataset.action) {
         case 'toggle-privacy':
           void applySettingsPatch({ privacyPasswordGuard: !(settings.privacyPasswordGuard !== false) });
+          break;
+        case 'toggle-hide-from-capture':
+          void applySettingsPatch({ hideFromCapture: !settings.hideFromCapture });
           break;
         case 'toggle-bubbles':
           void applySettingsPatch({ showKeyBubbles: !settings.showKeyBubbles });
@@ -4074,18 +4090,6 @@ async function bootstrap(): Promise<void> {
           }
           void sendTeaserWandCommand({ action: teaserWandState.active ? 'stop' : 'start' });
           break;
-        case 'toggle-teaser-wand-hud': {
-          const nextHide = !Boolean(teaserWandState.hideHud);
-          teaserWandState.hideHud = nextHide;
-          try {
-            window.localStorage.setItem(TEASER_WAND_HIDE_HUD_STORAGE_KEY, nextHide ? '1' : '0');
-          } catch {
-            // ignore storage errors
-          }
-          syncTeaserWandUI();
-          void sendTeaserWandCommand({ action: 'set-hide-hud', hideHud: nextHide });
-          break;
-        }
         case 'toggle-cafe':
           if (settings.catBreed === 'dafeiyu' || isOpenCharacterSkinId(settings.catBreed)) break;
           if (!cafeActive && isVisitMultiplayerLocked()) {
@@ -4473,6 +4477,7 @@ async function bootstrap(): Promise<void> {
         window.clearTimeout(nameTagDebounceTimer);
         nameTagDebounceTimer = null;
       }
+      void refreshMenuChatHistory(viewingChatFriendUid, false);
       nameTagComposing = false;
       if (nameTagInputEl) {
         nameTagInputEl.value = '';
@@ -5644,13 +5649,11 @@ async function bootstrap(): Promise<void> {
         if (
           drawerKey === 'fishing' ||
           drawerKey === 'treat' ||
-          drawerKey === 'teaserWand' ||
           drawerKey === 'piano' ||
           drawerKey === 'companionMode'
         ) {
           if (drawerKey !== 'fishing') interactCollapsed.fishing = true;
           if (drawerKey !== 'treat') interactCollapsed.treat = true;
-          if (drawerKey !== 'teaserWand') interactCollapsed.teaserWand = true;
           if (drawerKey !== 'piano') interactCollapsed.piano = true;
           if (drawerKey !== 'companionMode') interactCollapsed.companionMode = true;
         }
@@ -5727,6 +5730,7 @@ async function bootstrap(): Promise<void> {
         window.clearTimeout(nameTagDebounceTimer);
         nameTagDebounceTimer = null;
       }
+      void refreshMenuChatHistory(viewingChatFriendUid, false);
       if (hkStatus === 'active' || hkStatus === 'conflict' || hkStatus === 'disabled') {
         pauseHotkeyStatus = hkStatus;
       }
@@ -5781,6 +5785,14 @@ let expandedFriendUid: string | null = null;
 let editingFriendUid: string | null = null;
 let confirmDeleteFriendUid: string | null = null;
 let confirmDeleteFriendTimer: number | null = null;
+let viewingChatFriendUid: string | null = null;
+let viewingChatFriendName = '';
+let viewingChatRecords: VisitChatRecord[] = [];
+let menuChatHistoryEnabled = true;
+let menuChatPeerCounts: Record<string, number> = {};
+let menuChatClearConfirmUntil = 0;
+let menuChatClearConfirmTimer: number | null = null;
+let menuChatLoadSeq = 0;
 let visitFriendSearchQuery = '';
 let selectedMenuMatchVibe: VisitMatchVibe = loadLastVisitMatchVibe();
 let visitSubTab: VisitMenuSubTab = loadLastVisitSubtab() ?? 'friends';
@@ -5893,9 +5905,9 @@ function resolveMenuMatchVibeOption(vibe: VisitMatchVibe): MenuMatchVibeOption {
 function getMenuMatchVibeCounts(
   vibe: VisitMatchVibe,
   snap: VisitPublicSnapshot | null,
-): { playing: number; waiting: number } {
+): { playing: number; waiting: number; rooms: number } {
   const stats = snap?.matchLobbyStats;
-  if (!stats) return { playing: 0, waiting: 0 };
+  if (!stats) return { playing: 0, waiting: 0, rooms: 0 };
   if (vibe === 'any' || vibe === 'chill') {
     const pluginsSum = Object.values(stats.playing.plugins || {}).reduce(
       (acc, n) => acc + (Number.isFinite(n) && n > 0 ? n : 0),
@@ -5909,25 +5921,32 @@ function getMenuMatchVibeCounts(
     return {
       playing: Math.max(0, (stats.playing.any || 0) - gamesSum),
       waiting: stats.waiting.any || 0,
+      rooms: 0,
     };
   }
   if (vibe === 'fishing') {
-    return { playing: stats.playing.fishing || 0, waiting: stats.waiting.fishing || 0 };
+    const pl = stats.playing.fishing || 0;
+    return { playing: pl, waiting: stats.waiting.fishing || 0, rooms: Math.floor(pl / 2) };
   }
   if (vibe === 'cafe') {
-    return { playing: stats.playing.cafe || 0, waiting: stats.waiting.cafe || 0 };
+    const pl = stats.playing.cafe || 0;
+    return { playing: pl, waiting: stats.waiting.cafe || 0, rooms: Math.floor(pl / 2) };
   }
   if (vibe === 'piano') {
-    return { playing: stats.playing.piano || 0, waiting: stats.waiting.piano || 0 };
+    const pl = stats.playing.piano || 0;
+    return { playing: pl, waiting: stats.waiting.piano || 0, rooms: Math.floor(pl / 2) };
   }
   if (vibe.startsWith('plugin:')) {
     const pid = vibe.slice('plugin:'.length);
+    const pl = stats.playing.plugins[pid] || 0;
+    const rm = stats.pluginRooms?.[pid] || Math.floor(pl / 2);
     return {
-      playing: stats.playing.plugins[pid] || 0,
+      playing: pl,
       waiting: stats.waiting.plugins[pid] || 0,
+      rooms: rm,
     };
   }
-  return { playing: 0, waiting: 0 };
+  return { playing: 0, waiting: 0, rooms: 0 };
 }
 
 function syncMatchToggleButtonAndHint(snap: VisitPublicSnapshot | null): void {
@@ -6009,13 +6028,15 @@ function renderMenuMatchVibeGrid(snap: VisitPublicSnapshot | null): void {
     }
   }
 
+  setCoopSkillLiveRooms(snap?.matchLobbyStats?.pluginRooms);
+
   if (gridEl) {
     const sig =
       `${selectedMenuMatchVibe}|m:${isMatching ? 1 : 0}|` +
       options
         .map((o) => {
           const c = getMenuMatchVibeCounts(o.vibe, snap);
-          return `${o.vibe}:${o.pillLabel}:${c.playing}`;
+          return `${o.vibe}:${o.pillLabel}:${c.playing}:${c.rooms}`;
         })
         .join(',');
 
@@ -6024,7 +6045,8 @@ function renderMenuMatchVibeGrid(snap: VisitPublicSnapshot | null): void {
       gridEl.textContent = '';
       for (const opt of options) {
         const isActive = opt.vibe === selectedMenuMatchVibe;
-        const { playing } = getMenuMatchVibeCounts(opt.vibe, snap);
+        const { playing, rooms } = getMenuMatchVibeCounts(opt.vibe, snap);
+        const isPluginVibe = opt.vibe.startsWith('plugin:');
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'visit-vibe-pill';
@@ -6036,11 +6058,13 @@ function renderMenuMatchVibeGrid(snap: VisitPublicSnapshot | null): void {
 
         if (isMatching && !isActive) {
           btn.title = '正在匹配中，点上方取消后再切换玩法';
+        } else if (isPluginVibe && rooms > 0) {
+          btn.title = `${opt.fullLabel} · 当前 ${rooms} 房热玩中${playing > 0 ? `（${playing} 猫）` : ''}`;
         } else if (playing > 0) {
           btn.title =
             opt.vibe === 'chill'
               ? `${opt.fullLabel} · 当前 ${playing} 猫正在桌面陪坐`
-              : `${opt.fullLabel} · 当前 ${playing} 猫正在同玩`;
+              : `${opt.fullLabel} · 当前 ${playing} 猫正在同玩${rooms > 0 ? `（${rooms} 房）` : ''}`;
         } else {
           btn.title = opt.fullLabel;
         }
@@ -6056,7 +6080,18 @@ function renderMenuMatchVibeGrid(snap: VisitPublicSnapshot | null): void {
         main.append(emojiEl, labelEl);
         btn.appendChild(main);
 
-        if (playing > 0) {
+        if (isPluginVibe && rooms > 0) {
+          const badge = document.createElement('span');
+          badge.className = 'visit-vibe-badge is-playing';
+          const num = document.createElement('span');
+          num.className = 'visit-vibe-badge-num';
+          num.textContent = formatCompactMatchCount(rooms);
+          const unit = document.createElement('span');
+          unit.className = 'visit-vibe-badge-unit';
+          unit.textContent = '房';
+          badge.append(num, unit);
+          btn.appendChild(badge);
+        } else if (playing > 0) {
           const badge = document.createElement('span');
           badge.className = 'visit-vibe-badge is-playing';
           const num = document.createElement('span');
@@ -6232,6 +6267,135 @@ function renderMenuIncomingFriendRequests(snap: VisitPublicSnapshot): void {
   }
 }
 
+function resetMenuChatClearConfirm(): void {
+  menuChatClearConfirmUntil = 0;
+  if (menuChatClearConfirmTimer !== null) {
+    window.clearTimeout(menuChatClearConfirmTimer);
+    menuChatClearConfirmTimer = null;
+  }
+  const clearBtn = document.getElementById('btn-vfcp-clear') as HTMLButtonElement | null;
+  if (clearBtn) {
+    clearBtn.classList.remove('is-confirm');
+    clearBtn.textContent = '🗑️';
+  }
+}
+
+function closeMenuFriendChatViewer(): void {
+  viewingChatFriendUid = null;
+  viewingChatFriendName = '';
+  viewingChatRecords = [];
+  resetMenuChatClearConfirm();
+  renderMenuFriendChatPanel(false);
+  if (lastMenuVisitSnap) renderMenuSavedFriendsList(lastMenuVisitSnap);
+}
+
+async function refreshMenuChatHistory(peerUid?: string | null, scrollToBottom = false): Promise<void> {
+  const targetUid = peerUid ?? viewingChatFriendUid;
+  const seq = ++menuChatLoadSeq;
+  const res = await listVisitChatHistory(targetUid);
+  if (seq !== menuChatLoadSeq) return;
+  menuChatHistoryEnabled = res.enabled;
+  menuChatPeerCounts = res.peerCounts;
+  if (targetUid && viewingChatFriendUid === targetUid) {
+    viewingChatRecords = res.records;
+  } else if (!viewingChatFriendUid) {
+    viewingChatRecords = [];
+  }
+  renderMenuFriendChatPanel(scrollToBottom);
+  if (lastMenuVisitSnap) renderMenuSavedFriendsList(lastMenuVisitSnap);
+}
+
+function renderMenuFriendChatPanel(scrollToBottom = false): void {
+  const panel = document.getElementById('visit-friend-chat-panel');
+  const titleEl = document.getElementById('vfcp-title');
+  const privacyEl = document.getElementById('vfcp-privacy');
+  const toggleBtn = document.getElementById('btn-vfcp-save-toggle') as HTMLButtonElement | null;
+  const clearBtn = document.getElementById('btn-vfcp-clear') as HTMLButtonElement | null;
+  const listEl = document.getElementById('vfcp-list');
+  if (!panel || !listEl) return;
+
+  if (!viewingChatFriendUid) {
+    panel.classList.add('hidden');
+    listEl.innerHTML = '';
+    return;
+  }
+  panel.classList.remove('hidden');
+
+  const count = viewingChatRecords.length;
+  if (titleEl) {
+    titleEl.textContent =
+      count > 0
+        ? `💬 ${viewingChatFriendName || viewingChatFriendUid} · ${count}条`
+        : `💬 ${viewingChatFriendName || viewingChatFriendUid}`;
+  }
+  if (privacyEl) {
+    privacyEl.textContent = menuChatHistoryEnabled
+      ? '🔒 仅存本机 · 服务端不留存（保留30天）'
+      : '🫥 阅后即焚已开启 · 新消息不写本机';
+    privacyEl.classList.toggle('is-off', !menuChatHistoryEnabled);
+  }
+  if (toggleBtn) {
+    toggleBtn.textContent = menuChatHistoryEnabled ? '💾' : '🫥';
+    toggleBtn.classList.toggle('is-off', !menuChatHistoryEnabled);
+    toggleBtn.title = menuChatHistoryEnabled
+      ? '本机留存已开启（服务端从不存储）；点击切换为阅后即焚'
+      : '当前为阅后即焚（新消息不写硬盘）；点击恢复本机留存';
+  }
+  if (clearBtn) {
+    clearBtn.disabled = count === 0;
+  }
+
+  listEl.innerHTML = '';
+  if (count === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'vfcp-empty';
+    empty.textContent = '暂无与该好友的本机聊天记录\n下次串门发气泡或贴小纸条后会自动留在这里';
+    listEl.appendChild(empty);
+    return;
+  }
+
+  const nowMs = Date.now();
+  const frag = document.createDocumentFragment();
+  for (const rec of viewingChatRecords) {
+    const row = document.createElement('div');
+    row.className = `vfcp-msg-row ${rec.dir === 'self' ? 'is-self' : 'is-peer'}${rec.kind === 'note' ? ' is-note' : ''}`;
+
+    const bubble = document.createElement('button');
+    bubble.type = 'button';
+    bubble.className = 'vfcp-msg-bubble';
+    bubble.title = '点击复制此消息';
+    const prefix = rec.kind === 'note' ? `${rec.gift || '📝'} ` : '';
+    bubble.textContent = `${prefix}${rec.text}`;
+
+    const meta = document.createElement('span');
+    meta.className = 'vfcp-msg-meta';
+    const who = rec.dir === 'self' ? '我' : (rec.senderNick || viewingChatFriendName || viewingChatFriendUid);
+    const timeStr = formatVisitChatTime(rec.ts, nowMs);
+    meta.textContent = timeStr ? `${who} · ${timeStr}` : who;
+
+    bubble.addEventListener('click', (e) => {
+      e.stopPropagation();
+      void copyTextToClipboard(rec.text).then((ok) => {
+        if (!ok) return;
+        bubble.classList.add('is-copied');
+        const prevMeta = meta.textContent;
+        meta.textContent = '✓ 已复制';
+        window.setTimeout(() => {
+          bubble.classList.remove('is-copied');
+          meta.textContent = prevMeta;
+        }, 900);
+      });
+    });
+
+    row.append(bubble, meta);
+    frag.appendChild(row);
+  }
+  listEl.appendChild(frag);
+  if (scrollToBottom) {
+    listEl.scrollTop = listEl.scrollHeight;
+  }
+}
+
 function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
   const sec = document.getElementById('visit-friends-section');
   const emptyEl = document.getElementById('visit-empty-friends');
@@ -6352,6 +6516,32 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
       });
     }
 
+    const chatCount = menuChatPeerCounts[f.uid] ?? 0;
+    const isViewingChat = viewingChatFriendUid === f.uid;
+    const chatBtn = document.createElement('button');
+    chatBtn.type = 'button';
+    chatBtn.className = `vf-btn chat${isViewingChat ? ' active' : ''}${chatCount > 0 ? ' has-history' : ''}`;
+    chatBtn.textContent = '💬';
+    chatBtn.title =
+      chatCount > 0
+        ? `查看与 ${displayName} 的本机聊天记录（共 ${chatCount} 条，离线可看）`
+        : `查看与 ${displayName} 的本机聊天记录（离线可看，仅存本机）`;
+    chatBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (viewingChatFriendUid === f.uid) {
+        closeMenuFriendChatViewer();
+        return;
+      }
+      viewingChatFriendUid = f.uid;
+      viewingChatFriendName = displayName;
+      resetMenuChatClearConfirm();
+      renderMenuSavedFriendsList(snap);
+      void refreshMenuChatHistory(f.uid, true).then(() => {
+        const panelEl = document.getElementById('visit-friend-chat-panel');
+        panelEl?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    });
+
     const moreBtn = document.createElement('button');
     moreBtn.type = 'button';
     moreBtn.className = `vf-btn more${isExpanded ? ' active' : ''}`;
@@ -6371,7 +6561,7 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
       renderMenuSavedFriendsList(snap);
     });
 
-    acts.append(knockBtn, moreBtn);
+    acts.append(knockBtn, chatBtn, moreBtn);
     mainRow.appendChild(acts);
     card.appendChild(mainRow);
 
@@ -6449,6 +6639,9 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
           }
           confirmDeleteFriendUid = null;
           expandedFriendUid = null;
+          if (viewingChatFriendUid === f.uid) {
+            closeMenuFriendChatViewer();
+          }
           const nextList = removeSavedFriend(f.uid);
           void sendVisitMenuCmd({ action: 'delete-friend', uid: f.uid });
           showMenuVisitBanner(`🗑️ 已移除好友「${displayName}」`, 'info', false);
@@ -6707,15 +6900,18 @@ function renderMenuVisitSnapshot(snap: VisitPublicSnapshot): void {
   renderMenuMatchVibeGrid(snap);
 
   if (activeBox && activeLabel && peekActions && roomControls) {
-    if (snap.phase === 'peeking' && snap.pendingKnock) {
+    if (snap.pendingKnock) {
       const disp = resolveFriendDisplayName(snap.pendingKnock.fromUid, snap.pendingKnock.fromNick, savedFriends);
       activeBox.classList.remove('hidden');
       peekActions.classList.remove('hidden');
-      roomControls.classList.add('hidden');
+      roomControls.classList.toggle('hidden', !(snap.phase === 'visiting' && snap.room));
       savePeerBtn?.classList.add('hidden');
       reqFriendBtn?.classList.add('hidden');
       friendReqBar?.classList.add('hidden');
-      activeLabel.textContent = `🚪 ${disp} (${snap.pendingKnock.fromUid}) 正在桌面探头敲门！`;
+      activeLabel.textContent =
+        snap.phase === 'visiting' && snap.room
+          ? `🚪 ${disp} (${snap.pendingKnock.fromUid}) 来敲门啦（开门将切换串门对象）`
+          : `🚪 ${disp} (${snap.pendingKnock.fromUid}) 正在桌面探头敲门！`;
     } else if (snap.phase === 'visiting' && snap.room) {
       const isAnon = Boolean(snap.room.anonymous);
       const freeUnlocked = snap.room.freeChatUnlocked !== false;
@@ -6861,6 +7057,51 @@ async function initMenuVisitDrawer(inTauri: boolean): Promise<void> {
     if (lastMenuVisitSnap) renderMenuSavedFriendsList(lastMenuVisitSnap);
   });
 
+  document.getElementById('btn-vfcp-close')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeMenuFriendChatViewer();
+  });
+  document.getElementById('btn-vfcp-save-toggle')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    void setVisitChatHistoryEnabled(!menuChatHistoryEnabled).then((next) => {
+      menuChatHistoryEnabled = next;
+      renderMenuFriendChatPanel(false);
+      showMenuVisitBanner(
+        next ? '💾 已开启本机留存（仅存本机，服务端不留存）' : '🫥 已开启阅后即焚（新消息不写入本机）',
+        'info',
+        false,
+      );
+    });
+  });
+  document.getElementById('btn-vfcp-clear')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!viewingChatFriendUid || viewingChatRecords.length === 0) return;
+    const now = Date.now();
+    if (now > menuChatClearConfirmUntil) {
+      menuChatClearConfirmUntil = now + 3500;
+      const clearBtn = document.getElementById('btn-vfcp-clear') as HTMLButtonElement | null;
+      if (clearBtn) {
+        clearBtn.classList.add('is-confirm');
+        clearBtn.textContent = '确认?';
+      }
+      if (menuChatClearConfirmTimer !== null) window.clearTimeout(menuChatClearConfirmTimer);
+      menuChatClearConfirmTimer = window.setTimeout(() => {
+        resetMenuChatClearConfirm();
+      }, 3550);
+      return;
+    }
+    const targetUid = viewingChatFriendUid;
+    const targetName = viewingChatFriendName || targetUid;
+    resetMenuChatClearConfirm();
+    void clearVisitChatHistory(targetUid).then(() => {
+      viewingChatRecords = [];
+      delete menuChatPeerCounts[targetUid];
+      renderMenuFriendChatPanel(false);
+      if (lastMenuVisitSnap) renderMenuSavedFriendsList(lastMenuVisitSnap);
+      showMenuVisitBanner(`🗑️ 已清空与「${targetName}」的本机聊天记录`, 'info', false);
+    });
+  });
+
   const bubbleInput = document.getElementById('visit-bubble-input') as HTMLInputElement | null;
   bubbleInput?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -6877,10 +7118,18 @@ async function initMenuVisitDrawer(inTauri: boolean): Promise<void> {
       await listen<VisitPublicSnapshot>(VISIT_EVENT_STATE, (ev) => {
         if (ev.payload) renderMenuVisitSnapshot(ev.payload);
       });
+      await listen<VisitChatHistoryUpdatedEvent>(VISIT_CHAT_HISTORY_UPDATED_EVENT, (ev) => {
+        const payload = ev.payload;
+        if (payload) {
+          menuChatHistoryEnabled = payload.enabled !== false;
+        }
+        void refreshMenuChatHistory(viewingChatFriendUid, Boolean(viewingChatFriendUid));
+      });
     } catch {
       // ignore listener registration failure in non-Tauri / fallback environments
     }
   }
+  void refreshMenuChatHistory(null, false);
   if (visitBridgeChannel) {
     visitBridgeChannel.onmessage = (ev) => {
       const msg = ev.data as { type?: string; payload?: VisitPublicSnapshot } | null;
