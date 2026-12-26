@@ -15,7 +15,10 @@
     <a href="./docs/i18n/README.es.md">Español</a> &nbsp;·&nbsp;
     <a href="./docs/i18n/README.pt-BR.md">Português</a> &nbsp;·&nbsp;
     <a href="./docs/i18n/README.ru.md">Русский</a> &nbsp;·&nbsp;
-    <a href="./docs/i18n/README.de.md">Deutsch</a>
+    <a href="./docs/i18n/README.de.md">Deutsch</a> &nbsp;·&nbsp;
+    <a href="./docs/i18n/README.vi.md">Tiếng Việt</a> &nbsp;·&nbsp;
+    <a href="./docs/i18n/README.id.md">Bahasa Indonesia</a> &nbsp;·&nbsp;
+    <a href="./docs/i18n/README.th.md">ภาษาไทย</a>
   </p>
 
   <p>

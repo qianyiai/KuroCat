@@ -15,12 +15,15 @@
     <a href="./README.es.md">Español</a> &nbsp;·&nbsp;
     <a href="./README.pt-BR.md">Português</a> &nbsp;·&nbsp;
     <a href="./README.ru.md">Русский</a> &nbsp;·&nbsp;
-    <a href="./README.de.md">Deutsch</a>
+    <a href="./README.de.md">Deutsch</a> &nbsp;·&nbsp;
+    <a href="./README.vi.md">Tiếng Việt</a> &nbsp;·&nbsp;
+    <a href="./README.id.md">Bahasa Indonesia</a> &nbsp;·&nbsp;
+    <a href="./README.th.md">ภาษาไทย</a>
   </p>
 
   <p>
     <a href="https://kurocat.org/zh-tw/"><img src="https://img.shields.io/badge/Website-kurocat.org-d4f044?style=flat-square&logo=googlechrome&logoColor=111" alt="Official Website" height="19" /></a>
-    <a href="https://kurocat.org/skills/?lang=zh"><img src="https://img.shields.io/badge/%E6%8A%80%E8%83%BD%E5%BB%A3%E5%A0%B4-%2Fskills-d4f044?style=flat-square&amp;labelColor=18181b" alt="KuroCat 技能廣場" height="19" /></a>
+    <a href="https://kurocat.org/skills/?lang=zh-tw"><img src="https://img.shields.io/badge/%E6%8A%80%E8%83%BD%E5%BB%A3%E5%A0%B4-%2Fskills-d4f044?style=flat-square&amp;labelColor=18181b" alt="KuroCat 技能廣場" height="19" /></a>
     <a href="https://kurocat.org/skins/?lang=zh-tw"><img src="https://img.shields.io/badge/%E7%9A%AE%E8%86%9A%E5%BB%A3%E5%A0%B4-%2Fskins-d4f044?style=flat-square&amp;labelColor=18181b" alt="KuroCat 皮膚廣場" height="19" /></a>
     <a href="https://github.com/qianyiai/KuroCat/stargazers"><img src="https://img.shields.io/github/stars/qianyiai/KuroCat?style=flat-square&color=eab308" alt="GitHub Stars" height="19" /></a>
     <a href="https://github.com/qianyiai/KuroCat/releases/latest"><img src="https://img.shields.io/github/v/release/qianyiai/KuroCat?style=flat-square&color=38bdf8" alt="Latest Release" height="19" /></a>
@@ -32,7 +35,7 @@
     <sub>
       <a href="https://pan.quark.cn/s/673684ea4103"><strong>☁️&nbsp;夸克網盤</strong></a> ·
       <a href="https://kurocat.org/zh-tw/"><strong>🌐&nbsp;官網試玩</strong></a> ·
-      <a href="https://kurocat.org/skills/?lang=zh"><strong>🧩&nbsp;技能廣場</strong></a> ·
+      <a href="https://kurocat.org/skills/?lang=zh-tw"><strong>🧩&nbsp;技能廣場</strong></a> ·
       <a href="https://kurocat.org/skins/?lang=zh-tw"><strong>🎨&nbsp;皮膚廣場</strong></a> ·
       <a href="#download"><strong>📥&nbsp;快速下載</strong></a> ·
       <a href="https://kurocat.org/zh-tw/vs/bongo-cat/"><strong>⚡&nbsp;vs&nbsp;Bongo&nbsp;Cat</strong></a> ·
@@ -66,7 +69,7 @@
 
 ## 🧩 開源技能廣場（一鍵技能碼 · 零外網沙箱 · AI 共創）
 
-<a href="https://kurocat.org/skills/?lang=zh" target="_blank" rel="noopener">
+<a href="https://kurocat.org/skills/?lang=zh-tw" target="_blank" rel="noopener">
   <img src="../skills-demo.webp" alt="KuroCat 開源技能生態實機展示：☕ 貓貓咖啡廳 3D 透明吧台手沖與互動拉花 · 📊 今日打字戰績 24h 效率曲線與專屬貓咪戰績圖" width="100%" />
 </a>
 
@@ -77,10 +80,10 @@
 
 <p align="center">
   <strong>🎬 <a href="https://kurocat.org/media/skills-v523-18s.mp4">觀看 18s 貓貓咖啡廳 &amp; 打字戰績 1080P 原片 →</a></strong> &nbsp;·&nbsp;
-  <strong>🧩 <a href="https://kurocat.org/skills/?lang=zh">開啟開源技能廣場（kurocat.org/skills）→</a></strong><br />
+  <strong>🧩 <a href="https://kurocat.org/skills/?lang=zh-tw">開啟開源技能廣場（kurocat.org/skills）→</a></strong><br />
   <a href="https://github.com/qianyiai/KuroCat-Skills/tree/main/skills/cat-cafe">☕ 貓貓咖啡廳</a> &nbsp;·&nbsp;
   <a href="https://github.com/qianyiai/KuroCat-Skills/tree/main/skills/daily-typing-report">📊 今日打字戰績</a> &nbsp;·&nbsp;
-  <a href="https://kurocat.org/skills/?lang=zh">✦ 投稿我的技能</a> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skills/?lang=zh-tw">✦ 投稿我的技能</a> &nbsp;·&nbsp;
   <a href="https://github.com/qianyiai/KuroCat-Skills">📦 技能原始碼倉</a>
 </p>
 

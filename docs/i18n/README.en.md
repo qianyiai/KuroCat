@@ -15,7 +15,10 @@
     <a href="./README.es.md">Español</a> &nbsp;·&nbsp;
     <a href="./README.pt-BR.md">Português</a> &nbsp;·&nbsp;
     <a href="./README.ru.md">Русский</a> &nbsp;·&nbsp;
-    <a href="./README.de.md">Deutsch</a>
+    <a href="./README.de.md">Deutsch</a> &nbsp;·&nbsp;
+    <a href="./README.vi.md">Tiếng Việt</a> &nbsp;·&nbsp;
+    <a href="./README.id.md">Bahasa Indonesia</a> &nbsp;·&nbsp;
+    <a href="./README.th.md">ภาษาไทย</a>
   </p>
 
   <p>

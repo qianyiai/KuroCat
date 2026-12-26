@@ -15,12 +15,15 @@
     <strong>Español</strong> &nbsp;·&nbsp;
     <a href="./README.pt-BR.md">Português</a> &nbsp;·&nbsp;
     <a href="./README.ru.md">Русский</a> &nbsp;·&nbsp;
-    <a href="./README.de.md">Deutsch</a>
+    <a href="./README.de.md">Deutsch</a> &nbsp;·&nbsp;
+    <a href="./README.vi.md">Tiếng Việt</a> &nbsp;·&nbsp;
+    <a href="./README.id.md">Bahasa Indonesia</a> &nbsp;·&nbsp;
+    <a href="./README.th.md">ภาษาไทย</a>
   </p>
 
   <p>
     <a href="https://kurocat.org/es/"><img src="https://img.shields.io/badge/Website-kurocat.org-d4f044?style=flat-square&logo=googlechrome&logoColor=111" alt="Official Website" height="19" /></a>
-    <a href="https://kurocat.org/skills/?lang=en"><img src="https://img.shields.io/badge/Skills-%2Fskills-d4f044?style=flat-square&amp;labelColor=18181b" alt="KuroCat Plaza de Skills" height="19" /></a>
+    <a href="https://kurocat.org/skills/?lang=es"><img src="https://img.shields.io/badge/Skills-%2Fskills-d4f044?style=flat-square&amp;labelColor=18181b" alt="KuroCat Plaza de Skills" height="19" /></a>
     <a href="https://kurocat.org/skins/?lang=es"><img src="https://img.shields.io/badge/Skins-%2Fskins-d4f044?style=flat-square&amp;labelColor=18181b" alt="KuroCat Plaza de Skins" height="19" /></a>
     <a href="https://github.com/qianyiai/KuroCat/stargazers"><img src="https://img.shields.io/github/stars/qianyiai/KuroCat?style=flat-square&color=eab308" alt="GitHub Stars" height="19" /></a>
     <a href="https://github.com/qianyiai/KuroCat/releases/latest"><img src="https://img.shields.io/github/v/release/qianyiai/KuroCat?style=flat-square&color=38bdf8" alt="Latest Release" height="19" /></a>
@@ -31,7 +34,7 @@
   <p>
     <sub>
       <a href="https://kurocat.org/es/"><strong>🌐&nbsp;Demo 3D</strong></a> ·
-      <a href="https://kurocat.org/skills/?lang=en"><strong>🧩&nbsp;Plaza de Skills</strong></a> ·
+      <a href="https://kurocat.org/skills/?lang=es"><strong>🧩&nbsp;Plaza de Skills</strong></a> ·
       <a href="https://kurocat.org/skins/?lang=es"><strong>🎨&nbsp;Plaza de Skins</strong></a> ·
       <a href="#download"><strong>📥&nbsp;Descargar</strong></a> ·
       <a href="https://kurocat.org/es/vs/bongo-cat/"><strong>⚡&nbsp;vs Bongo Cat</strong></a> ·
@@ -64,7 +67,7 @@
 
 ## 🧩 Plaza Abierta de Skills (Códigos en 1 Clic · Sandbox Sin Red · Co-Creación con IA)
 
-<a href="https://kurocat.org/skills/?lang=en" target="_blank" rel="noopener">
+<a href="https://kurocat.org/skills/?lang=es" target="_blank" rel="noopener">
   <img src="../skills-demo-en.webp" alt="Demo en vivo de KuroCat Skills Abiertos: ☕ Cat Café Barista barra 3D transparente y arte latte + 📊 Informe Diario de Escritura con curva 24h y tarjeta compartible" width="100%" />
 </a>
 
@@ -75,10 +78,10 @@
 
 <p align="center">
   <strong>🎬 <a href="https://kurocat.org/media/skills-v523-18s-en.mp4">Ver video 1080P 60fps de 18s (Cat Café e Informe Diario) →</a></strong> &nbsp;·&nbsp;
-  <strong>🧩 <a href="https://kurocat.org/skills/?lang=en">Abrir Plaza de Skills (kurocat.org/skills) →</a></strong><br />
+  <strong>🧩 <a href="https://kurocat.org/skills/?lang=es">Abrir Plaza de Skills (kurocat.org/skills) →</a></strong><br />
   <a href="https://github.com/qianyiai/KuroCat-Skills/tree/main/skills/cat-cafe">☕ Cat Café Barista</a> &nbsp;·&nbsp;
   <a href="https://github.com/qianyiai/KuroCat-Skills/tree/main/skills/daily-typing-report">📊 Informe Diario</a> &nbsp;·&nbsp;
-  <a href="https://kurocat.org/skills/?lang=en">✦ Enviar mi Skill</a> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skills/?lang=es">✦ Enviar mi Skill</a> &nbsp;·&nbsp;
   <a href="https://github.com/qianyiai/KuroCat-Skills">📦 Repo de Skills</a>
 </p>
 
