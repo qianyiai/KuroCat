@@ -2370,27 +2370,57 @@ function createBridge(ctx) {{
   // `dsh:`-prefixed opaque key so KuroCat's isOpaqueSessionId() shows the
   // `source` ("OpenCode") instead of a raw `opencode:ses_xxx` id.
   const titles = new Map();
+  const emittedSession = new Map();
+  const trimMap = (map, max) => {{
+    if (map.size > max) {{
+      const oldest = map.keys().next().value;
+      if (oldest !== undefined) map.delete(oldest);
+    }}
+  }};
   const titleOf = (sessionID) => (sessionID && titles.get(sessionID)) || '';
   const labelOf = (sessionID) => titleOf(sessionID) || `dsh:${{sidOf(sessionID)}}`;
+
+  const sessionApi = ctx?.session || ctx?.client?.session;
   const hydrateTitle = (sessionID) => {{
-    if (!sessionID || titles.has(sessionID)) return;
+    if (!sessionID || sessionID === 'default' || titles.has(sessionID) || typeof sessionApi?.get !== 'function') return;
     titles.set(sessionID, ''); // reserve so concurrent calls do not stack up
+    trimMap(titles, 256);
     Promise.resolve()
-      .then(() => ctx?.session?.get({{ sessionID }}))
+      .then(() => sessionApi.get(typeof ctx?.session?.get === 'function' ? {{ sessionID }} : {{ path: {{ id: sessionID }}, sessionID }}))
       .then((info) => {{
-        const title = String(info?.title || '').trim();
+        if (titles.get(sessionID) !== '') return; // superseded by session.renamed or session.deleted
+        const title = String(info?.title || info?.data?.title || '').trim();
         if (title) titles.set(sessionID, title);
         else titles.delete(sessionID);
       }})
-      .catch(() => titles.delete(sessionID));
+      .catch(() => {{
+        if (titles.get(sessionID) === '') titles.delete(sessionID);
+      }});
   }};
 
-  const rawOf = (sid) => (String(sid || '').startsWith('opencode:') ? String(sid).slice('opencode:'.length) : String(sid || ''));
-  const labelForSid = (sid) => labelOf(rawOf(sid));
+  const emit = (rawSid, status, text, extra) => {{
+    const sid = sidOf(rawSid);
+    const nextSession = labelOf(rawSid);
+    const prevSession = emittedSession.get(sid);
+    if (prevSession && prevSession !== nextSession) {{
+      // Retire the previous session key immediately so an async title hydration
+      // or `session.renamed` never leaves an orphaned 180s working/autoType bubble.
+      post(prevSession, 'idle', '', {{ autoType: false, sound: false, ttlMs: 1000 }});
+    }}
+    if (status === 'idle') {{
+      emittedSession.delete(sid);
+      if (prevSession && prevSession !== nextSession) return;
+    }} else {{
+      emittedSession.set(sid, nextSession);
+      trimMap(emittedSession, 256);
+    }}
+    post(sid, status, text, extra, nextSession);
+  }};
 
-  const finish = (sid) => {{
+  const finish = (rawSid) => {{
+    const sid = sidOf(rawSid);
     if (!busySessions.delete(sid)) return;
-    post(sid, 'done', '任务完成！', {{ sound: true, ttlMs: 6500 }}, labelForSid(sid));
+    emit(rawSid, 'done', '任务完成！', {{ sound: true, ttlMs: 6500 }});
   }};
 
   return {{
@@ -2400,17 +2430,17 @@ function createBridge(ctx) {{
       hydrateTitle(rawSid);
       busySessions.add(sid);
       if (isQuestionTool(tool)) {{
-        post(sid, 'waiting', '等你确认操作', {{ tool, sound: true }}, labelOf(rawSid));
+        emit(rawSid, 'waiting', '等你确认操作', {{ tool, sound: true }});
         return;
       }}
-      post(sid, 'working', describeTool(tool), {{ tool, autoType: true }}, labelOf(rawSid));
+      emit(rawSid, 'working', describeTool(tool), {{ tool, autoType: true }});
     }},
 
     toolAfter(rawSid, toolName) {{
       const sid = sidOf(rawSid);
       if (!busySessions.has(sid)) return;
       hydrateTitle(rawSid);
-      post(sid, 'thinking', '整理结果中…', {{ tool: String(toolName || '') }}, labelOf(rawSid));
+      emit(rawSid, 'thinking', '整理结果中…', {{ tool: String(toolName || '') }});
     }},
 
     // `props` is event.properties (1.x) or event.data (2.x).
@@ -2419,47 +2449,58 @@ function createBridge(ctx) {{
       const rawSid = props.sessionID || props.info?.id;
       const sid = sidOf(rawSid);
       if (type === 'session.renamed') {{
-        const title = String(props.title || '').trim();
-        if (rawSid && title) titles.set(rawSid, title);
+        const title = String(props.title || props.info?.title || '').trim();
+        if (rawSid && title) {{
+          titles.set(rawSid, title);
+          trimMap(titles, 256);
+        }}
+        return;
+      }}
+      if (type === 'session.deleted') {{
+        busySessions.delete(sid);
+        if (rawSid) titles.delete(rawSid);
+        const prevSession = emittedSession.get(sid);
+        emittedSession.delete(sid);
+        if (prevSession) {{
+          post(prevSession, 'idle', '', {{ autoType: false, sound: false, ttlMs: 1000 }});
+        }}
         return;
       }}
       hydrateTitle(rawSid);
-      const label = labelOf(rawSid);
 
       switch (type) {{
         case 'session.status': {{
           const st = String(props.status?.type || props.status || '').toLowerCase();
           if (st === 'busy' || st === 'running' || st === 'retry') {{
             busySessions.add(sid);
-            post(sid, st === 'retry' ? 'working' : 'thinking', st === 'retry' ? '重试中…' : '思考分析中…', {{
+            emit(rawSid, st === 'retry' ? 'working' : 'thinking', st === 'retry' ? '重试中…' : '思考分析中…', {{
               autoType: st === 'retry',
-            }}, label);
+            }});
           }} else if (st === 'idle') {{
-            finish(sid);
+            finish(rawSid);
           }}
           break;
         }}
         case 'session.execution.started':
           busySessions.add(sid);
-          post(sid, 'thinking', '思考分析中…', null, label);
+          emit(rawSid, 'thinking', '思考分析中…', null);
           break;
         case 'session.idle':
         case 'session.execution.succeeded':
-          finish(sid);
+          finish(rawSid);
           break;
         case 'session.error':
         case 'session.execution.failed':
           busySessions.delete(sid);
-          post(sid, 'error', '任务出错了', {{ sound: true, ttlMs: 8500 }}, label);
+          emit(rawSid, 'error', '任务出错了', {{ sound: true, ttlMs: 8500 }});
           break;
         case 'session.execution.interrupted':
-        case 'session.deleted':
           busySessions.delete(sid);
-          post(sid, 'idle', '', {{ ttlMs: 1000 }}, label);
+          emit(rawSid, 'idle', '', {{ autoType: false, sound: false, ttlMs: 1000 }});
           break;
         case 'permission.asked':
         case 'permission.updated':
-          post(sid, 'waiting', '等你确认权限', {{ sound: true }}, label);
+          emit(rawSid, 'waiting', '等你确认权限', {{ sound: true }});
           break;
       }}
     }},
@@ -4796,11 +4837,18 @@ mod tests {
         assert!(oc_js.contains("setup,"));
         assert!(oc_js.contains("server,"));
         assert!(oc_js.contains("session.execution.succeeded"));
-        // Bubble label: cache real session titles, fall back to `dsh:`-prefixed opaque key.
+        // Bubble label: cache real session titles, fall back to `dsh:`-prefixed opaque key,
+        // support both OpenCode 2.x (`ctx.session.get`) and 1.x (`ctx.client.session.get`),
+        // and retire the previous emitted session label before switching so no 180s ghost lingers.
         assert!(oc_js.contains("const titles = new Map()"));
+        assert!(oc_js.contains("const emittedSession = new Map()"));
         assert!(oc_js.contains("session.renamed"));
-        assert!(oc_js.contains("ctx?.session?.get("));
-        assert!(oc_js.contains("`dsh:${{sidOf(sessionID)}}`"));
+        assert!(oc_js.contains("const sessionApi = ctx?.session || ctx?.client?.session;"));
+        assert!(oc_js.contains("`dsh:${sidOf(sessionID)}`"));
+        assert!(!oc_js.contains("`dsh:${{"));
+        assert!(oc_js.contains("if (prevSession && prevSession !== nextSession)"));
+        assert!(oc_js.contains("titles.delete(rawSid)"));
+        assert!(oc_js.contains("emittedSession.delete(sid)"));
         assert!(oc_js.contains("function post(sid, status, text, extra, label)"));
         assert!(oc_js.contains("session: label || sid"));
     }
