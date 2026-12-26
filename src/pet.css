@@ -3600,6 +3600,18 @@ html.win7-ulw-mode .ask-card::after {
     gap: 4px;
   }
 
+  /* Size status pills to the pet inside the expanded window (#331).
+     Keep room for wrapping at the existing font size on tiny pets (#150). */
+  .overhead-stack > .agent-bubble-stack {
+    width: max(
+      184px,
+      var(
+        --bubble-stage-w,
+        calc(100vw - var(--bubble-pad-left, 0px) - var(--bubble-pad-right, 0px))
+      )
+    );
+  }
+
   .skill-bubble {
     padding: 5px 6px 6.5px 8px;
     gap: 5px;
