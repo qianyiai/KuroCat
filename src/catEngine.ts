@@ -35,7 +35,11 @@ import {
 import type { CatNameTagConfig } from './catNameTag';
 import { CatNameTag2D } from './catNameTag2d';
 import { computeAnchoredScreenGaze, type ScreenGazeAnchorPoint } from './obsEyeAnchor';
-import { computeBodySpotTransform, computeDesktop2DViewportTransform } from './cat2dMath';
+import {
+  computeBodySpotTransform,
+  computeDesktop2DViewportTransform,
+  computeSprite2DPawOffsetX,
+} from './cat2dMath';
 import { drawGoldenCrown2D, type CrownArtVariant } from './fishing2dCrown';
 import { drawSantaHat2D } from './knitting2dSantaHat';
 import { drawChristmasScarf2D } from './christmasScarf2d';
@@ -6498,7 +6502,10 @@ export class KuroCatEngine {
     }
 
     if (paw.mode === 'mouse') {
-      if (this.tabletActive && !this.isAnimeSprite2DBreed()) {
+      if (paw.side === 'left' && this.plazaSprite2d.isActive()) {
+        const baseSp = this.spinePoint(1.0, 0);
+        paw.target = { x: baseSp.x - 19, y: baseSp.y };
+      } else if (this.tabletActive && !this.isAnimeSprite2DBreed()) {
         const tm = this.getTablet2DMetrics();
         paw.target = {
           x: tm.nibX + 8.5,
@@ -6853,8 +6860,18 @@ export class KuroCatEngine {
         rightTapTarget = Math.max(rightTapTarget, Math.min(1, this.gpTapR));
       }
 
-      const leftOffsetX = Math.max(-22, Math.min(22, (this.leftPaw.pos.x - (this.catCenterX - 24)) * 0.14));
-      const rightOffsetX = Math.max(-22, Math.min(22, (this.rightPaw.pos.x - (this.catCenterX + 24)) * 0.14));
+      const leftOffsetX = computeSprite2DPawOffsetX({
+        pawX: this.leftPaw.pos.x,
+        pawMode: this.leftPaw.mode,
+        catCenterX: this.catCenterX,
+        side: 'left',
+      });
+      const rightOffsetX = computeSprite2DPawOffsetX({
+        pawX: this.rightPaw.pos.x,
+        pawMode: this.rightPaw.mode,
+        catCenterX: this.catCenterX,
+        side: 'right',
+      });
 
       const spriteState = {
         dt: this.lastDt,
