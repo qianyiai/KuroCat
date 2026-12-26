@@ -254,10 +254,44 @@ pub fn get_cached_update_info() -> Option<UpdateInfo> {
         .and_then(|guard| guard.clone())
 }
 
-fn store_cached_update_info(info: &UpdateInfo) {
+fn store_cached_update_info(info: &UpdateInfo) -> UpdateInfo {
     if let Ok(mut guard) = LATEST_UPDATE_CACHE.get_or_init(|| Mutex::new(None)).lock() {
-        *guard = Some(info.clone());
+        let merged = merge_with_cached_update_info(info.clone(), guard.as_ref());
+        *guard = Some(merged.clone());
+        merged
+    } else {
+        info.clone()
     }
+}
+
+/// Prefer `candidate` over `primary` only when `candidate` advertises an actual update that is
+/// strictly newer than `primary` (or when `primary` had no update). Preserves `primary` on equal
+/// versions so faster official/CNB mirror download URLs are kept once mirrors catch up.
+fn prefer_newer_update_info(primary: UpdateInfo, candidate: UpdateInfo) -> UpdateInfo {
+    if candidate.has_update
+        && (!primary.has_update
+            || is_newer_version(&candidate.latest_version, &primary.latest_version))
+    {
+        candidate
+    } else {
+        primary
+    }
+}
+
+/// Monotonic update-cache guard: never let a lagging mirror returning an older version downgrade
+/// an already-discovered newer `has_update == true` release for the same app version and install
+/// kind, preventing "update available -> already latest" oscillation right after a release.
+fn merge_with_cached_update_info(fresh: UpdateInfo, cached: Option<&UpdateInfo>) -> UpdateInfo {
+    if let Some(prev) = cached {
+        if prev.has_update
+            && prev.current_version == fresh.current_version
+            && prev.install_kind == fresh.install_kind
+            && is_newer_version(&prev.latest_version, &fresh.latest_version)
+        {
+            return prev.clone();
+        }
+    }
+    fresh
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1788,10 +1822,10 @@ fn fetch_github_release_json() -> Option<String> {
         REPO_API_LATEST,
         Some("Accept: application/vnd.github+json\r\n"),
         winhttp_client::Timeouts {
-            resolve_ms: 4_000,
-            connect_ms: 4_000,
-            send_ms: 5_000,
-            receive_ms: 8_000,
+            resolve_ms: 2_000,
+            connect_ms: 2_000,
+            send_ms: 2_000,
+            receive_ms: 3_000,
         },
     )
     .ok()
@@ -1802,9 +1836,10 @@ fn fetch_github_release_json() -> Option<String> {
     fetch_json_from_url(
         REPO_API_LATEST,
         "Accept: application/vnd.github+json",
+        "2",
         "4",
-        "8",
         false,
+        None,
         None,
     )
     .ok()
@@ -1817,6 +1852,13 @@ enum LatestSource {
     OfficialMirror,
     CnbMirror,
     GitHubApi,
+}
+
+/// Only cross-check the GitHub Releases API on user-initiated manual checks (`!background`) when
+/// a non-GitHub mirror reports no update. Background 30-minute checks must never fan out to
+/// `api.github.com` once a mirror responds, keeping the fleet off GitHub's 60 req/hr IP cap.
+fn should_crosscheck_github(background: bool, source: LatestSource, has_update: bool) -> bool {
+    !background && source != LatestSource::GitHubApi && !has_update
 }
 
 #[cfg(windows)]
@@ -1873,7 +1915,9 @@ fn fetch_latest_release_json(background: bool) -> Result<(String, LatestSource),
             receive_ms: cnb_recv,
         },
     ) {
-        Ok(text) if serde_json::from_str::<GhRelease>(&text).is_ok() => Ok((text, LatestSource::CnbMirror)),
+        Ok(text) if serde_json::from_str::<GhRelease>(&text).is_ok() => {
+            return Ok((text, LatestSource::CnbMirror));
+        }
         Ok(_) => errors.push("CNB 国内镜像返回格式异常".to_string()),
         Err(e) => errors.push(format!("CNB: {}", e)),
     }
@@ -2174,27 +2218,28 @@ fn check_latest_update_inner(background: bool) -> Result<UpdateInfo, String> {
         .map_err(|e| format!("解析最新版本信息失败: {}", e))?;
 
     let install_kind = detect_install_kind();
-    let mut info = build_update_info_from_release(&rel, CURRENT_VERSION, install_kind);
+    let cached = get_cached_update_info();
+    let mut info = merge_with_cached_update_info(
+        build_update_info_from_release(&rel, CURRENT_VERSION, install_kind),
+        cached.as_ref(),
+    );
 
-    // Stale-mirror guard: CDN mirrors (kurocat.org / CNB) can keep serving the
-    // previous release for a while after a new one is published. If a mirror
-    // claims "already up to date", cross-check the GitHub Releases API (the
-    // publication source of record, no CDN cache) before telling the user
-    // there is no update — otherwise a check right after a release can flip
-    // between "update available" and "already latest" (mirrors lag behind).
-    if source != LatestSource::GitHubApi && !info.has_update {
+    // Stale-mirror guard: CDN mirrors (kurocat.org / CNB) can briefly serve the
+    // previous release right after a new tag is published. On user-triggered manual
+    // checks where the mirror still claims "already up to date", perform a fast,
+    // bounded cross-check against GitHub Releases API before telling the user there
+    // is no update. Background checks skip this to avoid GitHub's 60 req/hr IP cap.
+    if should_crosscheck_github(background, source, info.has_update) {
         if let Some(gh_raw) = fetch_github_release_json() {
             if let Ok(gh_rel) = serde_json::from_str::<GhRelease>(&gh_raw) {
                 let gh_info = build_update_info_from_release(&gh_rel, CURRENT_VERSION, install_kind);
-                if gh_info.has_update {
-                    info = gh_info;
-                }
+                info = prefer_newer_update_info(info, gh_info);
             }
         }
     }
 
-    store_cached_update_info(&info);
-    Ok(info)
+    let merged = store_cached_update_info(&info);
+    Ok(merged)
 }
 
 pub fn check_latest_update() -> Result<UpdateInfo, String> {
@@ -2824,31 +2869,84 @@ mod tests {
     }
 
     #[test]
-    fn stale_mirror_guard_prefers_newer_github_release() {
-        // A CDN mirror still serving the previous tag says "up to date"…
-        let stale = build_update_info_from_release(
-            &serde_json::from_str::<GhRelease>(
-                r#"{"tag_name":"v5.2.6","html_url":"https://kurocat.org/","assets":[]}"#,
+    fn stale_mirror_guard_crosschecks_only_manual_up_to_date_mirror_responses() {
+        // Background checks must NEVER hit GitHub API once a mirror responds (prevents 60/hr IP limit).
+        assert!(!should_crosscheck_github(true, LatestSource::OfficialMirror, false));
+        assert!(!should_crosscheck_github(true, LatestSource::CnbMirror, false));
+        assert!(!should_crosscheck_github(true, LatestSource::GitHubApi, false));
+        assert!(!should_crosscheck_github(true, LatestSource::OfficialMirror, true));
+
+        // Manual checks cross-check GitHub ONLY when a non-GitHub mirror claims up-to-date.
+        assert!(should_crosscheck_github(false, LatestSource::OfficialMirror, false));
+        assert!(should_crosscheck_github(false, LatestSource::CnbMirror, false));
+        assert!(!should_crosscheck_github(false, LatestSource::GitHubApi, false));
+        assert!(!should_crosscheck_github(false, LatestSource::OfficialMirror, true));
+        assert!(!should_crosscheck_github(false, LatestSource::CnbMirror, true));
+    }
+
+    #[test]
+    fn stale_mirror_guard_prefers_newer_release_and_protects_monotonic_cache() {
+        let make_info = |tag: &str, url: &str, current: &str, kind: &str| {
+            build_update_info_from_release(
+                &serde_json::from_str::<GhRelease>(&format!(
+                    r#"{{"tag_name":"{}","html_url":"{}","assets":[]}}"#,
+                    tag, url
+                ))
+                .unwrap(),
+                current,
+                kind,
             )
-            .unwrap(),
+        };
+
+        // 1. Stale mirror says "up to date" (5.2.6) while GitHub has 5.2.7 -> pick GitHub.
+        let stale_mirror = make_info("v5.2.6", "https://kurocat.org/", "5.2.6", "linux-deb-amd64");
+        let gh_new = make_info(
+            "v5.2.7",
+            "https://github.com/qianyiai/KuroCat/releases/tag/v5.2.7",
             "5.2.6",
             "linux-deb-amd64",
         );
-        assert!(!stale.has_update);
-        // …while the GitHub API (publication source of record) already has the
-        // new release. The cross-check must pick the newer one.
-        let fresh = build_update_info_from_release(
-            &serde_json::from_str::<GhRelease>(
-                r#"{"tag_name":"v5.2.7","html_url":"https://kurocat.org/","assets":[]}"#,
-            )
-            .unwrap(),
-            "5.2.6",
-            "linux-deb-amd64",
-        );
-        assert!(fresh.has_update);
-        // The guard only triggers for mirror sources, never when GitHub itself answered.
-        assert_ne!(LatestSource::GitHubApi, LatestSource::OfficialMirror);
-        assert_eq!(fresh.latest_version, "5.2.7");
+        assert!(!stale_mirror.has_update);
+        assert!(gh_new.has_update);
+
+        let chosen = prefer_newer_update_info(stale_mirror.clone(), gh_new.clone());
+        assert!(chosen.has_update);
+        assert_eq!(chosen.latest_version, "5.2.7");
+
+        // 2. Monotonic cache guard: once 5.2.7 is cached, a lagging mirror returning 5.2.6 must
+        //    NOT downgrade the cache back to "already up to date".
+        let kept = merge_with_cached_update_info(stale_mirror.clone(), Some(&gh_new));
+        assert!(kept.has_update);
+        assert_eq!(kept.latest_version, "5.2.7");
+
+        // 3. Even when both show has_update == true (current 5.2.5), an older mirror (5.2.6) must
+        //    not downgrade an already-discovered newer 5.2.7 cached release.
+        let cached_527 = make_info("v5.2.7", "https://github.com/qianyiai/KuroCat/releases/tag/v5.2.7", "5.2.5", "linux-deb-amd64");
+        let lagging_526 = make_info("v5.2.6", "https://kurocat.org/", "5.2.5", "linux-deb-amd64");
+        let preserved = merge_with_cached_update_info(lagging_526, Some(&cached_527));
+        assert_eq!(preserved.latest_version, "5.2.7");
+
+        // 4. Once the official mirror catches up to 5.2.7, equal-version refresh replaces cached
+        //    GitHub metadata so mirror URLs take effect cleanly.
+        let mirror_527 = make_info("v5.2.7", "https://kurocat.org/", "5.2.5", "linux-deb-amd64");
+        let refreshed = merge_with_cached_update_info(mirror_527.clone(), Some(&cached_527));
+        assert_eq!(refreshed.latest_version, "5.2.7");
+        assert_eq!(refreshed.release_url, "https://kurocat.org/");
+
+        // 5. Equal versions in prefer_newer_update_info keep primary (mirror) intact.
+        let keep_primary = prefer_newer_update_info(mirror_527, cached_527.clone());
+        assert_eq!(keep_primary.release_url, "https://kurocat.org/");
+
+        // 6. Newer version (5.2.8) always supersedes cached 5.2.7.
+        let fresh_528 = make_info("v5.2.8", "https://kurocat.org/", "5.2.5", "linux-deb-amd64");
+        let upgraded = merge_with_cached_update_info(fresh_528, Some(&cached_527));
+        assert_eq!(upgraded.latest_version, "5.2.8");
+
+        // 7. Cache for a different install_kind or current_version does not override fresh info.
+        let other_kind = make_info("v5.2.6", "https://kurocat.org/", "5.2.6", "windows-exe");
+        let untouched = merge_with_cached_update_info(other_kind, Some(&gh_new));
+        assert!(!untouched.has_update);
+        assert_eq!(untouched.latest_version, "5.2.6");
     }
 
     #[test]
