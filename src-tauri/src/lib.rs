@@ -9194,7 +9194,7 @@ fn win_point_belongs_to_pet(
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, test))]
 fn is_ignored_shell_window_class(class_name: &str) -> bool {
     matches!(
         class_name,
@@ -9473,6 +9473,24 @@ impl WinZOrderGuardState {
         self.yielded_d3d_exclusive = false;
         self.yielded_target_hwnd = 0;
         self.pending_verify = false;
+    }
+
+    pub(crate) fn should_restore_from_yield_now(
+        &self,
+        heavy_gpu_active: bool,
+        lost_topmost: bool,
+        since_last_reassert: Duration,
+    ) -> bool {
+        if !self.yielded_notopmost {
+            return false;
+        }
+        // Restoring after a shell flyout or fullscreen yield ends on normal desktop should happen
+        // immediately rather than waiting behind the general retry cooldown.
+        if !heavy_gpu_active {
+            return true;
+        }
+        let cd = Self::reassert_cooldown(0, lost_topmost, true).max(Duration::from_millis(500));
+        since_last_reassert >= cd
     }
 
     pub(crate) fn on_guard_suspended(&mut self, always_on_top: bool) {
@@ -9859,7 +9877,9 @@ fn win_scan_yield_windows(
             && !is_topmost
             && !is_flyout
             && !is_cloaked
-            && !win_is_ignored_shell_window(hwnd)
+            && w >= 40
+            && h >= 40
+            && !is_ignored_shell_window_class(&cls)
         {
             ctx.any_normal_non_topmost_above = true;
         }
@@ -10158,6 +10178,44 @@ fn win_window_is_above(
     ctx.candidate_above
 }
 
+#[cfg(any(windows, test))]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum ZOrderAboveScanStep {
+    Skip,
+    StopTopmostBand,
+    FoundNonTopmostBlocker,
+}
+
+#[cfg(any(windows, test))]
+#[allow(clippy::too_many_arguments)]
+fn classify_zorder_above_candidate(
+    same_process: bool,
+    is_transparent: bool,
+    is_topmost: bool,
+    class_name: &str,
+    width: i32,
+    height: i32,
+    overlaps_our_rect: bool,
+) -> ZOrderAboveScanStep {
+    // Skip KuroCat's own overlays (skill-stage / visit-guest), click-through transparent HUDs,
+    // and IME overlays BEFORE checking WS_EX_TOPMOST so they never blind deep-idle recovery.
+    if same_process || is_transparent || is_ime_overlay_class(class_name) {
+        return ZOrderAboveScanStep::Skip;
+    }
+    if is_topmost {
+        return ZOrderAboveScanStep::StopTopmostBand;
+    }
+    if width < 40
+        || height < 40
+        || !overlaps_our_rect
+        || is_system_shell_flyout_class(class_name)
+        || is_ignored_shell_window_class(class_name)
+    {
+        return ZOrderAboveScanStep::Skip;
+    }
+    ZOrderAboveScanStep::FoundNonTopmostBlocker
+}
+
 #[cfg(windows)]
 fn win_has_visible_non_topmost_above(
     our_hwnd: windows_sys::Win32::Foundation::HWND,
@@ -10189,33 +10247,54 @@ fn win_has_visible_non_topmost_above(
         if unsafe { IsWindowVisible(current) != 0 && IsIconic(current) == 0 }
             && !win_is_window_cloaked(current)
         {
+            let mut pid: u32 = 0;
+            let _ = unsafe { GetWindowThreadProcessId(current, &mut pid) };
+            let same_process = pid == our_pid;
             let ex = unsafe { win_get_window_long_ptr_w(current, GWL_EXSTYLE) };
-            if (ex & (WS_EX_TOPMOST as isize)) != 0 {
-                return false;
-            }
-            let class_name = win_window_class_name(current);
-            if (ex & (WS_EX_TRANSPARENT as isize)) == 0
+            let is_transparent = (ex & (WS_EX_TRANSPARENT as isize)) != 0;
+            let is_topmost = (ex & (WS_EX_TOPMOST as isize)) != 0;
+            let class_name = if same_process || is_transparent {
+                String::new()
+            } else {
+                win_window_class_name(current)
+            };
+            let (w, h, overlaps) = if !same_process
+                && !is_transparent
+                && !is_topmost
                 && !is_ime_overlay_class(&class_name)
-                && !is_system_shell_flyout_class(&class_name)
-                && !is_ignored_shell_window_class(&class_name)
             {
-                let mut pid = 0;
-                let _ = unsafe { GetWindowThreadProcessId(current, &mut pid) };
                 let mut rc = windows_sys::Win32::Foundation::RECT {
                     left: 0,
                     top: 0,
                     right: 0,
                     bottom: 0,
                 };
-                if pid != our_pid
-                    && unsafe { GetWindowRect(current, &mut rc) } != 0
-                    && our_rc.left < rc.right
-                    && our_rc.right > rc.left
-                    && our_rc.top < rc.bottom
-                    && our_rc.bottom > rc.top
-                {
-                    return true;
+                if unsafe { GetWindowRect(current, &mut rc) } != 0 {
+                    let w = rc.right - rc.left;
+                    let h = rc.bottom - rc.top;
+                    let overlaps = our_rc.left < rc.right
+                        && our_rc.right > rc.left
+                        && our_rc.top < rc.bottom
+                        && our_rc.bottom > rc.top;
+                    (w, h, overlaps)
+                } else {
+                    (0, 0, false)
                 }
+            } else {
+                (0, 0, false)
+            };
+            match classify_zorder_above_candidate(
+                same_process,
+                is_transparent,
+                is_topmost,
+                &class_name,
+                w,
+                h,
+                overlaps,
+            ) {
+                ZOrderAboveScanStep::FoundNonTopmostBlocker => return true,
+                ZOrderAboveScanStep::StopTopmostBand => return false,
+                ZOrderAboveScanStep::Skip => {}
             }
         }
         current = unsafe { GetWindow(current, GW_HWNDPREV) };
@@ -11980,41 +12059,47 @@ fn start_hit_test_loop(
                                     }
                                 }
                                 WinYieldAction::PlaceBelowTopmost(target_raw) => {
+                                    let was_yielding = zorder_guard.yielded_notopmost;
                                     let effectively_topmost = our_is_topmost
-                                        && !zorder_guard.yielded_notopmost
+                                        && !was_yielding
                                         && !yield_res.normal_above_our;
                                     let force_rebind_topmost = our_is_topmost
-                                        && (zorder_guard.yielded_notopmost
-                                            || yield_res.normal_above_our);
-                                    if zorder_guard.yielded_notopmost {
-                                        zorder_guard.clear_yield();
-                                    }
-                                    zorder_guard.pending_verify = false;
+                                        && (was_yielding || yield_res.normal_above_our);
                                     let recovery_cooldown = WinZOrderGuardState::reassert_cooldown(
-                                        zorder_guard.reassert_attempts,
+                                        if was_yielding {
+                                            0
+                                        } else {
+                                            zorder_guard.reassert_attempts
+                                        },
                                         !our_is_topmost,
                                         heavy_gpu_now,
                                     )
                                     .max(Duration::from_millis(500));
-                                    let within_retry_cap = !heavy_gpu_now
+                                    let within_retry_cap = was_yielding
+                                        || !heavy_gpu_now
                                         || zorder_guard.reassert_attempts
                                             < WinZOrderGuardState::max_reassert_attempts(true);
-                                    if effectively_topmost
+                                    let can_act = effectively_topmost
+                                        || zorder_guard.should_restore_from_yield_now(
+                                            heavy_gpu_now,
+                                            !our_is_topmost,
+                                            last_topmost_reassert.elapsed(),
+                                        )
                                         || (within_retry_cap
                                             && last_topmost_reassert.elapsed()
-                                                >= recovery_cooldown)
-                                    {
+                                                >= recovery_cooldown);
+                                    if can_act {
+                                        if was_yielding {
+                                            zorder_guard.clear_yield();
+                                            zorder_guard.reassert_attempts = 0;
+                                        }
+                                        zorder_guard.pending_verify = false;
                                         if !effectively_topmost {
                                             last_topmost_reassert = Instant::now();
                                         }
                                         if is_win7_ulw {
-                                            if !our_is_topmost {
-                                                win7_layered::set_always_on_top(true);
-                                            }
-                                            win_place_below_hwnd(
-                                                our_hwnd,
+                                            win7_layered::place_below_topmost(
                                                 target_raw as windows_sys::Win32::Foundation::HWND,
-                                                false,
                                                 force_rebind_topmost,
                                             );
                                         } else {
@@ -12051,25 +12136,21 @@ fn start_hit_test_loop(
                                 }
                                 WinYieldAction::None => {
                                     if zorder_guard.yielded_notopmost && run_enum {
-                                        zorder_guard.clear_yield();
-                                        zorder_guard.reassert_attempts = 0;
-                                        let force_rebind_topmost =
-                                            our_is_topmost && yield_res.normal_above_our;
-                                        let recovery_cooldown =
-                                            WinZOrderGuardState::reassert_cooldown(
-                                                zorder_guard.reassert_attempts,
-                                                !our_is_topmost,
-                                                heavy_gpu_now,
-                                            )
-                                            .max(Duration::from_millis(500));
-                                        let within_retry_cap = !heavy_gpu_now
-                                            || zorder_guard.reassert_attempts
-                                                < WinZOrderGuardState::max_reassert_attempts(true);
-                                        if within_retry_cap
-                                            && last_topmost_reassert.elapsed() >= recovery_cooldown
-                                        {
+                                        if zorder_guard.should_restore_from_yield_now(
+                                            heavy_gpu_now,
+                                            !our_is_topmost,
+                                            last_topmost_reassert.elapsed(),
+                                        ) {
+                                            let force_rebind_topmost =
+                                                our_is_topmost && yield_res.normal_above_our;
+                                            zorder_guard.clear_yield();
+                                            zorder_guard.reassert_attempts = 0;
                                             if is_win7_ulw {
-                                                win7_layered::set_always_on_top(true);
+                                                if force_rebind_topmost {
+                                                    win7_layered::rebind_topmost();
+                                                } else {
+                                                    win7_layered::set_always_on_top(true);
+                                                }
                                             } else {
                                                 let app_for_top = app.clone();
                                                 let _ = app.run_on_main_thread(move || {
@@ -12110,11 +12191,15 @@ fn start_hit_test_loop(
                                                 last_topmost_reassert.elapsed(),
                                             )
                                         {
+                                            let force_rebind_topmost =
+                                                our_is_topmost && normal_above;
                                             if is_win7_ulw {
-                                                win7_layered::reassert_topmost();
+                                                if force_rebind_topmost {
+                                                    win7_layered::rebind_topmost();
+                                                } else {
+                                                    win7_layered::reassert_topmost();
+                                                }
                                             } else {
-                                                let force_rebind_topmost =
-                                                    our_is_topmost && normal_above;
                                                 let app_for_top = app.clone();
                                                 let _ = app.run_on_main_thread(move || {
                                                     if let Some(w) =
@@ -16150,6 +16235,81 @@ mod side_menu_layout_tests {
         assert_eq!(super::WinZOrderGuardState::max_reassert_attempts(true), 2);
         assert!(!g.can_reassert_now(true, true, Duration::from_secs(60)));
         assert!(!g.can_reassert_now(false, true, Duration::from_secs(60)));
+    }
+
+    #[cfg(any(windows, test))]
+    #[test]
+    fn zorder_above_candidate_skips_own_and_transparent_topmost_overlays_and_tiny_helpers() {
+        use super::ZOrderAboveScanStep;
+
+        // KuroCat's own WS_EX_TOPMOST overlays (skill-stage / visit-guest) must be skipped so
+        // they do not stop the upward Z-order walk and blind deep-idle recovery.
+        assert_eq!(
+            super::classify_zorder_above_candidate(true, false, true, "WRY_WEBVIEW", 400, 400, true),
+            ZOrderAboveScanStep::Skip,
+        );
+        // Click-through transparent topmost HUDs and IME overlays must also be skipped before the
+        // topmost-band termination check.
+        assert_eq!(
+            super::classify_zorder_above_candidate(false, true, true, "HudOverlay", 400, 400, true),
+            ZOrderAboveScanStep::Skip,
+        );
+        assert_eq!(
+            super::classify_zorder_above_candidate(false, false, true, "MSCTFIME UI", 200, 60, true),
+            ZOrderAboveScanStep::Skip,
+        );
+        // A genuine external non-transparent topmost window marks the topmost band boundary.
+        assert_eq!(
+            super::classify_zorder_above_candidate(false, false, true, "Chrome_WidgetWin_1", 600, 400, true),
+            ZOrderAboveScanStep::StopTopmostBand,
+        );
+        // Tiny non-topmost helper windows (< 40px) must not keep defeating deep_idle_quiet.
+        assert_eq!(
+            super::classify_zorder_above_candidate(false, false, false, "HelperTool", 39, 100, true),
+            ZOrderAboveScanStep::Skip,
+        );
+        assert_eq!(
+            super::classify_zorder_above_candidate(false, false, false, "HelperTool", 100, 39, true),
+            ZOrderAboveScanStep::Skip,
+        );
+        // Shell flyouts, ignored shell windows, and non-overlapping windows are skipped.
+        assert_eq!(
+            super::classify_zorder_above_candidate(false, false, false, "ControlCenterWindow", 400, 400, true),
+            ZOrderAboveScanStep::Skip,
+        );
+        assert_eq!(
+            super::classify_zorder_above_candidate(false, false, false, "Shell_TrayWnd", 1920, 48, true),
+            ZOrderAboveScanStep::Skip,
+        );
+        assert_eq!(
+            super::classify_zorder_above_candidate(false, false, false, "Chrome_WidgetWin_1", 800, 600, false),
+            ZOrderAboveScanStep::Skip,
+        );
+        // A visible overlapping normal desktop window >= 40x40 triggers deep-idle recovery.
+        assert_eq!(
+            super::classify_zorder_above_candidate(false, false, false, "Chrome_WidgetWin_1", 800, 600, true),
+            ZOrderAboveScanStep::FoundNonTopmostBlocker,
+        );
+    }
+
+    #[cfg(any(windows, test))]
+    #[test]
+    fn yield_to_none_restores_immediately_on_desktop_without_premature_clear_in_games() {
+        use std::time::Duration;
+
+        let mut g = super::WinZOrderGuardState::default();
+        assert!(!g.should_restore_from_yield_now(false, true, Duration::from_secs(10)));
+
+        g.yielded_notopmost = true;
+        // On normal desktop, dismissing a shell flyout or fullscreen app restores topmost
+        // immediately even right after a recent reassert (no 900ms-3000ms stall).
+        assert!(g.should_restore_from_yield_now(false, true, Duration::ZERO));
+        assert!(g.should_restore_from_yield_now(false, false, Duration::from_millis(50)));
+
+        // During heavy GPU apps, enforce the 500ms cooldown so callers keep `yielded_notopmost`
+        // set until recovery actually executes.
+        assert!(!g.should_restore_from_yield_now(true, true, Duration::from_millis(499)));
+        assert!(g.should_restore_from_yield_now(true, true, Duration::from_millis(500)));
     }
 
     #[cfg(any(windows, test))]
