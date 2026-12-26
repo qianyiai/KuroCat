@@ -1713,6 +1713,8 @@ object KuroI18n {
         "skin.tuxedo" to "Tuxedo",
         "skin.siamese" to "Siamese",
         "skin.naiwa" to "Rana Naiwa",
+    )
+
     private val AR_EG = EN_US + mapOf(
         "subtitle" to "{ver} · حيوان أليف عائم شفاف للكتابة · مفتوح المصدر",
         "skins_badge" to "8 أشكال",
