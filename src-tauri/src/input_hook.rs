@@ -174,6 +174,40 @@ impl WindowsDisplaySleepTracker {
     fn on_monitor_power(&mut self, off: bool) -> Option<bool> {
         self.apply_transition(|s| s.monitor_off = off)
     }
+
+    fn heal_missed_wake(
+        &mut self,
+        idle_ms: Option<u64>,
+        notification_state: Option<i32>,
+        condition_elapsed: Duration,
+    ) -> Option<bool> {
+        if !should_heal_missed_windows_wake(
+            self.is_sleeping(),
+            idle_ms,
+            notification_state,
+            condition_elapsed,
+        ) {
+            return None;
+        }
+        self.apply_transition(|state| {
+            state.monitor_off = false;
+            state.session_locked = false;
+            state.system_suspended = false;
+        })
+    }
+}
+
+#[cfg(any(windows, test))]
+fn should_heal_missed_windows_wake(
+    sleeping: bool,
+    idle_ms: Option<u64>,
+    notification_state: Option<i32>,
+    condition_elapsed: Duration,
+) -> bool {
+    sleeping
+        && idle_ms.is_some_and(|idle| idle < 3_000)
+        && notification_state.is_some_and(|state| state != 1) // QUNS_NOT_PRESENT
+        && condition_elapsed > Duration::from_secs(2)
 }
 
 #[cfg(windows)]
@@ -181,12 +215,64 @@ static WIN_DISPLAY_SLEEP_TRACKER: std::sync::Mutex<WindowsDisplaySleepTracker> =
     std::sync::Mutex::new(WindowsDisplaySleepTracker::new());
 
 #[cfg(windows)]
+static WIN_SLEEP_SELF_HEAL_SINCE: std::sync::Mutex<Option<std::time::Instant>> =
+    std::sync::Mutex::new(None);
+
+#[cfg(windows)]
 static WIN_DISPLAY_WAKE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 #[cfg(windows)]
-#[inline]
 pub(crate) fn is_windows_display_sleeping() -> bool {
-    WIN_DISPLAY_SLEEPING.load(Ordering::Acquire)
+    if !WIN_DISPLAY_SLEEPING.load(Ordering::Acquire) {
+        *WIN_SLEEP_SELF_HEAL_SINCE
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = None;
+        return false;
+    }
+
+    use windows_sys::Win32::UI::Shell::SHQueryUserNotificationState;
+    let idle_ms = windows_idle_ms();
+    let mut notification_state = 0i32;
+    let notification_state = if unsafe {
+        SHQueryUserNotificationState(&mut notification_state) == 0
+    } {
+        Some(notification_state)
+    } else {
+        None
+    };
+    let condition_holds = idle_ms.is_some_and(|idle| idle < 3_000)
+        && notification_state.is_some_and(|state| state != 1);
+    let condition_elapsed = {
+        let now = std::time::Instant::now();
+        let mut since = WIN_SLEEP_SELF_HEAL_SINCE
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        if condition_holds {
+            let started = since.get_or_insert(now);
+            started.elapsed()
+        } else {
+            *since = None;
+            Duration::ZERO
+        }
+    };
+
+    if condition_elapsed > Duration::from_secs(2) {
+        let transition = WIN_DISPLAY_SLEEP_TRACKER
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .heal_missed_wake(idle_ms, notification_state, condition_elapsed);
+        if transition == Some(false) {
+            *WIN_SLEEP_SELF_HEAL_SINCE
+                .lock()
+                .unwrap_or_else(|error| error.into_inner()) = None;
+            bump_windows_display_wake_seq();
+            crate::request_windows_topmost_recheck();
+            notify_windows_display_sleep_transition(Some(false));
+            return false;
+        }
+    }
+
+    true
 }
 
 #[cfg(windows)]
@@ -4072,6 +4158,7 @@ mod win_raw_input {
             ) {
                 reset_ptp_gestures();
                 bump_windows_display_wake_seq();
+                crate::request_windows_topmost_recheck();
                 if let Ok(mut guard) = WIN_DISPLAY_SLEEP_TRACKER.lock() {
                     let next = guard.on_session_unlock();
                     drop(guard);
@@ -10245,6 +10332,41 @@ mod tests {
         assert_eq!(tr.on_system_suspend(), Some(true));
         assert_eq!(tr.on_system_resume(), Some(false));
         assert!(!tr.is_sleeping());
+    }
+
+    #[test]
+    fn windows_display_sleep_tracker_heals_a_missed_wake_after_continuous_user_activity() {
+        let mut tracker = WindowsDisplaySleepTracker::new();
+        tracker.on_session_lock();
+        assert!(tracker.is_sleeping());
+
+        assert!(!should_heal_missed_windows_wake(
+            true,
+            Some(2_999),
+            Some(0),
+            Duration::from_secs(2),
+        ));
+        assert!(!should_heal_missed_windows_wake(
+            true,
+            Some(3_000),
+            Some(0),
+            Duration::from_secs(3),
+        ));
+        assert!(!should_heal_missed_windows_wake(
+            true,
+            Some(1_000),
+            Some(1), // QUNS_NOT_PRESENT
+            Duration::from_secs(3),
+        ));
+        assert_eq!(
+            tracker.heal_missed_wake(
+                Some(1_000),
+                Some(0),
+                Duration::from_millis(2_001),
+            ),
+            Some(false),
+        );
+        assert_eq!(tracker, WindowsDisplaySleepTracker::new());
     }
 
     #[test]

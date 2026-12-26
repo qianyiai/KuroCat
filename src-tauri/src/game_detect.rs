@@ -17,6 +17,15 @@ static GAME_ACTIVE: AtomicBool = AtomicBool::new(false);
 static GPU_ECO_ACTIVE: AtomicBool = AtomicBool::new(false);
 static TABLET_ACTIVE: AtomicBool = AtomicBool::new(false);
 
+struct ClearGpuEcoOnExit<'a>(&'a AtomicBool);
+
+impl Drop for ClearGpuEcoOnExit<'_> {
+    fn drop(&mut self) {
+        // A panic or unexpected worker exit must not leave GPU Eco throttling enabled.
+        self.0.store(false, Ordering::Release);
+    }
+}
+
 pub fn is_game_active() -> bool {
     GAME_ACTIVE.load(Ordering::Relaxed)
 }
@@ -1425,6 +1434,7 @@ pub fn start_game_detection_watcher(
     paused_guard: Arc<AtomicBool>,
 ) {
     std::thread::spawn(move || {
+        let _clear_gpu_eco_on_exit = ClearGpuEcoOnExit(&GPU_ECO_ACTIVE);
         let mut active = false;
         let mut active_name: Option<String> = None;
         let mut active_needs_admin = false;
@@ -2284,6 +2294,16 @@ mod tests {
         classify_macos_drawing_app, classify_macos_foreground, classify_windows_drawing_app,
         classify_windows_foreground, decide_auto_tablet_active, should_suggest_admin_elevation,
     };
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[test]
+    fn gpu_eco_drop_guard_clears_flag_when_watcher_exits() {
+        let gpu_eco_active = AtomicBool::new(true);
+        {
+            let _clear_on_exit = super::ClearGpuEcoOnExit(&gpu_eco_active);
+        }
+        assert!(!gpu_eco_active.load(Ordering::Acquire));
+    }
 
     #[test]
     fn detects_drawing_apps_and_pen_tablet_policy() {
