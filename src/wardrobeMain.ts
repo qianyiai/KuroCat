@@ -2008,13 +2008,38 @@ function bindEvents(): void {
     if (isTauriRuntime) void invoke('set_wardrobe_keep_open', { keep: true }).catch(() => {});
   };
   const releaseColorPickerKeepOpen = () => {
+    if (colorPickerKeepOpenTimer !== null) {
+      window.clearTimeout(colorPickerKeepOpenTimer);
+      colorPickerKeepOpenTimer = null;
+    }
+    colorPickerBlurred = false;
     if (isTauriRuntime) void invoke('set_wardrobe_keep_open', { keep: false }).catch(() => {});
   };
+  let colorPickerKeepOpenTimer: number | null = null;
+  let colorPickerBlurred = false;
+  const keepOpenForNativeColorPicker = () => {
+    keepOpenForColorPicker();
+    colorPickerBlurred = false;
+    if (colorPickerKeepOpenTimer !== null) window.clearTimeout(colorPickerKeepOpenTimer);
+    // Native dialogs may close without dispatching `change`; cap the latch if focus events are lost.
+    colorPickerKeepOpenTimer = window.setTimeout(releaseColorPickerKeepOpen, 120_000);
+  };
   for (const picker of [adjPrimaryColorEl, adjAccentColorEl]) {
-    picker.addEventListener('pointerdown', keepOpenForColorPicker);
-    picker.addEventListener('click', keepOpenForColorPicker);
+    picker.addEventListener('pointerdown', keepOpenForNativeColorPicker);
+    picker.addEventListener('click', keepOpenForNativeColorPicker);
     picker.addEventListener('change', releaseColorPickerKeepOpen);
   }
+  window.addEventListener('blur', () => {
+    if (colorPickerKeepOpenTimer !== null) colorPickerBlurred = true;
+  });
+  window.addEventListener('focus', () => {
+    if (colorPickerBlurred) releaseColorPickerKeepOpen();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && colorPickerBlurred) {
+      releaseColorPickerKeepOpen();
+    }
+  });
   adjPrimaryColorEl.addEventListener('input', () => {
     if (!selectedAdjSlot) return;
     if (!wardrobe.activeAccessories) wardrobe.activeAccessories = createEmptyLoadout();

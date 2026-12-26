@@ -24,7 +24,7 @@
 //! natively, so callers skip `make_panel` when `win_needs_win7_ulw()` is true.
 //! Adapted from community PR #75 by LiMuhua (32-bit `i686` compatible via `win_{get,set}_window_long_ptr_w`).
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -40,8 +40,10 @@ use windows_sys::Win32::UI::Shell::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     IsIconic, IsWindow, IsWindowVisible, SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE,
     STYLESTRUCT, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE,
-    SW_SHOWNOACTIVATE, WM_NCACTIVATE, WM_NCDESTROY, WM_STYLECHANGING, WS_CAPTION, WS_EX_APPWINDOW,
-    WS_EX_TOOLWINDOW, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU,
+    SW_SHOWNOACTIVATE, WM_NCACTIVATE, WM_NCDESTROY, WM_STYLECHANGING, WINDOWPOS,
+    WM_WINDOWPOSCHANGING, WM_WINDOWPOSCHANGED, HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST,
+    WS_CAPTION, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
+    WS_SYSMENU,
 };
 
 use crate::{win_get_window_long_ptr_w, win_set_window_long_ptr_w};
@@ -61,8 +63,39 @@ const ID: usize = 0x4B43_504E;
 /// Set of subclassed panel `HWND` values (stored as `isize` for thread-safe lookup).
 static ATTACHED: Mutex<Vec<isize>> = Mutex::new(Vec::new());
 
+/// Main pet HWND protected by the topmost message shield.
+static MAIN_PANEL_HWND: AtomicIsize = AtomicIsize::new(0);
+/// True while the main pet should stay in the topmost band.
+static TOPMOST_SHIELD_ACTIVE: AtomicBool = AtomicBool::new(false);
+/// Re-entrant escape hatch for intentional topmost demotions and recovery bounces.
+static SHIELD_BYPASS_DEPTH: AtomicU32 = AtomicU32::new(0);
+
 /// Ensures the startup `DWM_CLOAKED_SHELL` watchdog only spawns once per session.
 static SHELL_CLOAK_GUARD_STARTED: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn set_main_panel_hwnd(hwnd: HWND) {
+    MAIN_PANEL_HWND.store(hwnd as isize, Ordering::Release);
+}
+
+pub(crate) fn set_topmost_shield_active(active: bool) {
+    TOPMOST_SHIELD_ACTIVE.store(active, Ordering::Release);
+}
+
+/// Temporarily allows intentional topmost-band transitions through the shield.
+pub(crate) struct TopmostShieldBypassGuard;
+
+impl TopmostShieldBypassGuard {
+    pub(crate) fn new() -> Self {
+        SHIELD_BYPASS_DEPTH.fetch_add(1, Ordering::AcqRel);
+        Self
+    }
+}
+
+impl Drop for TopmostShieldBypassGuard {
+    fn drop(&mut self) {
+        SHIELD_BYPASS_DEPTH.fetch_sub(1, Ordering::AcqRel);
+    }
+}
 
 /// Queries raw `DWMWA_CLOAKED` bitflags (`DWM_CLOAKED_APP = 1`, `DWM_CLOAKED_SHELL = 2`,
 /// `DWM_CLOAKED_INHERITED = 4`). Returns `None` on Windows 7 or if DWM rejects the query.
@@ -196,9 +229,12 @@ pub fn make_panel(window: &tauri::WebviewWindow) {
         eprintln!("[kurocat] panel: null HWND, skipping");
         return;
     }
+    let is_main = window.label() == "main";
     let dispatched = window.run_on_main_thread(move || {
         let hwnd = value as HWND;
-        let _ = attach(hwnd);
+        if attach(hwnd) && is_main {
+            set_main_panel_hwnd(hwnd);
+        }
         restyle(hwnd);
     });
     if let Err(err) = dispatched {
@@ -465,6 +501,12 @@ unsafe extern "system" fn procedure(
         if let Ok(mut list) = ATTACHED.lock() {
             list.retain(|item| *item != hwnd as isize);
         }
+        if MAIN_PANEL_HWND
+            .compare_exchange(hwnd as isize, 0, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+        {
+            TOPMOST_SHIELD_ACTIVE.store(false, Ordering::Release);
+        }
     }
     if message == WM_NCACTIVATE && is_panel(hwnd) {
         return unsafe { DefSubclassProc(hwnd, message, wparam, -1) };
@@ -475,7 +517,45 @@ unsafe extern "system" fn procedure(
             change.styleNew &= !DROPPED;
         } else if wparam as i32 == GWL_EXSTYLE {
             change.styleNew = (change.styleNew | WS_EX_TOOLWINDOW) & !WS_EX_APPWINDOW;
+            if hwnd as isize == MAIN_PANEL_HWND.load(Ordering::Acquire)
+                && TOPMOST_SHIELD_ACTIVE.load(Ordering::Acquire)
+                && SHIELD_BYPASS_DEPTH.load(Ordering::Acquire) == 0
+                && (change.styleOld & WS_EX_TOPMOST) != 0
+                && (change.styleNew & WS_EX_TOPMOST) == 0
+            {
+                change.styleNew |= WS_EX_TOPMOST;
+            }
         }
+    }
+    if message == WM_WINDOWPOSCHANGING
+        && lparam != 0
+        && hwnd as isize == MAIN_PANEL_HWND.load(Ordering::Acquire)
+        && TOPMOST_SHIELD_ACTIVE.load(Ordering::Acquire)
+        && SHIELD_BYPASS_DEPTH.load(Ordering::Acquire) == 0
+    {
+        let wp = unsafe { &mut *(lparam as *mut WINDOWPOS) };
+        if (wp.flags & SWP_NOZORDER) == 0 {
+            let insert_after = wp.hwndInsertAfter;
+            let unauthorized = insert_after == HWND_BOTTOM
+                || insert_after == HWND_NOTOPMOST
+                || (!insert_after.is_null()
+                    && insert_after != HWND_TOPMOST
+                    && insert_after != HWND_TOP
+                    && !crate::win_is_topmost(insert_after));
+            if unauthorized {
+                wp.hwndInsertAfter = HWND_TOPMOST;
+            }
+        }
+    }
+    // USER32 can skip WM_WINDOWPOSCHANGING for a Z-order-only request. Verify the resulting style.
+    if message == WM_WINDOWPOSCHANGED
+        && lparam != 0
+        && hwnd as isize == MAIN_PANEL_HWND.load(Ordering::Acquire)
+        && TOPMOST_SHIELD_ACTIVE.load(Ordering::Acquire)
+        && SHIELD_BYPASS_DEPTH.load(Ordering::Acquire) == 0
+        && !crate::win_is_topmost(hwnd)
+    {
+        crate::win_reassert_hwnd_topmost(hwnd, false);
     }
     unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
 }
@@ -484,7 +564,33 @@ unsafe extern "system" fn procedure(
 mod tests {
     use super::*;
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, SendMessageW, SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOSIZE,
+    };
+
+    static SHIELD_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    struct ShieldStateGuard {
+        main_hwnd: isize,
+        active: bool,
+    }
+
+    impl ShieldStateGuard {
+        fn new() -> Self {
+            Self {
+                main_hwnd: MAIN_PANEL_HWND.load(Ordering::Acquire),
+                active: TOPMOST_SHIELD_ACTIVE.load(Ordering::Acquire),
+            }
+        }
+    }
+
+    impl Drop for ShieldStateGuard {
+        fn drop(&mut self) {
+            MAIN_PANEL_HWND.store(self.main_hwnd, Ordering::Release);
+            TOPMOST_SHIELD_ACTIVE.store(self.active, Ordering::Release);
+        }
+    }
 
     fn create_normal_window() -> HWND {
         let class_name: Vec<u16> = "STATIC\0".encode_utf16().collect();
@@ -610,6 +716,138 @@ mod tests {
 
             let _ = DestroyWindow(hwnd);
         }
+    }
+
+    #[test]
+    fn windowpos_shield_blocks_demotions_and_bypass_allows_them() {
+        let _lock = SHIELD_TEST_LOCK.lock().unwrap();
+        let _state = ShieldStateGuard::new();
+        let hwnd = create_normal_window();
+        assert!(!hwnd.is_null());
+        assert!(attach(hwnd));
+        set_main_panel_hwnd(hwnd);
+        set_topmost_shield_active(true);
+
+        let mut wp = WINDOWPOS {
+            hwnd,
+            hwndInsertAfter: HWND_BOTTOM,
+            x: 0,
+            y: 0,
+            cx: 0,
+            cy: 0,
+            flags: SWP_NOACTIVATE,
+        };
+        unsafe {
+            SendMessageW(hwnd, WM_WINDOWPOSCHANGING, 0, (&mut wp as *mut WINDOWPOS) as LPARAM);
+        }
+        assert_eq!(wp.hwndInsertAfter, HWND_TOPMOST);
+
+        wp.hwndInsertAfter = HWND_NOTOPMOST;
+        unsafe {
+            SendMessageW(hwnd, WM_WINDOWPOSCHANGING, 0, (&mut wp as *mut WINDOWPOS) as LPARAM);
+        }
+        assert_eq!(wp.hwndInsertAfter, HWND_TOPMOST);
+
+        wp.hwndInsertAfter = HWND_NOTOPMOST;
+        {
+            let _bypass = TopmostShieldBypassGuard::new();
+            unsafe {
+                SendMessageW(hwnd, WM_WINDOWPOSCHANGING, 0, (&mut wp as *mut WINDOWPOS) as LPARAM);
+            }
+        }
+        assert_eq!(wp.hwndInsertAfter, HWND_NOTOPMOST);
+
+        unsafe {
+            let _ = SetWindowPos(
+                hwnd,
+                HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+            let _ = SetWindowPos(
+                hwnd,
+                HWND_NOTOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
+        assert!(crate::win_is_topmost(hwnd), "active shield must block HWND_NOTOPMOST");
+
+        {
+            let _bypass = TopmostShieldBypassGuard::new();
+            unsafe {
+                let _ = SetWindowPos(
+                    hwnd,
+                    HWND_NOTOPMOST,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                );
+            }
+        }
+        assert!(!crate::win_is_topmost(hwnd), "bypass must allow intentional demotion");
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+    }
+
+    #[test]
+    fn style_shield_preserves_topmost_only_when_active_and_not_bypassed() {
+        let _lock = SHIELD_TEST_LOCK.lock().unwrap();
+        let _state = ShieldStateGuard::new();
+        let hwnd = create_normal_window();
+        assert!(!hwnd.is_null());
+        assert!(attach(hwnd));
+        set_main_panel_hwnd(hwnd);
+        let mut style = STYLESTRUCT {
+            styleOld: WS_EX_TOPMOST,
+            styleNew: 0,
+        };
+        set_topmost_shield_active(true);
+        unsafe {
+            SendMessageW(
+                hwnd,
+                WM_STYLECHANGING,
+                GWL_EXSTYLE as WPARAM,
+                (&mut style as *mut STYLESTRUCT) as LPARAM,
+            );
+        }
+        assert_ne!(style.styleNew & WS_EX_TOPMOST, 0);
+
+        style.styleNew = 0;
+        {
+            let _bypass = TopmostShieldBypassGuard::new();
+            unsafe {
+                SendMessageW(
+                    hwnd,
+                    WM_STYLECHANGING,
+                    GWL_EXSTYLE as WPARAM,
+                    (&mut style as *mut STYLESTRUCT) as LPARAM,
+                );
+            }
+        }
+        assert_eq!(style.styleNew & WS_EX_TOPMOST, 0);
+
+        style.styleNew = 0;
+        set_topmost_shield_active(false);
+        unsafe {
+            SendMessageW(
+                hwnd,
+                WM_STYLECHANGING,
+                GWL_EXSTYLE as WPARAM,
+                (&mut style as *mut STYLESTRUCT) as LPARAM,
+            );
+            let _ = DestroyWindow(hwnd);
+        }
+        assert_eq!(style.styleNew & WS_EX_TOPMOST, 0);
     }
 
     #[test]

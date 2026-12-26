@@ -53,6 +53,9 @@ const WIN7_OFFSCREEN_PARK_POS: i32 = -16000;
 static WIN_TOPMOST_RECHECK_REQUESTED: AtomicBool = AtomicBool::new(false);
 
 #[cfg(windows)]
+static WIN_YIELDED_NOTOPMOST: AtomicBool = AtomicBool::new(false);
+
+#[cfg(windows)]
 pub(crate) fn request_windows_topmost_recheck() {
     WIN_TOPMOST_RECHECK_REQUESTED.store(true, Ordering::Release);
 }
@@ -1198,6 +1201,15 @@ pub fn set_pet_always_on_top_with_yield(
     #[allow(unused_variables)] yield_on_fullscreen: bool,
 ) {
     #[cfg(windows)]
+    {
+        if on_top {
+            WIN_YIELDED_NOTOPMOST.store(false, Ordering::Release);
+        }
+        panel::set_topmost_shield_active(
+            on_top && !WIN_YIELDED_NOTOPMOST.load(Ordering::Acquire),
+        );
+    }
+    #[cfg(windows)]
     if win_needs_win7_ulw() {
         win7_layered::set_always_on_top(on_top);
     }
@@ -1214,6 +1226,9 @@ pub fn set_pet_always_on_top_with_yield(
         #[cfg(windows)]
         if on_top {
             win_keep_open_menu_above_pet(app);
+            if !WIN_YIELDED_NOTOPMOST.load(Ordering::Acquire) {
+                win_gentle_reassert_topmost(&win);
+            }
         }
         #[cfg(target_os = "linux")]
         if on_top {
@@ -3395,6 +3410,86 @@ async fn sleep_async(dur: Duration) {
     .await;
 }
 
+fn schedule_side_menu_blur_close(app: AppHandle, delay: Duration) {
+    std::thread::spawn(move || {
+        if delay > Duration::ZERO {
+            std::thread::sleep(delay);
+        }
+        let app_for_check = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            let state = app_for_check.state::<AppState>();
+            if !state.menu_open.load(Ordering::Acquire)
+                || state.wardrobe_keep_open.load(Ordering::Acquire)
+                || state
+                    .menu_opened_at
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner())
+                    .elapsed()
+                    < Duration::from_millis(360)
+            {
+                return;
+            }
+            if let Some(window) = app_for_check.get_webview_window("menu") {
+                #[cfg(windows)]
+                if win_is_menu_still_focused(&window) {
+                    return;
+                }
+                #[cfg(target_os = "macos")]
+                if macos_window::is_menu_still_focused(&window) {
+                    return;
+                }
+                let _ = window.hide();
+            }
+            *state
+                .menu_last_hidden_at
+                .lock()
+                .unwrap_or_else(|error| error.into_inner()) = Instant::now();
+            state.menu_open.store(false, Ordering::Relaxed);
+            #[cfg(target_os = "macos")]
+            macos_window::on_menu_closed(&app_for_check);
+            schedule_side_menu_idle_destroy(app_for_check.clone());
+        });
+    });
+}
+
+fn schedule_wardrobe_blur_close(app: AppHandle, delay: Duration) {
+    std::thread::spawn(move || {
+        if delay > Duration::ZERO {
+            std::thread::sleep(delay);
+        }
+        let app_for_check = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            let state = app_for_check.state::<AppState>();
+            if !state.wardrobe_open.load(Ordering::Acquire)
+                || state.wardrobe_keep_open.load(Ordering::Acquire)
+                || state
+                    .wardrobe_opened_at
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner())
+                    .elapsed()
+                    < Duration::from_millis(360)
+            {
+                return;
+            }
+            if let Some(window) = app_for_check.get_webview_window("wardrobe") {
+                #[cfg(windows)]
+                if win_is_menu_still_focused(&window) {
+                    return;
+                }
+                #[cfg(target_os = "macos")]
+                if macos_window::is_menu_still_focused(&window) {
+                    return;
+                }
+                let _ = window.hide();
+            }
+            state.wardrobe_open.store(false, Ordering::Release);
+            #[cfg(target_os = "macos")]
+            macos_window::on_menu_closed(&app_for_check);
+            schedule_wardrobe_idle_destroy(app_for_check.clone());
+        });
+    });
+}
+
 fn attach_side_menu_events(app: &AppHandle, created: &tauri::WebviewWindow) {
     let app_ev = app.clone();
     created.on_window_event(move |event| match event {
@@ -3410,40 +3505,14 @@ fn attach_side_menu_events(app: &AppHandle, created: &tauri::WebviewWindow) {
                 return;
             }
             let elapsed = state.menu_opened_at.lock().unwrap().elapsed();
-            if elapsed >= Duration::from_millis(360) {
-                // Defer hiding to the next message-loop turn so we never call `w.hide()`
-                // re-entrantly inside Win32 `WM_KILLFOCUS` / `WM_ACTIVATE` / IME transitions.
-                let handle = app_ev.clone();
-                let _ = app_ev.run_on_main_thread(move || {
-                    let state = handle.state::<AppState>();
-                    if !state.menu_open.load(Ordering::Acquire)
-                        || state.wardrobe_keep_open.load(Ordering::Acquire)
-                    {
-                        return;
-                    }
-                    if state.menu_opened_at.lock().unwrap().elapsed()
-                        < Duration::from_millis(360)
-                    {
-                        return;
-                    }
-                    if let Some(w) = handle.get_webview_window("menu") {
-                        #[cfg(windows)]
-                        if win_is_menu_still_focused(&w) {
-                            return;
-                        }
-                        #[cfg(target_os = "macos")]
-                        if macos_window::is_menu_still_focused(&w) {
-                            return;
-                        }
-                        let _ = w.hide();
-                    }
-                    *state.menu_last_hidden_at.lock().unwrap() = Instant::now();
-                    state.menu_open.store(false, Ordering::Relaxed);
-                    #[cfg(target_os = "macos")]
-                    macos_window::on_menu_closed(&handle);
-                    schedule_side_menu_idle_destroy(handle.clone());
-                });
-            }
+            // A transient focus handoff during the open grace period still needs a delayed
+            // foreground check, or `menu_open` can remain latched after the blur event.
+            let delay = if elapsed < Duration::from_millis(360) {
+                Duration::from_millis(400)
+            } else {
+                Duration::ZERO
+            };
+            schedule_side_menu_blur_close(app_ev.clone(), delay);
         }
         tauri::WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
@@ -3878,37 +3947,12 @@ async fn open_wardrobe_window(
                         return;
                     }
                     let elapsed = state.wardrobe_opened_at.lock().unwrap().elapsed();
-                    if elapsed >= Duration::from_millis(360) {
-                        let handle = app_ev.clone();
-                        let _ = app_ev.run_on_main_thread(move || {
-                            let state = handle.state::<AppState>();
-                            if !state.wardrobe_open.load(Ordering::Acquire)
-                                || state.wardrobe_keep_open.load(Ordering::Acquire)
-                            {
-                                return;
-                            }
-                            if state.wardrobe_opened_at.lock().unwrap().elapsed()
-                                < Duration::from_millis(360)
-                            {
-                                return;
-                            }
-                            if let Some(w) = handle.get_webview_window("wardrobe") {
-                                #[cfg(windows)]
-                                if win_is_menu_still_focused(&w) {
-                                    return;
-                                }
-                                #[cfg(target_os = "macos")]
-                                if macos_window::is_menu_still_focused(&w) {
-                                    return;
-                                }
-                                let _ = w.hide();
-                            }
-                            state.wardrobe_open.store(false, Ordering::Release);
-                            #[cfg(target_os = "macos")]
-                            macos_window::on_menu_closed(&handle);
-                            schedule_wardrobe_idle_destroy(handle.clone());
-                        });
-                    }
+                    let delay = if elapsed < Duration::from_millis(360) {
+                        Duration::from_millis(400)
+                    } else {
+                        Duration::ZERO
+                    };
+                    schedule_wardrobe_blur_close(app_ev.clone(), delay);
                 }
                 tauri::WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
@@ -9968,135 +10012,240 @@ fn win_scan_yield_windows(
 }
 
 #[cfg(windows)]
+fn win_set_window_pos_tracked(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    insert_after: windows_sys::Win32::Foundation::HWND,
+    flags: u32,
+) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::SetWindowPos;
+    unsafe { SetWindowPos(hwnd, insert_after, 0, 0, 0, 0, flags) != 0 }
+}
+
+#[cfg(windows)]
+static LAST_TIER4_RECOVERY: std::sync::OnceLock<Mutex<Instant>> = std::sync::OnceLock::new();
+
+#[cfg(windows)]
+fn win_tier4_recovery_available() -> bool {
+    LAST_TIER4_RECOVERY
+        .get_or_init(|| Mutex::new(Instant::now() - Duration::from_secs(10)))
+        .lock()
+        .map(|at| at.elapsed() >= Duration::from_secs(10))
+        .unwrap_or(false)
+}
+
+#[cfg(windows)]
+fn win_mark_tier4_recovery_attempt() {
+    if let Ok(mut at) = LAST_TIER4_RECOVERY
+        .get_or_init(|| Mutex::new(Instant::now() - Duration::from_secs(10)))
+        .lock()
+    {
+        *at = Instant::now();
+    }
+}
+
+#[cfg(windows)]
+fn win_topmost_recovery_satisfied(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    force_rebind_topmost: bool,
+) -> bool {
+    win_is_topmost(hwnd) && (!force_rebind_topmost || !win_has_visible_non_topmost_above(hwnd))
+}
+
+#[cfg(windows)]
 fn win_place_below_hwnd(
     our_hwnd: windows_sys::Win32::Foundation::HWND,
     target_hwnd: windows_sys::Win32::Foundation::HWND,
     drop_topmost: bool,
     force_rebind_topmost: bool,
 ) {
+    win_place_below_hwnd_with_ref(our_hwnd, target_hwnd, drop_topmost, force_rebind_topmost, None);
+}
+
+#[cfg(windows)]
+fn win_place_below_hwnd_with_ref(
+    our_hwnd: windows_sys::Win32::Foundation::HWND,
+    target_hwnd: windows_sys::Win32::Foundation::HWND,
+    drop_topmost: bool,
+    force_rebind_topmost: bool,
+    win_ref: Option<&tauri::WebviewWindow>,
+) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        HWND_NOTOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
     };
     if our_hwnd.is_null() {
         return;
     }
-    unsafe {
-        if drop_topmost {
-            let _ = SetWindowPos(
-                our_hwnd,
-                HWND_NOTOPMOST,
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-            );
-            // If `target_hwnd` is itself WS_EX_TOPMOST, HWND_NOTOPMOST already placed `our_hwnd`
-            // strictly beneath it — calling SetWindowPos(our_hwnd, target_hwnd) would re-promote
-            // `our_hwnd` back into the topmost band! Only insert below non-topmost targets.
-            if !target_hwnd.is_null() && target_hwnd != our_hwnd && !win_is_topmost(target_hwnd) {
-                let _ = SetWindowPos(
-                    our_hwnd,
-                    target_hwnd,
-                    0,
-                    0,
-                    0,
-                    0,
-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-                );
-            }
-        } else if !target_hwnd.is_null() && target_hwnd != our_hwnd {
-            let target_was_topmost = win_is_topmost(target_hwnd);
-            if target_was_topmost {
-                if !win_is_topmost(our_hwnd) {
-                    let _ = SetWindowPos(
-                        our_hwnd,
-                        HWND_TOPMOST,
-                        0,
-                        0,
-                        0,
-                        0,
-                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-                    );
-                } else if force_rebind_topmost {
-                    let _ = SetWindowPos(
-                        our_hwnd,
-                        HWND_NOTOPMOST,
-                        0,
-                        0,
-                        0,
-                        0,
-                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-                    );
-                    let _ = SetWindowPos(
-                        our_hwnd,
-                        HWND_TOPMOST,
-                        0,
-                        0,
-                        0,
-                        0,
-                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-                    );
-                }
-                if !win_is_topmost(target_hwnd) {
-                    return;
-                }
-                let _ = SetWindowPos(
-                    our_hwnd,
-                    target_hwnd,
-                    0,
-                    0,
-                    0,
-                    0,
-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-                );
-                return;
-            }
-            let _ = SetWindowPos(
+    if drop_topmost {
+        panel::set_topmost_shield_active(false);
+        let _bypass = panel::TopmostShieldBypassGuard::new();
+        let _ = win_set_window_pos_tracked(
+            our_hwnd,
+            HWND_NOTOPMOST,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+        );
+        // HWND_NOTOPMOST already places us beneath topmost windows. Inserting after a topmost
+        // blocker would promote us back into the topmost band, so only target normal windows.
+        if !target_hwnd.is_null() && target_hwnd != our_hwnd && !win_is_topmost(target_hwnd) {
+            let _ = win_set_window_pos_tracked(
                 our_hwnd,
                 target_hwnd,
-                0,
-                0,
-                0,
-                0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
             );
         }
+        return;
+    }
+
+    if !win_is_topmost(our_hwnd) || force_rebind_topmost {
+        win_recover_hwnd_topmost(our_hwnd, force_rebind_topmost, win_ref);
+    }
+    if target_hwnd.is_null() || target_hwnd == our_hwnd {
+        if !win_is_topmost(our_hwnd) {
+            win_recover_hwnd_topmost(our_hwnd, false, win_ref);
+        }
+        return;
+    }
+
+    let target_was_topmost = win_is_topmost(target_hwnd);
+    if target_was_topmost && !win_is_topmost(our_hwnd) {
+        win_recover_hwnd_topmost(our_hwnd, false, win_ref);
+    }
+    if target_was_topmost && !win_is_topmost(target_hwnd) {
+        if !win_is_topmost(our_hwnd) {
+            win_recover_hwnd_topmost(our_hwnd, false, win_ref);
+        }
+        return;
+    }
+    let placed = win_set_window_pos_tracked(
+        our_hwnd,
+        target_hwnd,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+    );
+    if !placed || !win_is_topmost(our_hwnd) {
+        win_recover_hwnd_topmost(our_hwnd, false, win_ref);
     }
 }
 
 #[cfg(windows)]
+#[cfg_attr(not(test), allow(dead_code))]
 fn win_reassert_hwnd_topmost(
     hwnd: windows_sys::Win32::Foundation::HWND,
     force_rebind_topmost: bool,
 ) {
+    win_recover_hwnd_topmost(hwnd, force_rebind_topmost, None);
+}
+
+#[cfg(windows)]
+fn win_reassert_hwnd_topmost_with_ref(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    force_rebind_topmost: bool,
+    win_ref: Option<&tauri::WebviewWindow>,
+) {
+    win_recover_hwnd_topmost(hwnd, force_rebind_topmost, win_ref);
+}
+
+#[cfg(windows)]
+fn win_recover_hwnd_topmost(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    force_rebind_topmost: bool,
+    win_ref: Option<&tauri::WebviewWindow>,
+) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        IsWindowVisible, ShowWindow, GWL_EXSTYLE, HWND_NOTOPMOST, HWND_TOPMOST, SWP_FRAMECHANGED,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSENDCHANGING, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE,
+        SW_SHOWNOACTIVATE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
     };
     if hwnd.is_null() {
         return;
     }
-    unsafe {
-        if force_rebind_topmost {
-            let _ = SetWindowPos(
-                hwnd,
-                HWND_NOTOPMOST,
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-            );
-        }
-        let _ = SetWindowPos(
+
+    // Tier 1: normal promotion; keep the window visible and do not activate it.
+    {
+        let _bypass = panel::TopmostShieldBypassGuard::new();
+        let _ = win_set_window_pos_tracked(
             hwnd,
             HWND_TOPMOST,
-            0,
-            0,
-            0,
-            0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
         );
+    }
+    if win_topmost_recovery_satisfied(hwnd, force_rebind_topmost) {
+        return;
+    }
+
+    // Tier 2: restore WS_EX_TOPMOST and request a frame/Z-order refresh.
+    let ex = unsafe { win_get_window_long_ptr_w(hwnd, GWL_EXSTYLE) };
+    unsafe {
+        win_set_window_long_ptr_w(hwnd, GWL_EXSTYLE, ex | WS_EX_TOPMOST as isize);
+    }
+    let _ = win_set_window_pos_tracked(
+        hwnd,
+        HWND_TOPMOST,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOSENDCHANGING | SWP_FRAMECHANGED,
+    );
+    if win_topmost_recovery_satisfied(hwnd, force_rebind_topmost) {
+        return;
+    }
+
+    // Tier 3: deliberately cross the topmost-band boundary and synchronize tao's state if needed.
+    {
+        let _bypass = panel::TopmostShieldBypassGuard::new();
+        let _ = win_set_window_pos_tracked(
+            hwnd,
+            HWND_NOTOPMOST,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOSENDCHANGING,
+        );
+        let ex = unsafe { win_get_window_long_ptr_w(hwnd, GWL_EXSTYLE) };
+        unsafe {
+            win_set_window_long_ptr_w(hwnd, GWL_EXSTYLE, ex | WS_EX_TOPMOST as isize);
+        }
+        let _ = win_set_window_pos_tracked(
+            hwnd,
+            HWND_TOPMOST,
+            SWP_NOMOVE
+                | SWP_NOSIZE
+                | SWP_NOACTIVATE
+                | SWP_NOSENDCHANGING
+                | SWP_SHOWWINDOW
+                | SWP_FRAMECHANGED,
+        );
+        if !win_is_topmost(hwnd) {
+            if let Some(window) = win_ref {
+                let _ = window.set_always_on_top(false);
+                let _ = window.set_always_on_top(true);
+            }
+        }
+    }
+    if win_topmost_recovery_satisfied(hwnd, force_rebind_topmost) {
+        return;
+    }
+
+    // Tier 4: rate-limited Shell re-registration for Windows 11 Build 26300.
+    if unsafe { IsWindowVisible(hwnd) } != 0
+        && !win_is_iconic(hwnd)
+        && win_tier4_recovery_available()
+    {
+        let _bypass = panel::TopmostShieldBypassGuard::new();
+        let _ = unsafe { ShowWindow(hwnd, SW_HIDE) };
+        let ex = unsafe { win_get_window_long_ptr_w(hwnd, GWL_EXSTYLE) };
+        unsafe {
+            win_set_window_long_ptr_w(
+                hwnd,
+                GWL_EXSTYLE,
+                (ex | WS_EX_TOPMOST as isize | WS_EX_TOOLWINDOW as isize)
+                    & !(WS_EX_APPWINDOW as isize),
+            );
+        }
+        let _ = win_set_window_pos_tracked(
+            hwnd,
+            HWND_TOPMOST,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOSENDCHANGING | SWP_FRAMECHANGED,
+        );
+        let _ = unsafe { ShowWindow(hwnd, SW_SHOWNOACTIVATE) };
+        let _ = win_set_window_pos_tracked(
+            hwnd,
+            HWND_TOPMOST,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOSENDCHANGING,
+        );
+        win_mark_tier4_recovery_attempt();
     }
 }
 
@@ -10308,7 +10457,7 @@ pub fn win_gentle_reassert_topmost(win: &tauri::WebviewWindow) {
         return;
     };
     let hwnd = raw_hwnd.0 as windows_sys::Win32::Foundation::HWND;
-    win_reassert_hwnd_topmost(hwnd, false);
+    win_reassert_hwnd_topmost_with_ref(hwnd, false, Some(win));
 }
 
 #[cfg(windows)]
@@ -10316,9 +10465,10 @@ fn win_gentle_rebind_topmost(win: &tauri::WebviewWindow) {
     let Ok(raw_hwnd) = win.hwnd() else {
         return;
     };
-    win_reassert_hwnd_topmost(
+    win_reassert_hwnd_topmost_with_ref(
         raw_hwnd.0 as windows_sys::Win32::Foundation::HWND,
         true,
+        Some(win),
     );
 }
 
@@ -11164,6 +11314,31 @@ pub(crate) fn windows_hit_test_idle_plan(
     }
 }
 
+#[cfg(any(windows, test))]
+const STALE_UI_LATCH_HEAL_AFTER: Duration = Duration::from_millis(1_500);
+
+#[cfg(any(windows, test))]
+fn should_heal_stale_visibility_latch(
+    latch_open: bool,
+    window_visible: bool,
+    mismatch_for: Duration,
+) -> bool {
+    latch_open && !window_visible && mismatch_for > STALE_UI_LATCH_HEAL_AFTER
+}
+
+#[cfg(any(windows, test))]
+fn should_heal_stale_drag_latch(
+    dragging: bool,
+    native_drag_active: bool,
+    mouse_button_pressed: bool,
+    mismatch_for: Duration,
+) -> bool {
+    dragging
+        && !native_drag_active
+        && !mouse_button_pressed
+        && mismatch_for > STALE_UI_LATCH_HEAL_AFTER
+}
+
 fn start_hit_test_loop(
     app: AppHandle,
     settings: Arc<Mutex<AppSettings>>,
@@ -11189,6 +11364,7 @@ fn start_hit_test_loop(
     let headroom_banner_open = app.state::<AppState>().headroom_banner_open.clone();
     let wardrobe_open = app.state::<AppState>().wardrobe_open.clone();
     std::thread::spawn(move || {
+        let worker = || {
         #[cfg(not(target_os = "linux"))]
         let mut last_ignore: Option<bool> = None;
         let mut last_cursor: (i32, i32) = (i32::MIN, i32::MIN);
@@ -11214,6 +11390,12 @@ fn start_hit_test_loop(
         let mut last_topmost_reassert = Instant::now() - Duration::from_secs(35);
         #[cfg(windows)]
         let mut last_idle_order_check = Instant::now() - Duration::from_secs(3);
+        #[cfg(windows)]
+        let mut menu_mismatch_since: Option<Instant> = None;
+        #[cfg(windows)]
+        let mut wardrobe_mismatch_since: Option<Instant> = None;
+        #[cfg(windows)]
+        let mut drag_mismatch_since: Option<Instant> = None;
         #[cfg(windows)]
         let mut idle_non_topmost_above = false;
         #[cfg(windows)]
@@ -11505,7 +11687,7 @@ fn start_hit_test_loop(
                     let win_log_w = ((raw_w.max(1) as f64) / sf).round() as i32;
                     let win_log_h = ((raw_h.max(1) as f64) / sf).round() as i32;
                     let (locked_l, hover_fade_mode_l, layout_l, scale_l, is_2d_stage_l) = {
-                        let s = settings.lock().unwrap();
+                        let s = settings.lock().unwrap_or_else(|error| error.into_inner());
                         let layout: &'static str = match s.keyboard_layout.as_str() {
                             "108" => "108",
                             "98" => "98",
@@ -11537,7 +11719,9 @@ fn start_hit_test_loop(
                     let is_treat_l = treat_active.load(Ordering::Relaxed);
                     let is_fishing_l = fishing_active.load(Ordering::Relaxed);
                     let is_rhythm_l = rhythm_capture_active.load(Ordering::Relaxed);
-                    let picker_l = *tail_picker_bounds.lock().unwrap();
+                    let picker_l = *tail_picker_bounds
+                        .lock()
+                        .unwrap_or_else(|error| error.into_inner());
                     let ctrl_click_through_l = should_linux_ctrl_click_through(
                         hover_fade_mode_l,
                         !linux_cursor_known || last_near_window || last_inside_pet || last_hover_fade,
@@ -11830,7 +12014,7 @@ fn start_hit_test_loop(
                 is_2d_stage,
                 eye_gaze_is_window,
             ) = {
-                let s = settings.lock().unwrap();
+                let s = settings.lock().unwrap_or_else(|error| error.into_inner());
                 let layout = match s.keyboard_layout.as_str() {
                     "108" => "108",
                     "98" => "98",
@@ -11860,9 +12044,72 @@ fn start_hit_test_loop(
             #[cfg(target_os = "macos")]
             let _ = yield_on_fullscreen;
 
+            #[cfg(windows)]
+            {
+                let now = Instant::now();
+                let menu_latched = menu_open.load(Ordering::Acquire);
+                if menu_latched {
+                    let menu_visible = app
+                        .get_webview_window("menu")
+                        .is_some_and(|window| window.is_visible().unwrap_or(false));
+                    if !menu_visible {
+                        let started = menu_mismatch_since.get_or_insert(now);
+                        if should_heal_stale_visibility_latch(true, false, started.elapsed()) {
+                            menu_open.store(false, Ordering::Relaxed);
+                            menu_mismatch_since = None;
+                        }
+                    } else {
+                        menu_mismatch_since = None;
+                    }
+                } else {
+                    menu_mismatch_since = None;
+                }
+
+                let wardrobe_latched = wardrobe_open.load(Ordering::Acquire);
+                if wardrobe_latched {
+                    let wardrobe_visible = app
+                        .get_webview_window("wardrobe")
+                        .is_some_and(|window| window.is_visible().unwrap_or(false));
+                    if !wardrobe_visible {
+                        let started = wardrobe_mismatch_since.get_or_insert(now);
+                        if should_heal_stale_visibility_latch(true, false, started.elapsed()) {
+                            wardrobe_open.store(false, Ordering::Relaxed);
+                            wardrobe_mismatch_since = None;
+                        }
+                    } else {
+                        wardrobe_mismatch_since = None;
+                    }
+                } else {
+                    wardrobe_mismatch_since = None;
+                }
+
+                let native_drag_active = WIN_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire);
+                let mouse_button_pressed = unsafe {
+                    windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(0x01) < 0
+                        || windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(0x02)
+                            < 0
+                };
+                if should_heal_stale_drag_latch(
+                    dragging.load(Ordering::Acquire),
+                    native_drag_active,
+                    mouse_button_pressed,
+                    drag_mismatch_since.get_or_insert(now).elapsed(),
+                ) {
+                    dragging.store(false, Ordering::Release);
+                    drag_mismatch_since = None;
+                } else if !dragging.load(Ordering::Acquire)
+                    || native_drag_active
+                    || mouse_button_pressed
+                {
+                    drag_mismatch_since = None;
+                }
+            }
+
             let is_menu =
                 menu_open.load(Ordering::Relaxed) || wardrobe_open.load(Ordering::Relaxed);
-            let picker_bounds = *tail_picker_bounds.lock().unwrap();
+            let picker_bounds = *tail_picker_bounds
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
             #[cfg(windows)]
             let is_drag =
                 dragging.load(Ordering::Acquire) || WIN_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire);
@@ -11913,7 +12160,7 @@ fn start_hit_test_loop(
             //   retries during active borderless games / heavy GPU apps to prevent Z-order fighting.
             #[cfg(windows)]
             {
-                let now_suspended = is_drag || is_menu || picker_bounds.is_some();
+                let now_suspended = is_drag || is_menu;
                 if zorder_was_suspended && !now_suspended {
                     zorder_guard.fg_just_changed = true;
                     zorder_guard.reassert_attempts = 0;
@@ -11922,7 +12169,7 @@ fn start_hit_test_loop(
                 zorder_was_suspended = now_suspended;
             }
             #[cfg(windows)]
-            if always_on_top && !is_menu && picker_bounds.is_none() && !is_drag {
+            if always_on_top && !is_menu && !is_drag {
                 let topmost_recheck_requested =
                     WIN_TOPMOST_RECHECK_REQUESTED.swap(false, Ordering::AcqRel);
                 if topmost_recheck_requested {
@@ -12014,6 +12261,8 @@ fn start_hit_test_loop(
                                     from_fg,
                                     is_d3d_exclusive,
                                 } => {
+                                    panel::set_topmost_shield_active(false);
+                                    WIN_YIELDED_NOTOPMOST.store(true, Ordering::Release);
                                     zorder_guard.reassert_attempts = 0;
                                     zorder_guard.pending_verify = false;
                                     let needs_demote = should_issue_demote(
@@ -12045,12 +12294,13 @@ fn start_hit_test_loop(
                                                     app_for_yield.get_webview_window("main")
                                                 {
                                                     if let Ok(h) = w.hwnd() {
-                                                        win_place_below_hwnd(
+                                                        win_place_below_hwnd_with_ref(
                                                             h.0 as windows_sys::Win32::Foundation::HWND,
                                                             target_raw
                                                                 as windows_sys::Win32::Foundation::HWND,
                                                             true,
                                                             false,
+                                                            Some(&w),
                                                         );
                                                     }
                                                 }
@@ -12109,12 +12359,13 @@ fn start_hit_test_loop(
                                                     app_for_yield.get_webview_window("main")
                                                 {
                                                     if let Ok(h) = w.hwnd() {
-                                                        win_place_below_hwnd(
+                                                        win_place_below_hwnd_with_ref(
                                                             h.0 as windows_sys::Win32::Foundation::HWND,
                                                             target_raw
                                                                 as windows_sys::Win32::Foundation::HWND,
                                                             false,
                                                             force_rebind_topmost,
+                                                            Some(&w),
                                                         );
                                                         keep_skill_stage_overlay_above_pet(
                                                             &app_for_yield,
@@ -12239,6 +12490,8 @@ fn start_hit_test_loop(
             } else {
                 zorder_guard.on_guard_suspended(always_on_top);
             }
+            WIN_YIELDED_NOTOPMOST.store(zorder_guard.yielded_notopmost, Ordering::Release);
+            panel::set_topmost_shield_active(always_on_top && !zorder_guard.yielded_notopmost);
             #[cfg(windows)]
             if !is_drag {
                 visit_guest_window::enforce_stack_z_order_if_needed(&app);
@@ -12273,7 +12526,7 @@ fn start_hit_test_loop(
             // temporarily drop from `NSStatusWindowLevel` to `NSNormalWindowLevel` while a Remote
             // Desktop client or fullscreen game is frontmost, then restore promptly.
             #[cfg(target_os = "macos")]
-            if always_on_top && !is_menu && picker_bounds.is_none() && !is_drag {
+            if always_on_top && !is_menu && !is_drag {
                 if unix_last_rdp_check.elapsed() >= Duration::from_millis(450) {
                     unix_last_rdp_check = Instant::now();
                     let should_yield = macos_window::frontmost_is_remote_desktop()
@@ -12291,7 +12544,7 @@ fn start_hit_test_loop(
             // beneath fullscreen Remote Desktop sessions, active fullscreen games (enabling
             // compositor unredirect / direct scanout), or any fullscreen app when opted in.
             #[cfg(target_os = "linux")]
-            if always_on_top && !is_menu && picker_bounds.is_none() && !is_drag {
+            if always_on_top && !is_menu && !is_drag {
                 if unix_last_rdp_check.elapsed() >= Duration::from_millis(450) {
                     unix_last_rdp_check = Instant::now();
                     let should_yield = input_hook::linux_hook::query_active_window_fullscreen_wm_class()
@@ -12906,6 +13159,24 @@ fn start_hit_test_loop(
             } else {
                 50
             };
+        }
+        };
+
+        loop {
+            if APP_SHUTTING_DOWN.load(Ordering::Acquire) {
+                break;
+            }
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| worker()));
+            if APP_SHUTTING_DOWN.load(Ordering::Acquire) {
+                break;
+            }
+            match result {
+                Ok(()) => break,
+                Err(_) => {
+                    eprintln!("[kurocat] start_hit_test_loop worker panicked; restarting in 200ms");
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+            }
         }
     });
 }
@@ -14385,6 +14656,10 @@ pub fn run() {
                     panel::make_panel(&win);
                     let _ = win.set_focusable(false);
                     let _ = win.set_always_on_top(s.always_on_top);
+                    panel::set_topmost_shield_active(s.always_on_top);
+                    if s.always_on_top {
+                        win_gentle_reassert_topmost(&win);
+                    }
                     let _ = win.set_position(PhysicalPosition::new(target_x, target_y));
                     if anchored {
                         let _ = win.set_size(sz);
@@ -15008,6 +15283,47 @@ mod windows_zorder_tests {
     };
 
     static ZORDER_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn escalated_recovery_preserves_topmost_on_real_win32_window() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+        let _guard = ZORDER_TEST_LOCK.lock().unwrap();
+        let class_name: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        let title: Vec<u16> = "KuroCatRecoveryTierTest\0".encode_utf16().collect();
+        let hwnd = unsafe {
+            CreateWindowExW(
+                WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                class_name.as_ptr(),
+                title.as_ptr(),
+                WS_POPUP,
+                120,
+                120,
+                240,
+                180,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                GetModuleHandleW(std::ptr::null()),
+                std::ptr::null(),
+            )
+        };
+        assert!(!hwnd.is_null());
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        }
+        assert!(!win_is_topmost(hwnd));
+        win_recover_hwnd_topmost(hwnd, false, None);
+        assert!(win_is_topmost(hwnd));
+        assert_eq!(
+            unsafe {
+                win_get_window_long_ptr_w(
+                    hwnd,
+                    windows_sys::Win32::UI::WindowsAndMessaging::GWL_EXSTYLE,
+                ) as u32
+            } & WS_EX_TOPMOST,
+            WS_EX_TOPMOST,
+        );
+        let _ = unsafe { DestroyWindow(hwnd) };
+    }
 
     #[test]
     fn detects_and_recovers_topmost_zorder_without_stealing_focus() {
@@ -16310,6 +16626,52 @@ mod side_menu_layout_tests {
         // set until recovery actually executes.
         assert!(!g.should_restore_from_yield_now(true, true, Duration::from_millis(499)));
         assert!(g.should_restore_from_yield_now(true, true, Duration::from_millis(500)));
+    }
+
+    #[cfg(any(windows, test))]
+    #[test]
+    fn stale_visibility_and_drag_latches_heal_only_after_real_mismatch() {
+        use std::time::Duration;
+
+        assert!(!super::should_heal_stale_visibility_latch(
+            true,
+            false,
+            Duration::from_millis(1_500),
+        ));
+        assert!(super::should_heal_stale_visibility_latch(
+            true,
+            false,
+            Duration::from_millis(1_501),
+        ));
+        assert!(!super::should_heal_stale_visibility_latch(
+            true,
+            true,
+            Duration::from_secs(3),
+        ));
+        assert!(!super::should_heal_stale_visibility_latch(
+            false,
+            false,
+            Duration::from_secs(3),
+        ));
+
+        assert!(super::should_heal_stale_drag_latch(
+            true,
+            false,
+            false,
+            Duration::from_millis(1_501),
+        ));
+        assert!(!super::should_heal_stale_drag_latch(
+            true,
+            true,
+            false,
+            Duration::from_secs(3),
+        ));
+        assert!(!super::should_heal_stale_drag_latch(
+            true,
+            false,
+            true,
+            Duration::from_secs(3),
+        ));
     }
 
     #[cfg(any(windows, test))]
