@@ -9510,6 +9510,7 @@ fn resolve_yield_scan_action(
     lowest_topmost_above: isize,
     our_is_topmost: bool,
     yielded_notopmost: bool,
+    normal_above_our: bool,
 ) -> WinYieldAction {
     if lowest_non_topmost_flyout_below != 0 {
         WinYieldAction::DemoteBehind {
@@ -9522,7 +9523,9 @@ fn resolve_yield_scan_action(
     } else if any_non_topmost_flyout_above {
         WinYieldAction::HoldBelow
     } else if lowest_topmost_above != 0 {
-        if our_is_topmost && !yielded_notopmost {
+        let effectively_topmost =
+            our_is_topmost && !yielded_notopmost && !normal_above_our;
+        if effectively_topmost {
             WinYieldAction::HoldBelow
         } else {
             WinYieldAction::PlaceBelowTopmost(lowest_topmost_above)
@@ -9536,7 +9539,7 @@ fn resolve_yield_scan_action(
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 struct WinYieldScanResult {
     action: WinYieldAction,
-    fg_above_our: bool,
+    normal_above_our: bool,
 }
 
 #[cfg(windows)]
@@ -9772,7 +9775,7 @@ fn win_scan_yield_windows(
     if our_hwnd.is_null() || !fg_check.our_rc_valid {
         return WinYieldScanResult {
             action: WinYieldAction::None,
-            fg_above_our: false,
+            normal_above_our: false,
         };
     }
 
@@ -9787,6 +9790,7 @@ fn win_scan_yield_windows(
         track_fg_above: bool,
         seen_our_hwnd: bool,
         fg_is_above_our: bool,
+        any_normal_non_topmost_above: bool,
         any_non_topmost_flyout_above: bool,
         lowest_topmost_above: isize,
         lowest_topmost_below: isize,
@@ -9850,6 +9854,15 @@ fn win_scan_yield_windows(
             return 1;
         }
         let is_flyout = is_system_shell_flyout_class(&cls);
+        let is_cloaked = win_is_window_cloaked(hwnd);
+        if !ctx.seen_our_hwnd
+            && !is_topmost
+            && !is_flyout
+            && !is_cloaked
+            && !win_is_ignored_shell_window(hwnd)
+        {
+            ctx.any_normal_non_topmost_above = true;
+        }
         let is_tool_or_noactivate = (ex & (WS_EX_TOOLWINDOW as isize)) != 0
             || (ex & (WS_EX_NOACTIVATE as isize)) != 0;
 
@@ -9857,7 +9870,7 @@ fn win_scan_yield_windows(
         // non-activating popups gently: HoldBelow if already above us, and avoid SetWindowPos
         // Z-order churn if they sit below us (#152).
         if !is_flyout && is_fg_heavy_pid && is_topmost && is_tool_or_noactivate {
-            if !ctx.seen_our_hwnd && !win_is_window_cloaked(hwnd) {
+            if !ctx.seen_our_hwnd && !is_cloaked {
                 ctx.lowest_topmost_above = hwnd as isize;
             }
             return 1;
@@ -9881,7 +9894,7 @@ fn win_scan_yield_windows(
         if !is_flyout && !is_toast && !is_screenshot_overlay {
             return 1;
         }
-        if win_is_window_cloaked(hwnd) {
+        if is_cloaked {
             return 1;
         }
 
@@ -9909,6 +9922,7 @@ fn win_scan_yield_windows(
         track_fg_above: fg_check.track_fg_above,
         seen_our_hwnd: false,
         fg_is_above_our: false,
+        any_normal_non_topmost_above: false,
         any_non_topmost_flyout_above: false,
         lowest_topmost_above: 0,
         lowest_topmost_below: 0,
@@ -9925,10 +9939,11 @@ fn win_scan_yield_windows(
         ctx.lowest_topmost_above,
         win_is_topmost(our_hwnd),
         yielded_notopmost,
+        ctx.any_normal_non_topmost_above || ctx.fg_is_above_our,
     );
     WinYieldScanResult {
         action,
-        fg_above_our: ctx.fg_is_above_our,
+        normal_above_our: ctx.any_normal_non_topmost_above || ctx.fg_is_above_our,
     }
 }
 
@@ -9937,6 +9952,7 @@ fn win_place_below_hwnd(
     our_hwnd: windows_sys::Win32::Foundation::HWND,
     target_hwnd: windows_sys::Win32::Foundation::HWND,
     drop_topmost: bool,
+    force_rebind_topmost: bool,
 ) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
@@ -9982,6 +9998,25 @@ fn win_place_below_hwnd(
                         0,
                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
                     );
+                } else if force_rebind_topmost {
+                    let _ = SetWindowPos(
+                        our_hwnd,
+                        HWND_NOTOPMOST,
+                        0,
+                        0,
+                        0,
+                        0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                    );
+                    let _ = SetWindowPos(
+                        our_hwnd,
+                        HWND_TOPMOST,
+                        0,
+                        0,
+                        0,
+                        0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                    );
                 }
                 if !win_is_topmost(target_hwnd) {
                     return;
@@ -10007,6 +10042,41 @@ fn win_place_below_hwnd(
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
             );
         }
+    }
+}
+
+#[cfg(windows)]
+fn win_reassert_hwnd_topmost(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    force_rebind_topmost: bool,
+) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    };
+    if hwnd.is_null() {
+        return;
+    }
+    unsafe {
+        if force_rebind_topmost {
+            let _ = SetWindowPos(
+                hwnd,
+                HWND_NOTOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
+        let _ = SetWindowPos(
+            hwnd,
+            HWND_TOPMOST,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+        );
     }
 }
 
@@ -10089,25 +10159,88 @@ fn win_window_is_above(
 }
 
 #[cfg(windows)]
-pub fn win_gentle_reassert_topmost(win: &tauri::WebviewWindow) {
+fn win_has_visible_non_topmost_above(
+    our_hwnd: windows_sys::Win32::Foundation::HWND,
+) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        GetWindow, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
+        GWL_EXSTYLE, GW_HWNDPREV, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
     };
+
+    if our_hwnd.is_null() || win_is_iconic(our_hwnd) {
+        return false;
+    }
+    let mut our_rc = windows_sys::Win32::Foundation::RECT {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+    };
+    if unsafe { GetWindowRect(our_hwnd, &mut our_rc) } == 0 {
+        return false;
+    }
+
+    let our_pid = std::process::id();
+    let mut current = unsafe { GetWindow(our_hwnd, GW_HWNDPREV) };
+    for _ in 0..64 {
+        if current.is_null() {
+            return false;
+        }
+        if unsafe { IsWindowVisible(current) != 0 && IsIconic(current) == 0 }
+            && !win_is_window_cloaked(current)
+        {
+            let ex = unsafe { win_get_window_long_ptr_w(current, GWL_EXSTYLE) };
+            if (ex & (WS_EX_TOPMOST as isize)) != 0 {
+                return false;
+            }
+            let class_name = win_window_class_name(current);
+            if (ex & (WS_EX_TRANSPARENT as isize)) == 0
+                && !is_ime_overlay_class(&class_name)
+                && !is_system_shell_flyout_class(&class_name)
+                && !is_ignored_shell_window_class(&class_name)
+            {
+                let mut pid = 0;
+                let _ = unsafe { GetWindowThreadProcessId(current, &mut pid) };
+                let mut rc = windows_sys::Win32::Foundation::RECT {
+                    left: 0,
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                };
+                if pid != our_pid
+                    && unsafe { GetWindowRect(current, &mut rc) } != 0
+                    && our_rc.left < rc.right
+                    && our_rc.right > rc.left
+                    && our_rc.top < rc.bottom
+                    && our_rc.bottom > rc.top
+                {
+                    return true;
+                }
+            }
+        }
+        current = unsafe { GetWindow(current, GW_HWNDPREV) };
+    }
+    false
+}
+
+#[cfg(windows)]
+pub fn win_gentle_reassert_topmost(win: &tauri::WebviewWindow) {
     let Ok(raw_hwnd) = win.hwnd() else {
         return;
     };
     let hwnd = raw_hwnd.0 as windows_sys::Win32::Foundation::HWND;
-    unsafe {
-        let _ = SetWindowPos(
-            hwnd,
-            HWND_TOPMOST,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-        );
-    }
+    win_reassert_hwnd_topmost(hwnd, false);
+}
+
+#[cfg(windows)]
+fn win_gentle_rebind_topmost(win: &tauri::WebviewWindow) {
+    let Ok(raw_hwnd) = win.hwnd() else {
+        return;
+    };
+    win_reassert_hwnd_topmost(
+        raw_hwnd.0 as windows_sys::Win32::Foundation::HWND,
+        true,
+    );
 }
 
 #[cfg(windows)]
@@ -11001,6 +11134,12 @@ fn start_hit_test_loop(
         #[cfg(windows)]
         let mut last_topmost_reassert = Instant::now() - Duration::from_secs(35);
         #[cfg(windows)]
+        let mut last_idle_order_check = Instant::now() - Duration::from_secs(3);
+        #[cfg(windows)]
+        let mut idle_non_topmost_above = false;
+        #[cfg(windows)]
+        let mut zorder_was_suspended = false;
+        #[cfg(windows)]
         let mut last_demote_at = Instant::now() - Duration::from_secs(5);
         #[cfg(windows)]
         let mut win_lbtn_was_down = false;
@@ -11694,6 +11833,16 @@ fn start_hit_test_loop(
             // - Throttles `EnumWindows` and strictly caps per-HWND `SetWindowPos(HWND_TOPMOST)`
             //   retries during active borderless games / heavy GPU apps to prevent Z-order fighting.
             #[cfg(windows)]
+            {
+                let now_suspended = is_drag || is_menu || picker_bounds.is_some();
+                if zorder_was_suspended && !now_suspended {
+                    zorder_guard.fg_just_changed = true;
+                    zorder_guard.reassert_attempts = 0;
+                    zorder_guard.pending_verify = false;
+                }
+                zorder_was_suspended = now_suspended;
+            }
+            #[cfg(windows)]
             if always_on_top && !is_menu && picker_bounds.is_none() && !is_drag {
                 let topmost_recheck_requested =
                     WIN_TOPMOST_RECHECK_REQUESTED.swap(false, Ordering::AcqRel);
@@ -11705,9 +11854,18 @@ fn start_hit_test_loop(
                 let fg_id = fg_raw as isize;
                 zorder_guard.on_foreground_observed(fg_id);
                 let heavy_gpu_now = game_detect::is_heavy_gpu_app_active();
+                if win_idle_skip_zorder
+                    && last_idle_order_check.elapsed() >= Duration::from_secs(2)
+                {
+                    last_idle_order_check = Instant::now();
+                    idle_non_topmost_above = win_our_hwnd_opt
+                        .is_some_and(win_has_visible_non_topmost_above);
+                }
                 let idle_needs_topmost_recovery = win_our_hwnd_opt.is_some_and(|h| {
                     !win_is_iconic(h)
-                        && (!win_is_topmost(h) || zorder_guard.yielded_notopmost)
+                        && (!win_is_topmost(h)
+                            || zorder_guard.yielded_notopmost
+                            || idle_non_topmost_above)
                 });
                 let deep_idle_quiet = win_idle_skip_zorder
                     && !zorder_guard.fg_just_changed
@@ -11742,7 +11900,7 @@ fn start_hit_test_loop(
                                         from_fg: true,
                                         is_d3d_exclusive: true,
                                     },
-                                    fg_above_our: false,
+                                    normal_above_our: false,
                                 },
                                 WinFgYieldDecision::DemoteFullscreenOrRdp => WinYieldScanResult {
                                     action: WinYieldAction::DemoteBehind {
@@ -11750,7 +11908,7 @@ fn start_hit_test_loop(
                                         from_fg: true,
                                         is_d3d_exclusive: false,
                                     },
-                                    fg_above_our: false,
+                                    normal_above_our: false,
                                 },
                                 WinFgYieldDecision::None => {
                                     if run_enum {
@@ -11765,7 +11923,7 @@ fn start_hit_test_loop(
                                     } else {
                                         WinYieldScanResult {
                                             action: WinYieldAction::None,
-                                            fg_above_our: false,
+                                            normal_above_our: false,
                                         }
                                     }
                                 }
@@ -11799,48 +11957,6 @@ fn start_hit_test_loop(
                                                 our_hwnd,
                                                 target_raw as windows_sys::Win32::Foundation::HWND,
                                                 true,
-                                            );
-                                        } else {
-                                            let app_for_yield = app.clone();
-                                            let _ = app.run_on_main_thread(move || {
-                                                if let Some(w) =
-                                                    app_for_yield.get_webview_window("main")
-                                                {
-                                                    if let Ok(h) = w.hwnd() {
-                                                        win_place_below_hwnd(
-                                                            h.0 as windows_sys::Win32::Foundation::HWND,
-                                                            target_raw
-                                                                as windows_sys::Win32::Foundation::HWND,
-                                                            true,
-                                                        );
-                                                    }
-                                                }
-                                            });
-                                        }
-                                    }
-                                }
-                                WinYieldAction::PlaceBelowTopmost(target_raw) => {
-                                    if zorder_guard.yielded_notopmost {
-                                        zorder_guard.clear_yield();
-                                    }
-                                    zorder_guard.pending_verify = false;
-                                    if !heavy_gpu_now {
-                                        zorder_guard.reassert_attempts = 0;
-                                    }
-                                    if our_is_topmost
-                                        || last_topmost_reassert.elapsed()
-                                            >= Duration::from_millis(250)
-                                    {
-                                        if !our_is_topmost {
-                                            last_topmost_reassert = Instant::now();
-                                        }
-                                        if is_win7_ulw {
-                                            if !our_is_topmost {
-                                                win7_layered::set_always_on_top(true);
-                                            }
-                                            win_place_below_hwnd(
-                                                our_hwnd,
-                                                target_raw as windows_sys::Win32::Foundation::HWND,
                                                 false,
                                             );
                                         } else {
@@ -11854,7 +11970,66 @@ fn start_hit_test_loop(
                                                             h.0 as windows_sys::Win32::Foundation::HWND,
                                                             target_raw
                                                                 as windows_sys::Win32::Foundation::HWND,
+                                                            true,
                                                             false,
+                                                        );
+                                                    }
+                                                }
+                                            });
+                                        }
+                                    }
+                                }
+                                WinYieldAction::PlaceBelowTopmost(target_raw) => {
+                                    let effectively_topmost = our_is_topmost
+                                        && !zorder_guard.yielded_notopmost
+                                        && !yield_res.normal_above_our;
+                                    let force_rebind_topmost = our_is_topmost
+                                        && (zorder_guard.yielded_notopmost
+                                            || yield_res.normal_above_our);
+                                    if zorder_guard.yielded_notopmost {
+                                        zorder_guard.clear_yield();
+                                    }
+                                    zorder_guard.pending_verify = false;
+                                    let recovery_cooldown = WinZOrderGuardState::reassert_cooldown(
+                                        zorder_guard.reassert_attempts,
+                                        !our_is_topmost,
+                                        heavy_gpu_now,
+                                    )
+                                    .max(Duration::from_millis(500));
+                                    let within_retry_cap = !heavy_gpu_now
+                                        || zorder_guard.reassert_attempts
+                                            < WinZOrderGuardState::max_reassert_attempts(true);
+                                    if effectively_topmost
+                                        || (within_retry_cap
+                                            && last_topmost_reassert.elapsed()
+                                                >= recovery_cooldown)
+                                    {
+                                        if !effectively_topmost {
+                                            last_topmost_reassert = Instant::now();
+                                        }
+                                        if is_win7_ulw {
+                                            if !our_is_topmost {
+                                                win7_layered::set_always_on_top(true);
+                                            }
+                                            win_place_below_hwnd(
+                                                our_hwnd,
+                                                target_raw as windows_sys::Win32::Foundation::HWND,
+                                                false,
+                                                force_rebind_topmost,
+                                            );
+                                        } else {
+                                            let app_for_yield = app.clone();
+                                            let _ = app.run_on_main_thread(move || {
+                                                if let Some(w) =
+                                                    app_for_yield.get_webview_window("main")
+                                                {
+                                                    if let Ok(h) = w.hwnd() {
+                                                        win_place_below_hwnd(
+                                                            h.0 as windows_sys::Win32::Foundation::HWND,
+                                                            target_raw
+                                                                as windows_sys::Win32::Foundation::HWND,
+                                                            false,
+                                                            force_rebind_topmost,
                                                         );
                                                         keep_skill_stage_overlay_above_pet(
                                                             &app_for_yield,
@@ -11862,6 +12037,9 @@ fn start_hit_test_loop(
                                                     }
                                                 }
                                             });
+                                        }
+                                        if !effectively_topmost {
+                                            zorder_guard.record_reassert(heavy_gpu_now);
                                         }
                                     }
                                 }
@@ -11875,27 +12053,50 @@ fn start_hit_test_loop(
                                     if zorder_guard.yielded_notopmost && run_enum {
                                         zorder_guard.clear_yield();
                                         zorder_guard.reassert_attempts = 0;
-                                        if is_win7_ulw {
-                                            win7_layered::set_always_on_top(true);
-                                        } else {
-                                            let app_for_top = app.clone();
-                                            let _ = app.run_on_main_thread(move || {
-                                                if let Some(w) =
-                                                    app_for_top.get_webview_window("main")
-                                                {
-                                                    if w.is_visible().unwrap_or(false) {
-                                                        win_gentle_reassert_topmost(&w);
-                                                        keep_skill_stage_overlay_above_pet(&app_for_top);
+                                        let force_rebind_topmost =
+                                            our_is_topmost && yield_res.normal_above_our;
+                                        let recovery_cooldown =
+                                            WinZOrderGuardState::reassert_cooldown(
+                                                zorder_guard.reassert_attempts,
+                                                !our_is_topmost,
+                                                heavy_gpu_now,
+                                            )
+                                            .max(Duration::from_millis(500));
+                                        let within_retry_cap = !heavy_gpu_now
+                                            || zorder_guard.reassert_attempts
+                                                < WinZOrderGuardState::max_reassert_attempts(true);
+                                        if within_retry_cap
+                                            && last_topmost_reassert.elapsed() >= recovery_cooldown
+                                        {
+                                            if is_win7_ulw {
+                                                win7_layered::set_always_on_top(true);
+                                            } else {
+                                                let app_for_top = app.clone();
+                                                let _ = app.run_on_main_thread(move || {
+                                                    if let Some(w) = app_for_top
+                                                        .get_webview_window("main")
+                                                    {
+                                                        if w.is_visible().unwrap_or(false) {
+                                                            if force_rebind_topmost {
+                                                                win_gentle_rebind_topmost(&w);
+                                                            } else {
+                                                                win_gentle_reassert_topmost(&w);
+                                                            }
+                                                            keep_skill_stage_overlay_above_pet(
+                                                                &app_for_top,
+                                                            );
+                                                        }
                                                     }
-                                                }
-                                            });
+                                                });
+                                            }
+                                            last_topmost_reassert = Instant::now();
+                                            zorder_guard.record_reassert(heavy_gpu_now);
                                         }
-                                        last_topmost_reassert = Instant::now();
                                     } else if !zorder_guard.yielded_notopmost {
-                                        let fg_above =
-                                            !lost_topmost && run_enum && yield_res.fg_above_our;
+                                        let normal_above =
+                                            !lost_topmost && run_enum && yield_res.normal_above_our;
 
-                                        if !lost_topmost && !fg_above {
+                                        if !lost_topmost && !normal_above {
                                             if run_enum {
                                                 zorder_guard.on_enum_clean_topmost(
                                                     heavy_gpu_now,
@@ -11912,13 +12113,19 @@ fn start_hit_test_loop(
                                             if is_win7_ulw {
                                                 win7_layered::reassert_topmost();
                                             } else {
+                                                let force_rebind_topmost =
+                                                    our_is_topmost && normal_above;
                                                 let app_for_top = app.clone();
                                                 let _ = app.run_on_main_thread(move || {
                                                     if let Some(w) =
                                                         app_for_top.get_webview_window("main")
                                                     {
                                                         if w.is_visible().unwrap_or(false) {
-                                                            win_gentle_reassert_topmost(&w);
+                                                            if force_rebind_topmost {
+                                                                win_gentle_rebind_topmost(&w);
+                                                            } else {
+                                                                win_gentle_reassert_topmost(&w);
+                                                            }
                                                             keep_skill_stage_overlay_above_pet(&app_for_top);
                                                         }
                                                     }
@@ -14710,8 +14917,9 @@ mod windows_zorder_tests {
     use super::*;
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DestroyWindow, SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE,
-        SWP_NOSIZE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+        CreateWindowExW, DestroyWindow, SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        WS_EX_TOPMOST, WS_POPUP,
     };
 
     static ZORDER_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -14896,7 +15104,7 @@ mod windows_zorder_tests {
             );
             assert!(win_window_is_above(model, toast));
 
-            win_place_below_hwnd(model, toast, false);
+            win_place_below_hwnd(model, toast, false, false);
             assert!(
                 win_window_is_above(toast, model),
                 "toast popup must sit above model after yielding"
@@ -14906,8 +15114,23 @@ mod windows_zorder_tests {
                 "model must retain WS_EX_TOPMOST when yielding below a topmost toast"
             );
 
+            // Exercise the explicit rebind recovery path and preserve the toast's place above it.
+            SetWindowPos(
+                model,
+                HWND_NOTOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+            win_reassert_hwnd_topmost(model, true);
+            assert!(win_is_topmost(model));
+            win_place_below_hwnd(model, toast, false, false);
+            assert!(win_window_is_above(toast, model));
+
             // Simulate fullscreen Remote Desktop demotion (drop_topmost = true)
-            win_place_below_hwnd(model, toast, true);
+            win_place_below_hwnd(model, toast, true, false);
             assert!(
                 !win_is_topmost(model),
                 "model must drop WS_EX_TOPMOST when demoting behind fullscreen RDP"
@@ -15844,23 +16067,45 @@ mod side_menu_layout_tests {
 
         // PixPin or a toast above a non-topmost pet should restore it to the topmost band.
         assert_eq!(
-            super::resolve_yield_scan_action(0, 0, false, 42, false, false),
+            super::resolve_yield_scan_action(0, 0, false, 42, false, false, false),
             WinYieldAction::PlaceBelowTopmost(42),
         );
         // A prior fullscreen/flyout demotion should also recover directly beneath the blocker.
         assert_eq!(
-            super::resolve_yield_scan_action(0, 0, false, 42, false, true),
+            super::resolve_yield_scan_action(0, 0, false, 42, false, true, false),
             WinYieldAction::PlaceBelowTopmost(42),
         );
         // Preserve an already healthy topmost placement below the blocker without Z-order churn.
         assert_eq!(
-            super::resolve_yield_scan_action(0, 0, false, 42, true, false),
+            super::resolve_yield_scan_action(0, 0, false, 42, true, false, false),
             WinYieldAction::HoldBelow,
         );
         // A normal-band shell flyout above the pet continues to suppress re-promotion.
         assert_eq!(
-            super::resolve_yield_scan_action(0, 0, true, 0, false, false),
+            super::resolve_yield_scan_action(0, 0, true, 0, false, false, true),
             WinYieldAction::HoldBelow,
+        );
+        // A stale WS_EX_TOPMOST bit with a normal application above must restore below the
+        // overlapping topmost blocker so the pet returns above every normal window.
+        assert_eq!(
+            super::resolve_yield_scan_action(0, 0, false, 0x2007A, true, false, true),
+            WinYieldAction::PlaceBelowTopmost(0x2007A),
+        );
+        // A healthy topmost placement remains untouched beneath an overlapping toast.
+        assert_eq!(
+            super::resolve_yield_scan_action(0, 0, false, 0x2007A, true, false, false),
+            WinYieldAction::HoldBelow,
+        );
+        // A non-topmost shell flyout keeps its priority, even if another normal window is above.
+        assert_eq!(
+            super::resolve_yield_scan_action(0, 0, true, 0x2007A, true, false, true),
+            WinYieldAction::HoldBelow,
+        );
+        // Without a topmost blocker, the action remains None and the scan result drives the
+        // separately rate-limited reassert path.
+        assert_eq!(
+            super::resolve_yield_scan_action(0, 0, false, 0, true, false, true),
+            WinYieldAction::None,
         );
     }
 
