@@ -50,6 +50,7 @@ import {
 } from './skillDockPrefs';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './tailKeyTypes';
 import { DEFAULT_BUILTIN_CATS, isNonCatBreedId, type CatSkinConfig } from './catSkins';
+import { countWornNativeAccessories } from './accessoryBadgeCount';
 import {
   getCompatiblePlazaAccessoryCount,
   getImportedNonPinnedSkinCount,
@@ -60,6 +61,7 @@ import {
   isInlineTextInputFocused,
   isOpen2DOnlySkinId,
   isOpenCharacterSkinId,
+  refreshInlineAccCount,
   setInlineWardrobeState,
   syncInlineWardrobe,
 } from './menuInlineWardrobe';
@@ -2601,6 +2603,10 @@ function syncInteractCollapseUI(): void {
     styleSummaryPillEl.classList.toggle('hidden', !interactCollapsed.style || extras.length === 0);
   }
 
+  // Issue #340: keep the 饰品装扮 worn-count badge in sync whenever native gear
+  // (collar/headset/crowns/santa hat/scarf) or breed changes.
+  refreshInlineAccCount();
+
   if (displaySummaryPillEl) {
     const isNonCatNow = isNonCatBreedId(settings.catBreed);
     const dimLabel = isNonCatNow
@@ -4752,6 +4758,22 @@ async function bootstrap(): Promise<void> {
     isTauri: () => inTauriMode,
     getCatBreed: () => settings.catBreed || 'black',
     getRenderMode: () => (settings.renderMode === '2d' ? '2d' : '3d'),
+    getWornNativeAccessoryCount: () =>
+      countWornNativeAccessories({
+        catBreed: settings.catBreed,
+        collarColor: settings.collarColor,
+        headphoneMode: settings.headphoneMode,
+        crownUnlocked: fishingState.crownUnlocked,
+        wearCrown: fishingState.wearCrown,
+        diamondCrownUnlocked: fishingState.diamondCrownUnlocked,
+        wearDiamondCrown: fishingState.wearDiamondCrown,
+        twinCrownUnlocked: fishingState.twinCrownUnlocked,
+        wearTwinCrown: fishingState.wearTwinCrown,
+        santaHatUnlocked: knittingState.santaHatUnlocked,
+        wearSantaHat: knittingState.wearSantaHat,
+        christmasScarfUnlocked: knittingState.christmasScarfUnlocked,
+        wearChristmasScarf: knittingState.wearChristmasScarf,
+      }),
     onAppliedSkin: (nextSettings, nextWardrobe) => {
       if (nextSettings && typeof nextSettings === 'object') {
         settings = nextSettings as AppSettings;
