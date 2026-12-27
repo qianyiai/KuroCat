@@ -2156,6 +2156,10 @@ export class KuroCatEngine3D {
     tip: new THREE.Vector3(),
   };
 
+  private readonly tmpKeyL = new THREE.Vector3();
+  private readonly tmpKeyR = new THREE.Vector3();
+  private readonly tmpKeyTail = new THREE.Vector3();
+
   private rafId: number | null = null;
   private idleTimer: number | null = null;
   private isIdlePacing = false;
@@ -12677,6 +12681,9 @@ export class KuroCatEngine3D {
       fs.tailTargetWorld.copy(this.tailTap.tip);
       fs.tailActive = tailActive;
       fs.tailReach = this.tailTap.reach;
+      fs.leftKeyWorld = this.paws.L.keyId ? this.desk.keyTopWorld(this.paws.L.keyId, this.tmpKeyL) : null;
+      fs.rightKeyWorld = this.paws.R.keyId ? this.desk.keyTopWorld(this.paws.R.keyId, this.tmpKeyR) : null;
+      fs.tailKeyWorld = this.tailTap.keyId ? this.desk.keyTopWorld(this.tailTap.keyId, this.tmpKeyTail) : null;
 
       fs.lookX = clamp(this.sGazeX.x, -1, 1);
       fs.lookY = clamp(this.sGazeY.x, -1, 1);

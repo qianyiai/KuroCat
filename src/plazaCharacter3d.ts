@@ -702,6 +702,30 @@ export class PlazaProcedural3DAdapter implements Character3DAdapter {
   }
 }
 
+function isUnder(obj: THREE.Object3D, ancestor: THREE.Object3D | undefined): boolean {
+  for (let o: THREE.Object3D | null = obj; o; o = o.parent) if (o === ancestor) return true;
+  return false;
+}
+
+/** Visits every skinned vertex that mainly follows `bone`, in the bone's local space. */
+function forEachBoneVertex(scene: THREE.Object3D, bone: THREE.Bone, visit: (p: THREE.Vector3) => void): void {
+  const p = new THREE.Vector3();
+  scene.traverse((obj) => {
+    const mesh = obj as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
+    const joint = mesh.skeleton.bones.indexOf(bone);
+    const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+    if (joint < 0 || !position || !skinIndex || !skinWeight) return;
+    for (let i = 0; i < position.count; i++) {
+      let w = 0;
+      for (let c = 0; c < 4; c++) if (skinIndex.getComponent(i, c) === joint) w += skinWeight.getComponent(i, c);
+      if (w < 0.6) continue;
+      p.fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix).applyMatrix4(mesh.skeleton.boneInverses[joint]);
+      visit(p);
+    }
+  });
+}
+
 /**
  * Desktop Three.js adapter for Skin Plaza `kind: "glb_3d"` characters.
  * Auto-scales & grounds arbitrary uploaded GLB models into KuroCat's 3D desk space,
@@ -749,6 +773,22 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
   private expressionDriver: GlbExpressionDriver | null = null;
   private moodAmt = 0;
   private readonly tailLifts: { chain: THREE.Bone[]; dirX: number; dirZ: number }[] = [];
+  /** Longest tail chain, used to press keys assigned to the tail. */
+  private keyTail: { chain: THREE.Bone[]; tipLocal: THREE.Vector3; stops: number[] } | null = null;
+  private tailReach = 0;
+  // Short-armed characters lean in and stretch slightly so their paws land on the pressed key
+  private shortArmAmt = 0;
+  private pawClearance = 0;
+  private keyLean = 0;
+  private keyLeanFar = 0;
+  private readonly stretchBasePos = new Map<THREE.Bone, THREE.Vector3>();
+  private readonly tailPath = new THREE.CatmullRomCurve3(Array.from({ length: 5 }, () => new THREE.Vector3()));
+  private readonly tailPoints: THREE.Vector3[] = [];
+  private readonly tmpTailCur = new THREE.Vector3();
+  private readonly tmpTailDir = new THREE.Vector3();
+  private readonly tmpTailParentQ = new THREE.Quaternion();
+  private readonly tmpTailQ = new THREE.Quaternion();
+  private readonly tmpTailDelta = new THREE.Quaternion();
   private readonly earSides: { bone: THREE.Bone; side: -1 | 1 }[] = [];
   private readonly leftTargetSmooth = new THREE.Vector3(-0.6, 0.25, 0.72);
   private readonly rightTargetSmooth = new THREE.Vector3(0.45, 0.25, 0.72);
@@ -826,6 +866,7 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
         this.humanoidRig = rig;
         this.initMoodBones(rig);
         this.initProceduralBaseQuats(rig);
+        this.initArmReach(rig);
       }
       this.initExpressions(rig, gltf.animations?.[0]);
 
@@ -898,11 +939,14 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
       this.leftArmIkWeight > 0.02 ||
       this.rightArmIkWeight > 0.02 ||
       this.thinkAmt > 0.02 ||
+      this.tailReach > 0.01 ||
+      this.keyLean > 0.01 ||
       this.moodAmt > 0.02
     );
   }
 
-  public onKeyDown(_worldTarget: THREE.Vector3, side: -1 | 1): void {
+  public onKeyDown(_worldTarget: THREE.Vector3, side: -1 | 1, isTail = false): void {
+    if (isTail && this.keyTail) return;
     const now = performance.now();
     if (side < 0) this.leftKickUntil = now + 135;
     else this.rightKickUntil = now + 135;
@@ -937,7 +981,7 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
     const from = new THREE.Vector3();
     const to = new THREE.Vector3();
     for (const chain of rig.tailChains) {
-      if (chain.length < 2) continue;
+      if (chain.length < 2 || isUnder(chain[0], rig.bones.head)) continue; // skip ponytails
       chain[0].getWorldPosition(from);
       chain[chain.length - 1].getWorldPosition(to);
       to.sub(from).setY(0);
@@ -945,9 +989,113 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
       to.normalize();
       this.tailLifts.push({ chain, dirX: to.x, dirZ: to.z });
     }
+    const longest = this.tailLifts.reduce<THREE.Bone[]>((a, t) => (t.chain.length > a.length ? t.chain : a), []);
+    if (longest.length > 0) this.initKeyTail(rig, longest);
+
     rig.scene.getWorldPosition(from);
     for (const bone of rig.earBones) {
       this.earSides.push({ bone, side: bone.getWorldPosition(to).x >= from.x ? 1 : -1 });
+    }
+  }
+
+  private initArmReach(rig: GlbHumanoidRig): void {
+    const arm = rig.viewerLeftArm ?? rig.viewerRightArm;
+    if (!arm) return;
+    const reach = (arm.upperLen + arm.lowerLen) * (rig.scene.scale.x || 1);
+    this.shortArmAmt = clampNum((1.2 - reach) / 0.35, 0, 1);
+    // Animals rest their paws on the ground: keep that paw thickness above keys and the mouse
+    const restY = arm.hand.getWorldPosition(new THREE.Vector3()).y;
+    if (restY < 0.3) {
+      forEachBoneVertex(rig.scene, arm.hand, (p) => {
+        this.pawClearance = Math.max(this.pawClearance, restY - arm.hand.localToWorld(p).y);
+      });
+    }
+    for (const a of [rig.viewerLeftArm, rig.viewerRightArm]) {
+      if (a) for (const bone of [a.lowerArm, a.hand]) this.stretchBasePos.set(bone, bone.position.clone());
+    }
+  }
+
+  /** Paw target for a pressed key: engine press motion, moved from its clamped spot onto the real keycap. */
+  private keyTarget(paw: THREE.Vector3, key: THREE.Vector3 | null | undefined, k: number): THREE.Vector3 {
+    this.tmpTargetW.copy(paw);
+    if (key && this.shortArmAmt > 0) {
+      this.tmpTargetW.x += (key.x - paw.x) * this.shortArmAmt;
+      this.tmpTargetW.z += (key.z - paw.z) * this.shortArmAmt;
+    }
+    this.tmpTargetW.y += this.pawClearance * k;
+    return this.tmpTargetW;
+  }
+
+  private initKeyTail(rig: GlbHumanoidRig, chain: THREE.Bone[]): void {
+    const last = chain[chain.length - 1];
+    const tipLocal = new THREE.Vector3();
+    forEachBoneVertex(rig.scene, last, (p) => {
+      if (p.lengthSq() > tipLocal.lengthSq()) tipLocal.copy(p);
+    });
+    if (tipLocal.lengthSq() < 1e-10) tipLocal.copy(last.position);
+    const points = chain.map((b) => b.getWorldPosition(new THREE.Vector3()));
+    points.push(last.localToWorld(tipLocal.clone()));
+    const stops = [0];
+    for (let i = 1; i < points.length; i++) stops.push(stops[i - 1] + points[i].distanceTo(points[i - 1]));
+    const total = stops[stops.length - 1];
+    if (total < 1e-5) return;
+    this.keyTail = { chain, tipLocal, stops: stops.map((v) => v / total) };
+    this.tailPoints.push(...points);
+    for (const bone of chain) this.stretchBasePos.set(bone, bone.position.clone());
+  }
+
+  /** Swings the tail around the body so its tip lands on the key, stretching it like the built-in tail. */
+  private applyTailKey(state: Character3DFrameState): void {
+    this.tailReach = this.keyTail ? clampNum(state.tailReach, 0, 1) : 0;
+    if (!this.keyTail || this.tailReach <= 0.01) return;
+    const { chain, tipLocal, stops } = this.keyTail;
+    const pts = this.tailPoints;
+    const n = chain.length;
+    const k = state.rootScale;
+
+    chain[0].updateWorldMatrix(true, true);
+    for (let i = 0; i < n; i++) chain[i].getWorldPosition(pts[i]);
+    chain[n - 1].localToWorld(pts[n].copy(tipLocal));
+
+    // `tailTargetWorld` is the centre line of the built-in tail, one tail radius above the keycap
+    const tip = state.tailKeyWorld ?? state.tailTargetWorld;
+    const tipY = state.tailTargetWorld.y - 0.06;
+    const root = pts[0];
+    const sideX =
+      tip.x < root.x - 0.3 * k
+        ? Math.min(tip.x - 0.12, state.rootPos.x - 0.72 * k)
+        : Math.max(root.x + 0.3 * k, tip.x + 0.24, state.rootPos.x + 0.72 * k);
+    const path = this.tailPath.points;
+    path[0].copy(root);
+    path[1].set(sideX, Math.max(root.y, 0.24), THREE.MathUtils.lerp(root.z, tip.z, 0.3));
+    path[2].set(sideX, Math.max(0.34, tipY + 0.14), THREE.MathUtils.lerp(root.z, tip.z, 0.78));
+    path[3].set(THREE.MathUtils.lerp(sideX, tip.x, 0.6), tipY + 0.2, tip.z - 0.03);
+    path[4].set(tip.x, tipY, tip.z);
+    this.tailPath.updateArcLengths();
+    for (let i = 1; i <= n; i++) {
+      pts[i].lerp(this.tailPath.getPointAt(stops[i], this.tmpTailCur), this.tailReach);
+    }
+
+    for (let i = 0; i < n; i++) {
+      const bone = chain[i];
+      if (!bone.parent) return;
+      if (i > 0) bone.position.copy(bone.parent.worldToLocal(this.tmpTailCur.copy(pts[i])));
+      bone.updateWorldMatrix(false, false);
+      bone.localToWorld(this.tmpTailCur.copy(i < n - 1 ? chain[i + 1].position : tipLocal));
+      this.tmpTailCur.sub(pts[i]).normalize();
+      this.tmpTailDir.subVectors(pts[i + 1], pts[i]).normalize();
+      this.tmpTailDelta.setFromUnitVectors(this.tmpTailCur, this.tmpTailDir);
+      bone.parent.getWorldQuaternion(this.tmpTailParentQ);
+      bone.getWorldQuaternion(this.tmpTailQ).premultiply(this.tmpTailDelta);
+      bone.quaternion.copy(this.tmpTailParentQ.invert()).multiply(this.tmpTailQ);
+      if (i === n - 1) {
+        // Put the tip itself on the target even when the last segment is shorter than its share of the path
+        bone.updateWorldMatrix(false, false);
+        this.tmpTailCur.copy(tipLocal);
+        bone.localToWorld(this.tmpTailCur).sub(pts[n]).negate().add(pts[i]);
+        bone.position.copy(bone.parent.worldToLocal(this.tmpTailCur));
+      }
+      bone.updateMatrixWorld(true);
     }
   }
 
@@ -1019,9 +1167,17 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
 
     // Clamp target inside actual reachable arm sphere so short-armed chibi GLBs never hyper-extend or tear
     const worldScale = Math.max(0.05, this.root.scale.x * (rig.scene.scale.x || 1));
-    const maxArmReach = Math.max(0.12, (arm.upperLen + arm.lowerLen) * worldScale);
+    let maxArmReach = Math.max(0.12, (arm.upperLen + arm.lowerLen) * worldScale);
     const clampedTarget = targetWorld.clone().sub(this.tmpShoulderW);
     const dist = clampedTarget.length();
+    const stretch = chinPole
+      ? 1
+      : 1 + (clampNum(dist / (maxArmReach * 0.89), 1, 1.55) - 1) * this.shortArmAmt * blendWeight;
+    if (stretch > 1) {
+      arm.lowerArm.position.multiplyScalar(stretch);
+      arm.hand.position.multiplyScalar(stretch);
+      maxArmReach *= stretch;
+    }
     if (dist > maxArmReach * 0.94 && dist > 1e-4) {
       clampedTarget.multiplyScalar((maxArmReach * 0.94) / dist);
     }
@@ -1043,7 +1199,7 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
       );
     }
 
-    this.ikSolver.solve(rig, arm, clampedTarget, this.tmpPoleW, 0.96);
+    this.ikSolver.solve(rig, arm, clampedTarget, this.tmpPoleW, stretch > 1 ? 0.995 : 0.96);
 
     if (blendWeight < 0.995) {
       this.tmpUpperPost.copy(arm.upperArm.quaternion);
@@ -1070,6 +1226,7 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
     this.root.scale.setScalar(state.rootScale);
 
     if (this.humanoidRig) {
+      for (const [bone, pos] of this.stretchBasePos) bone.position.copy(pos);
       if (this.mixer) {
         // Restore procedurally-driven bones to their last clean clip/rest pose BEFORE mixer.update(dt),
         // so Three.js PropertyMixer's unchanged-track skip never accumulates head gaze or freezes arm IK.
@@ -1091,6 +1248,7 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
       for (const [bone, baseQ] of this.proceduralBaseQuats) {
         baseQ.copy(bone.quaternion);
       }
+      for (const [bone, pos] of this.stretchBasePos) pos.copy(bone.position);
     }
 
     const isMousing =
@@ -1142,17 +1300,26 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
     const bodyShiftX = this.mouseShiftTargetX * mb;
     const bodyShiftZ = 0.06 * mb;
 
+    const keyZ = Math.max(
+      leftKeyActive ? (state.leftKeyWorld?.z ?? 0) : 0,
+      rightKeyActive ? (state.rightKeyWorld?.z ?? 0) : 0,
+    );
+    const leaning = (leftKeyActive || rightKeyActive) && this.shortArmAmt > 0;
+    this.keyLean += ((leaning ? this.shortArmAmt : 0) - this.keyLean) * approach(leaning ? 16 : 4, dt);
+    if (leaning) this.keyLeanFar += (clampNum((keyZ - 0.9) / 0.5, 0, 1) - this.keyLeanFar) * approach(12, dt);
+
     const breath = Math.sin(this.breathPhase) * 0.018 * (1 + state.sleepAmt * 0.4);
     const sq = clampNum(state.squash * 0.05, -0.05, 0.08);
     const hopY = this.boopBounce * 0.06;
 
-    this.modelHolder.position.set(bodyShiftX, hopY - this.mousePress * 0.018, bodyShiftZ);
+    this.modelHolder.position.set(bodyShiftX, hopY - this.mousePress * 0.018, bodyShiftZ + this.keyLean * 0.08);
     this.modelHolder.scale.set(1 - breath * 0.4 + sq * 0.5, 1 + breath - sq, 1 - breath * 0.4 + sq * 0.5);
     this.modelHolder.rotation.set(
       (this.leftTap + this.rightTap) * 0.04 +
         state.sleepAmt * 0.08 +
         mb * 0.04 +
-        this.mousePress * 0.025 -
+        this.mousePress * 0.025 +
+        this.keyLean * (0.08 + 0.12 * this.keyLeanFar) -
         0.03 * holderThinkTilt,
       clampNum(state.lookX * 0.18, -0.25, 0.25) -
         mb * 0.13 +
@@ -1182,6 +1349,7 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
       }
 
       this.applyMoodBones(this.humanoidRig, state);
+      this.applyTailKey(state);
 
       const leftArm = this.humanoidRig.viewerLeftArm;
       const rightArm = this.humanoidRig.viewerRightArm;
@@ -1199,10 +1367,12 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
 
       if (leftArm) {
         if (wantLeftIk) {
-          this.tmpTargetW.copy(state.leftPawWorld);
           if (isMousing) {
+            this.tmpTargetW.copy(state.leftPawWorld);
+            this.tmpTargetW.y += this.pawClearance * state.rootScale * 0.8;
             this.tmpTargetW.y += 0.02 - this.mousePress * 0.045;
           } else {
+            this.keyTarget(state.leftPawWorld, state.leftKeyWorld, state.rootScale);
             this.tmpTargetW.y += 0.03 - this.leftTap * 0.04;
           }
           if (this.leftArmIkWeight < 0.05) {
@@ -1217,7 +1387,7 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
       if (rightArm) {
         if (wantRightIk) {
           if (rightKeyActive) {
-            this.tmpTargetW.copy(state.rightPawWorld);
+            this.keyTarget(state.rightPawWorld, state.rightKeyWorld, state.rootScale);
             this.tmpTargetW.y += 0.03 - this.rightTap * 0.04;
           } else if (this.humanoidRig.bones.head) {
             this.humanoidRig.bones.head.getWorldPosition(this.tmpTargetW);
@@ -1312,6 +1482,8 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
     this.expressionDriver = null;
     this.tailLifts.length = 0;
     this.earSides.length = 0;
+    this.keyTail = null;
+    this.stretchBasePos.clear();
     this.framingBounds = null;
     this.lights.dispose();
     if (this.loadedScene) {

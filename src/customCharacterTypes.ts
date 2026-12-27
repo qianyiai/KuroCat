@@ -37,6 +37,13 @@ export interface Character3DFrameState {
   tailTargetWorld: THREE.Vector3;
   tailActive: boolean;
   tailReach: number;
+  /**
+   * Real keycap centres being pressed. The paw and tail targets above stay inside the built-in cat's
+   * comfortable reach, so characters that can reach further should aim at these instead.
+   */
+  leftKeyWorld?: THREE.Vector3 | null;
+  rightKeyWorld?: THREE.Vector3 | null;
+  tailKeyWorld?: THREE.Vector3 | null;
 
   /** Gaze in normalized [-1, 1] range (+X = screen right, +Y = up). */
   lookX: number;
