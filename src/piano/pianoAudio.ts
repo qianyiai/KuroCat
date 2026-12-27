@@ -6,6 +6,7 @@ import {
   type PianoScoreCategory,
   type PianoScorePackKey,
 } from './pianoPieceMeta';
+import { tx } from '../sourceText';
 
 // =============================================================================
 // KuroCat Classical Piano — Full 88-Key Concert Grand Synth & Unabridged Scores
@@ -1743,7 +1744,7 @@ export class ClassicalPianoPerformance {
   public nextAutoBeatIn = 0.45;
   public lastPlayerInputAt = -100000;
   public lastAnyStrikeAt = -100000;
-  public lastNoteText = '♪ 准备就绪';
+  public lastNoteText = tx('♪ 准备就绪');
   public notesPlayed = 0;
 
   public swayPhase = 0;

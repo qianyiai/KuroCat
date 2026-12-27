@@ -1,3 +1,4 @@
+import { tx } from './sourceText';
 export type NameTagMaterial = 'silver' | 'gold' | 'rose' | 'cobalt' | 'obsidian' | 'cream' | 'crimson';
 export type NameTagStrap = 'red' | 'blue' | 'caramel' | 'pink' | 'green' | 'black' | 'steelchain' | 'chain';
 export type NameTagSize = 'compact' | 'standard' | 'large';
@@ -26,11 +27,11 @@ export type CatNameTagMap = Record<string, CatNameTagEntry>;
 
 export const DEFAULT_CAT_TAG_NAMES: Record<string, string> = {
   black: 'Kuro',
-  ragdoll: '朵朵',
-  'orange-tabby': '大橘',
-  calico: '花卷',
-  tuxedo: '奥利奥',
-  siamese: '煤球',
+  get ragdoll() { return tx('朵朵'); },
+  get 'orange-tabby'() { return tx('大橘'); },
+  get calico() { return tx('花卷'); },
+  get tuxedo() { return tx('奥利奥'); },
+  get siamese() { return tx('煤球'); },
 };
 
 export const DEFAULT_CAT_TAG_NAMES_EN: Record<string, string> = {
@@ -90,7 +91,7 @@ export interface NameTagMaterialPalette {
 export const NAME_TAG_MATERIALS: Record<NameTagMaterial, NameTagMaterialPalette> = {
   gold: {
     id: 'gold',
-    label: '香槟雾金',
+    get label() { return tx('香槟雾金'); },
     baseTop: '#fae8b2',
     baseMid: '#e4c574',
     baseBottom: '#c6a24b',
@@ -109,7 +110,7 @@ export const NAME_TAG_MATERIALS: Record<NameTagMaterial, NameTagMaterialPalette>
   },
   silver: {
     id: 'silver',
-    label: '拉丝钛钢银',
+    get label() { return tx('拉丝钛钢银'); },
     baseTop: '#f8fbff',
     baseMid: '#dce4ef',
     baseBottom: '#bcc6d6',
@@ -128,7 +129,7 @@ export const NAME_TAG_MATERIALS: Record<NameTagMaterial, NameTagMaterialPalette>
   },
   rose: {
     id: 'rose',
-    label: '雾面玫瑰金',
+    get label() { return tx('雾面玫瑰金'); },
     baseTop: '#f4d8d2',
     baseMid: '#ddb2a9',
     baseBottom: '#bd8d83',
@@ -147,7 +148,7 @@ export const NAME_TAG_MATERIALS: Record<NameTagMaterial, NameTagMaterialPalette>
   },
   cobalt: {
     id: 'cobalt',
-    label: '电镀宝石蓝',
+    get label() { return tx('电镀宝石蓝'); },
     baseTop: '#3e6ee8',
     baseMid: '#2349ba',
     baseBottom: '#15318a',
@@ -166,7 +167,7 @@ export const NAME_TAG_MATERIALS: Record<NameTagMaterial, NameTagMaterialPalette>
   },
   obsidian: {
     id: 'obsidian',
-    label: '战术黑钛',
+    get label() { return tx('战术黑钛'); },
     baseTop: '#2c313b',
     baseMid: '#1b1f27',
     baseBottom: '#101319',
@@ -185,7 +186,7 @@ export const NAME_TAG_MATERIALS: Record<NameTagMaterial, NameTagMaterialPalette>
   },
   cream: {
     id: 'cream',
-    label: '奶油滴胶',
+    get label() { return tx('奶油滴胶'); },
     baseTop: '#ffffff',
     baseMid: '#fcf7ec',
     baseBottom: '#f2e8d4',
@@ -204,7 +205,7 @@ export const NAME_TAG_MATERIALS: Record<NameTagMaterial, NameTagMaterialPalette>
   },
   crimson: {
     id: 'crimson',
-    label: '朱砂烤漆',
+    get label() { return tx('朱砂烤漆'); },
     baseTop: '#d63e32',
     baseMid: '#b5251c',
     baseBottom: '#881611',
@@ -234,15 +235,15 @@ export interface NameTagStrapStyle {
 }
 
 export const NAME_TAG_STRAPS: Record<NameTagStrap, NameTagStrapStyle> = {
-  red: { id: 'red', label: '朱砂红', color: '#c9382e', edgeColor: '#8d1f18' },
-  blue: { id: 'blue', label: '雾霾蓝', color: '#477cc0', edgeColor: '#2b548a' },
-  caramel: { id: 'caramel', label: '焦糖小皮', color: '#b56a35', edgeColor: '#7a421b' },
-  pink: { id: 'pink', label: '樱花粉', color: '#e47c99', edgeColor: '#b5506d' },
-  green: { id: 'green', label: '松叶绿', color: '#458f5f', edgeColor: '#2a613d' },
-  black: { id: 'black', label: '曜石黑', color: '#242730', edgeColor: '#0f1116' },
+  red: { id: 'red', get label() { return tx('朱砂红'); }, color: '#c9382e', edgeColor: '#8d1f18' },
+  blue: { id: 'blue', get label() { return tx('雾霾蓝'); }, color: '#477cc0', edgeColor: '#2b548a' },
+  caramel: { id: 'caramel', get label() { return tx('焦糖小皮'); }, color: '#b56a35', edgeColor: '#7a421b' },
+  pink: { id: 'pink', get label() { return tx('樱花粉'); }, color: '#e47c99', edgeColor: '#b5506d' },
+  green: { id: 'green', get label() { return tx('松叶绿'); }, color: '#458f5f', edgeColor: '#2a613d' },
+  black: { id: 'black', get label() { return tx('曜石黑'); }, color: '#242730', edgeColor: '#0f1116' },
   steelchain: {
     id: 'steelchain',
-    label: '银色钢珠链',
+    get label() { return tx('银色钢珠链'); },
     color: '#cfd8e4',
     edgeColor: '#7c8799',
     isChain: true,
@@ -251,7 +252,7 @@ export const NAME_TAG_STRAPS: Record<NameTagStrap, NameTagStrapStyle> = {
   },
   chain: {
     id: 'chain',
-    label: '细金珠链',
+    get label() { return tx('细金珠链'); },
     color: '#e2b855',
     edgeColor: '#a87f24',
     isChain: true,

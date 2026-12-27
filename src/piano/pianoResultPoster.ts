@@ -7,6 +7,7 @@
 // =============================================================================
 
 import { pt } from './pianoUiI18n';
+import { tx } from '../sourceText';
 
 export interface PianoResultPosterDuetPlayer {
   nick: string;
@@ -912,7 +913,7 @@ export async function renderPianoResultPosterDataUrl(
   const venueBadgeText = input.duet
     ? isZhLoc
       ? `🎹 双猫合奏 · ${input.duet.host.nick} × ${input.duet.peer.nick}`
-      : `🎹 Cat Duet · ${input.duet.host.nick} × ${input.duet.peer.nick}`
+      : tx('🎹 Cat Duet · {0} × {1}', input.duet.host.nick, input.duet.peer.nick)
     : `${stageTagBase}${breedSuffix}`;
   drawPill(ctx, {
     x: fx + 22,
@@ -1013,7 +1014,7 @@ export async function renderPianoResultPosterDataUrl(
     ctx.fillStyle = totalGrad;
     const totalTitle = isZhLoc
       ? `🤝 双猫合奏总分 ${totalDuetScore.toLocaleString('en-US')}`
-      : `🤝 Duet Total ${totalDuetScore.toLocaleString('en-US')}`;
+      : tx('🤝 Duet Total {0}', totalDuetScore.toLocaleString('en-US'));
     ctx.fillText(fitTextWithEllipsis(ctx, totalTitle, 610), bannerX + 28, bannerY + bannerH * 0.52);
 
     drawPill(ctx, {
@@ -1023,7 +1024,7 @@ export async function renderPianoResultPosterDataUrl(
       padX: 20,
       text: isZhLoc
         ? `✨ 平均精准 ${avgHarmonyAcc.toFixed(1)}%`
-        : `✨ Harmony ${avgHarmonyAcc.toFixed(1)}%`,
+        : tx('✨ Harmony {0}%', avgHarmonyAcc.toFixed(1)),
       font: `800 21px ${FONT_SANS}`,
       fill: 'rgba(125, 211, 252, 0.16)',
       stroke: 'rgba(125, 211, 252, 0.52)',
@@ -1277,8 +1278,8 @@ export async function renderPianoResultPosterDataUrl(
       ctx.restore();
     };
 
-    drawDuetPlayerColumn(60, hostP, isZhLoc ? '我的演奏' : 'MY PLAY', true);
-    drawDuetPlayerColumn(60 + colW + colGap, peerP, isZhLoc ? '搭档演奏' : 'PARTNER', false);
+    drawDuetPlayerColumn(60, hostP, isZhLoc ? '我的演奏' : tx('MY PLAY'), true);
+    drawDuetPlayerColumn(60 + colW + colGap, peerP, isZhLoc ? '搭档演奏' : tx('PARTNER'), false);
   } else {
   // ---------------------------------------------------------------------------
   // 5) XL Grade Emblem + Giant Accuracy % + Dual Score/Combo Hero Card (960 x 346)

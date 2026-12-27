@@ -8,6 +8,7 @@ import {
   appearanceHasHeadTopGear,
 } from './visitAccessories3d';
 import type { VisitCatAppearance } from './visitTypes';
+import { tx } from '../sourceText';
 
 export interface PianoDuetPartnerInfo {
   uid: string;
@@ -167,7 +168,7 @@ export class PianoDuetOverlay {
   private privacyMode = false;
   private currentSkinKey = '';
   private lastBreed = 'orange-tabby';
-  private lastNick = '好友';
+  private lastNick = tx('好友');
   private lastAppearance: VisitCatAppearance | null | undefined = null;
   private seatX = 0.56;
 

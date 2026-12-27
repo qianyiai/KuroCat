@@ -18,6 +18,7 @@ import {
   getLocalizedPieceTitle,
   resolvePianoLocale,
 } from './pianoPieceI18n';
+import { tx } from '../sourceText';
 
 // =============================================================================
 // 3D Classical Concert Grand Piano Stage + Bespoke Cat Tailcoat
@@ -169,7 +170,7 @@ const CAT_BASE_Z = -0.20;
 
 const DEFAULT_PLAZA_FALLBACK_SKIN: CatSkinConfig = {
   id: 'black',
-  name: '小黑猫',
+  get name() { return tx('小黑猫'); },
   furColor: '#141314',
   eyeColorTop: '#d4f044',
 };

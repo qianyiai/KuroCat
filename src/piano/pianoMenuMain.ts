@@ -1,3 +1,6 @@
+import { followAppLocale } from '../windowLocale';
+import { txMsg } from '../sourceText';
+import { setActiveLocale } from '../i18n';
 import { copyTextToClipboard as copyPlainTextToClipboard } from '../clipboardText';
 import { invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
@@ -1167,6 +1170,7 @@ function applyIncomingState(payload: PianoPanelStatePayload): void {
   };
 
   const resolvedLoc = setPianoRuntimeLocale(state.locale);
+  setActiveLocale(state.locale);
   document.documentElement.lang = resolvedLoc;
   document.documentElement.dir = pianoLocaleDirection(resolvedLoc);
 
@@ -1371,7 +1375,7 @@ function bindEvents(): void {
         });
       } catch (err) {
         setLocalHint(
-          err instanceof Error ? err.message : String(err),
+          txMsg(err instanceof Error ? err.message : String(err)),
           true,
         );
       }
@@ -1539,6 +1543,7 @@ function bindEvents(): void {
 async function init(): Promise<void> {
   bindEvents();
   renderAll();
+  void followAppLocale(renderAll);
 
   if (!isTauriRuntime) return;
 

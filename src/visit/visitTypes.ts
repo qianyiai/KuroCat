@@ -2,6 +2,7 @@ import type { CollarColorId } from '../catEngine3d';
 import type { CatNameTagConfig } from '../catNameTag';
 import type { CatSkinConfig } from '../catSkins';
 import type { AccessorySlot, AccessoryTabSlot, AccessoryTransform, CustomCatParts2D } from '../wardrobeTypes';
+import { tx } from '../sourceText';
 
 export type VisitHubTab = 'desk' | 'piano';
 export type VisitCoopGameId = 'fishing' | 'cafe';
@@ -41,20 +42,20 @@ export interface VisitStrangerPreset {
 }
 
 export const VISIT_STRANGER_PRESETS: readonly VisitStrangerPreset[] = [
-  { id: 'hi', emoji: '👋', shortLabel: '打招呼', text: '👋 哈喽！来一起陪坐摸鱼~' },
-  { id: 'focus', emoji: '📚', shortLabel: '一起冲', text: '📚 一起认真工作学习冲呀！' },
-  { id: 'cute', emoji: '✨', shortLabel: '夸可爱', text: '✨ 你的小宠物太可爱啦！' },
-  { id: 'coffee', emoji: '☕', shortLabel: '喝口水', text: '☕ 休息一下喝口水吧~' },
-  { id: 'piano', emoji: '🎹', shortLabel: '约弹琴', text: '🎹 要不要一起弹首 4K 钢琴？' },
-  { id: 'bye', emoji: '👋', shortLabel: '先撤啦', text: '👋 今天很开心，先撤啦~' },
+  { id: 'hi', emoji: '👋', get shortLabel() { return tx('打招呼'); }, text: '👋 哈喽！来一起陪坐摸鱼~' },
+  { id: 'focus', emoji: '📚', get shortLabel() { return tx('一起冲'); }, text: '📚 一起认真工作学习冲呀！' },
+  { id: 'cute', emoji: '✨', get shortLabel() { return tx('夸可爱'); }, text: '✨ 你的小宠物太可爱啦！' },
+  { id: 'coffee', emoji: '☕', get shortLabel() { return tx('喝口水'); }, text: '☕ 休息一下喝口水吧~' },
+  { id: 'piano', emoji: '🎹', get shortLabel() { return tx('约弹琴'); }, text: '🎹 要不要一起弹首 4K 钢琴？' },
+  { id: 'bye', emoji: '👋', get shortLabel() { return tx('先撤啦'); }, text: '👋 今天很开心，先撤啦~' },
 ];
 
 export const VISIT_MATCH_VIBE_META: Record<string, { emoji: string; label: string }> = {
-  any: { emoji: '🎲', label: '随便偶遇' },
-  chill: { emoji: '🐾', label: '摸鱼陪坐' },
-  fishing: { emoji: '🎣', label: '双猫钓鱼' },
-  cafe: { emoji: '☕', label: '双猫咖啡厅' },
-  piano: { emoji: '🎹', label: '4K 音游' },
+  any: { emoji: '🎲', get label() { return tx('随便偶遇'); } },
+  chill: { emoji: '🐾', get label() { return tx('摸鱼陪坐'); } },
+  fishing: { emoji: '🎣', get label() { return tx('双猫钓鱼'); } },
+  cafe: { emoji: '☕', get label() { return tx('双猫咖啡厅'); } },
+  piano: { emoji: '🎹', get label() { return tx('4K 音游'); } },
 };
 
 export function getVisitMatchVibeMeta(vibe: VisitMatchVibe, customLabel?: string): { emoji: string; label: string } {
@@ -88,42 +89,42 @@ export const VISIT_GUEST_PROP_META: Record<VisitGuestProp, VisitGuestPropMeta> =
   cushion: {
     id: 'cushion',
     emoji: '🛋️',
-    label: '猫窝圆垫',
-    shortLabel: '猫窝',
-    selfSwitchBubble: '🛋️ 铺好毛绒猫窝圆垫，软乎乎陪你~',
-    peerSwitchBubble: (nick) => `🛋️ ${nick} 抱来毛绒猫窝窝好啦~`,
+    get label() { return tx('猫窝圆垫'); },
+    get shortLabel() { return tx('猫窝'); },
+    get selfSwitchBubble() { return tx('🛋️ 铺好毛绒猫窝圆垫，软乎乎陪你~'); },
+    peerSwitchBubble: (nick) => tx('🛋️ {0} 抱来毛绒猫窝窝好啦~', nick),
   },
   book: {
     id: 'book',
     emoji: '📖',
-    label: '翻页小书',
-    shortLabel: '小书',
-    selfSwitchBubble: '📖 摊开小书来云自习，一起卷~',
-    peerSwitchBubble: (nick) => `📖 ${nick} 抱出小书开始认真自习啦~`,
+    get label() { return tx('翻页小书'); },
+    get shortLabel() { return tx('小书'); },
+    get selfSwitchBubble() { return tx('📖 摊开小书来云自习，一起卷~'); },
+    peerSwitchBubble: (nick) => tx('📖 {0} 抱出小书开始认真自习啦~', nick),
   },
   cafe: {
     id: 'cafe',
     emoji: '☕',
-    label: '热拿铁',
-    shortLabel: '拿铁',
-    selfSwitchBubble: '☕ 端杯猫咖热拿铁来摸会儿鱼~',
-    peerSwitchBubble: (nick) => `☕ ${nick} 端了杯热拿铁来摸鱼~`,
+    get label() { return tx('热拿铁'); },
+    get shortLabel() { return tx('拿铁'); },
+    get selfSwitchBubble() { return tx('☕ 端杯猫咖热拿铁来摸会儿鱼~'); },
+    peerSwitchBubble: (nick) => tx('☕ {0} 端了杯热拿铁来摸鱼~', nick),
   },
   scratcher: {
     id: 'scratcher',
     emoji: '📦',
-    label: '猫抓板',
-    shortLabel: '抓板',
-    selfSwitchBubble: '📦 搬出瓦楞猫抓板，忙起来咔嚓挠！',
-    peerSwitchBubble: (nick) => `📦 ${nick} 搬出猫抓板准备爆肝啦！`,
+    get label() { return tx('猫抓板'); },
+    get shortLabel() { return tx('抓板'); },
+    get selfSwitchBubble() { return tx('📦 搬出瓦楞猫抓板，忙起来咔嚓挠！'); },
+    peerSwitchBubble: (nick) => tx('📦 {0} 搬出猫抓板准备爆肝啦！', nick),
   },
   pure: {
     id: 'pure',
     emoji: '🐾',
-    label: '纯猫无道具',
-    shortLabel: '无道具',
-    selfSwitchBubble: '🐾 收起小道具，乖乖揣手陪你~',
-    peerSwitchBubble: (nick) => `🐾 ${nick} 收起小道具乖乖揣手陪坐~`,
+    get label() { return tx('纯猫无道具'); },
+    get shortLabel() { return tx('无道具'); },
+    get selfSwitchBubble() { return tx('🐾 收起小道具，乖乖揣手陪你~'); },
+    peerSwitchBubble: (nick) => tx('🐾 {0} 收起小道具乖乖揣手陪坐~', nick),
   },
 };
 
@@ -605,12 +606,12 @@ export function getSavedVisitNick(fallbackTagName?: string): string {
   } catch {
     // ignore
   }
-  return tagFallback || '小黑猫';
+  return tagFallback || tx('小黑猫');
 }
 
 export function saveVisitNick(nick: string, fallbackTagName?: string): string {
   const trimmed = nick.trim().slice(0, 16);
-  const tagFallback = fallbackTagName?.trim().slice(0, 16) || '小黑猫';
+  const tagFallback = fallbackTagName?.trim().slice(0, 16) || tx('小黑猫');
   try {
     if (!trimmed) {
       localStorage.removeItem(VISIT_NICK_STORAGE_KEY);

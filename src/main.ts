@@ -184,6 +184,7 @@ import {
   setActiveLocaleAsync,
   t,
 } from './i18n';
+import { tx, usesZhText, txMsg } from './sourceText';
 
 type DesktopRenderMode = '2d' | '3d';
 type HeadphoneMode = 'auto' | 'on' | 'off';
@@ -805,7 +806,7 @@ function broadcastSkillVisitStateNow(
   const room = desktopVisit?.getSkillVisitRoom(skillId || undefined) ?? null;
   const curBreedId = (settings.catBreed || 'black').trim();
   const collarTagName = resolveCatNameTagEntry(curBreedId, settings.catNameTags).name?.trim() || '';
-  const selfName = desktopVisit?.getMyNick()?.trim() || collarTagName || '小黑猫';
+  const selfName = desktopVisit?.getMyNick()?.trim() || collarTagName || tx('小黑猫');
   const avatarUrl = cap?.selfAvatar || room?.self?.avatarDataUrl || undefined;
   const pawUrl = cap?.selfPaw || room?.self?.pawDataUrl || undefined;
   broadcastSkillHudFromMain({
@@ -917,7 +918,7 @@ function handleSkillHudMessageFromSkill(msg: SkillHudBroadcastMessage | null | u
       broadcastSkillHudFromMain({
         type: 'visit-plugin-error',
         skillId: msg.skillId || '',
-        payload: { code: 'NOT_IN_ROOM', msg: '当前未在双人联机房间内' },
+        payload: { code: 'NOT_IN_ROOM', msg: tx('当前未在双人联机房间内') },
       });
     }
     return;
@@ -2946,7 +2947,7 @@ function handleTreatEngineUpdate(source: '2d' | '3d', st: TreatStatusSnapshot): 
 
 function startTreatModeDesktop(flavor?: string): void {
   if (isMultiplayerVisitBlockingSolo()) {
-    desktopVisit?.notifySoloBlockedInVisit?.('喂猫条');
+    desktopVisit?.notifySoloBlockedInVisit?.(tx('喂猫条'));
     void invoke('set_treat_active', { active: false }).catch(() => {});
     syncExclusiveSceneActiveToBackend();
     return;
@@ -3029,7 +3030,7 @@ let pendingCatchRafId: number | null = null;
 
 function isEnglishLocale(): boolean {
   const loc = getActiveLocale();
-  return !loc.toLowerCase().startsWith('zh');
+  return !usesZhText(loc);
 }
 
 function getAquariumPillSnapshot() {
@@ -3220,7 +3221,7 @@ function handleLiveFishCaught(ev: LiveFishingCatchEvent): void {
   const en = isEnglishLocale();
   const flavorIcon =
     yieldInfo.flavor === 'salmon' ? '🍣' : yieldInfo.flavor === 'lobster' ? '🦞' : '🍗';
-  const qualityNames = en ? ['Normal', 'Silver', 'Gold', 'Prismatic'] : ['普通', '银星', '金星', '幻彩'];
+  const qualityNames = en ? ['Normal', 'Silver', 'Gold', 'Prismatic'] : [tx('普通'), tx('银星'), tx('金星'), tx('幻彩')];
 
   pendingCatchEvent = ev;
   pendingCatchRemainingMs = CATCH_DECISION_MS;
@@ -3238,7 +3239,7 @@ function handleLiveFishCaught(ev: LiveFishingCatchEvent): void {
       fcfBadgeEl.textContent = 'NEW';
       fcfBadgeEl.classList.remove('hidden');
     } else if (alreadyInTank) {
-      fcfBadgeEl.textContent = en ? 'DUP +1' : '重复 +1';
+      fcfBadgeEl.textContent = en ? 'DUP +1' : tx('重复 +1');
       fcfBadgeEl.classList.remove('hidden');
     } else {
       fcfBadgeEl.classList.add('hidden');
@@ -3254,16 +3255,16 @@ function handleLiveFishCaught(ev: LiveFishingCatchEvent): void {
         ? '🐠 +1 Tank'
         : '🐠 Into Tank'
       : alreadyInTank
-        ? '🐠 重复进缸'
-        : '🐠 噗通进缸';
+        ? tx('🐠 重复进缸')
+        : tx('🐠 噗通进缸');
   }
   if (fcfBtnTreatEl) {
     fcfBtnTreatEl.textContent = en
       ? `🍖 ${flavorIcon}×${yieldInfo.count}`
-      : `🍖 换 ${flavorIcon}×${yieldInfo.count}`;
+      : tx('🍖 换 {0}×{1}', flavorIcon, yieldInfo.count);
   }
   if (fcfBtnCloseEl) {
-    const closeLabel = en ? 'Close notification' : '关闭通知';
+    const closeLabel = en ? 'Close notification' : tx('关闭通知');
     fcfBtnCloseEl.title = closeLabel;
     fcfBtnCloseEl.setAttribute('aria-label', closeLabel);
   }
@@ -3365,7 +3366,7 @@ function stopTeaserWandDesktop(reason: TeaserWandSnapshot['exitReason'] = 'manua
 
 async function startTeaserWandDesktop(): Promise<void> {
   if (isMultiplayerVisitBlockingSolo()) {
-    desktopVisit?.notifySoloBlockedInVisit?.('逗猫棒');
+    desktopVisit?.notifySoloBlockedInVisit?.(tx('逗猫棒'));
     void invoke('set_teaser_wand_active', { active: false }).catch(() => {});
     syncTeaserWandSnapshotToBackend();
     syncExclusiveSceneActiveToBackend();
@@ -3791,7 +3792,7 @@ async function startFishingDesktop(testCatchId?: FishingCatchId): Promise<void> 
   if (isMultiplayerVisitBlockingSolo()) {
     fishingPendingStart = false;
     fishingPendingTestCatch = null;
-    desktopVisit?.notifySoloBlockedInVisit?.('摸鱼钓鱼');
+    desktopVisit?.notifySoloBlockedInVisit?.(tx('摸鱼钓鱼'));
     syncExclusiveSceneActiveToBackend();
     return;
   }
@@ -4258,7 +4259,7 @@ function isCafeUnsupportedBreedNow(): boolean {
 async function startCafeDesktop(): Promise<void> {
   if (isMultiplayerVisitBlockingSolo()) {
     cafePendingStart = false;
-    desktopVisit?.notifySoloBlockedInVisit?.('猫咪咖啡厅');
+    desktopVisit?.notifySoloBlockedInVisit?.(tx('猫咪咖啡厅'));
     syncExclusiveSceneActiveToBackend();
     return;
   }
@@ -5395,8 +5396,8 @@ async function startVisitCoopDesktop(game: VisitCoopGameId): Promise<void> {
 
   const previewRoom = desktopVisit?.getRoom() ?? null;
   const previewHostApp = buildHostVisitAppearance();
-  const previewHostNick = desktopVisit?.getMyNick() || previewHostApp.nameTag?.name || '我的猫';
-  const previewPeerNick = desktopVisit?.getPeerDisplayNamePublic() || previewRoom?.peer.nick || '好友猫';
+  const previewHostNick = desktopVisit?.getMyNick() || previewHostApp.nameTag?.name || tx('我的猫');
+  const previewPeerNick = desktopVisit?.getPeerDisplayNamePublic() || previewRoom?.peer.nick || tx('好友猫');
 
   // Show the unified GPU-composited loading card at 0ms latency BEFORE dynamically importing the 3D co-op bundle!
   document.documentElement.classList.add('visit-coop-desktop-active');
@@ -5410,9 +5411,9 @@ async function startVisitCoopDesktop(game: VisitCoopGameId): Promise<void> {
   engine?.stop();
   coopTransitionOverlay.showLoading({
     game,
-    title: game === 'cafe' ? '双猫咖啡吧台' : '双猫大帆船',
+    title: game === 'cafe' ? tx('双猫咖啡吧台') : tx('双猫大帆船'),
     badge: `${previewHostNick} × ${previewPeerNick}`,
-    subtitle: game === 'cafe' ? '正在预热浓缩机与双人拉花台…' : '正在展开海面与双猫钓竿…',
+    subtitle: game === 'cafe' ? tx('正在预热浓缩机与双人拉花台…') : tx('正在展开海面与双猫钓竿…'),
     progress: 0.16,
     onCancel: () => stopVisitCoopDesktop(false),
   });
@@ -5446,7 +5447,7 @@ async function startVisitCoopDesktop(game: VisitCoopGameId): Promise<void> {
       return;
     }
 
-    coopTransitionOverlay.updateLoading('正在布置 3D 舞台与猫猫…', 0.48);
+    coopTransitionOverlay.updateLoading(tx('正在布置 3D 舞台与猫猫…'), 0.48);
     await yieldFrame();
     if (seq !== visitCoopLaunchSeq) {
       return;
@@ -5460,8 +5461,8 @@ async function startVisitCoopDesktop(game: VisitCoopGameId): Promise<void> {
     const room = desktopVisit?.getRoom() ?? null;
     const hostApp = buildHostVisitAppearance();
     const peerApp = desktopVisit?.getPeerAppearance() ?? null;
-    const hostNick = desktopVisit?.getMyNick() || hostApp.nameTag?.name || '我的猫';
-    const peerNick = desktopVisit?.getPeerDisplayNamePublic() || room?.peer.nick || '好友猫';
+    const hostNick = desktopVisit?.getMyNick() || hostApp.nameTag?.name || tx('我的猫');
+    const peerNick = desktopVisit?.getPeerDisplayNamePublic() || room?.peer.nick || tx('好友猫');
     const pairLabel = `${hostNick} × ${peerNick}`;
     const isLivePeer = Boolean(desktopVisit && !desktopVisit.isDemoMode());
 
@@ -5560,7 +5561,7 @@ function registerBuiltinDesktopActivities(): void {
     source: 'builtin',
     tier: 'desktop-exclusive',
     players: 'solo',
-    title: '摸鱼钓鱼',
+    title: tx('摸鱼钓鱼'),
     async mount(ctx) {
       const testCatchId = ctx.params?.testCatchId as FishingCatchId | undefined;
       ctx.scope.add(() => {
@@ -5576,7 +5577,7 @@ function registerBuiltinDesktopActivities(): void {
     source: 'builtin',
     tier: 'desktop-exclusive',
     players: 'solo',
-    title: '猫咪咖啡厅',
+    title: tx('猫咪咖啡厅'),
     async mount(ctx) {
       ctx.scope.add(() => {
         if (cafeModeActive || cafePendingStart) {
@@ -5591,7 +5592,7 @@ function registerBuiltinDesktopActivities(): void {
     source: 'builtin',
     tier: 'desktop-exclusive',
     players: 'both',
-    title: '钢琴厅',
+    title: tx('钢琴厅'),
     async mount(ctx) {
       const pieceKey = typeof ctx.params?.pieceKey === 'string' ? ctx.params.pieceKey : undefined;
       ctx.scope.add(() => {
@@ -5607,7 +5608,7 @@ function registerBuiltinDesktopActivities(): void {
     source: 'builtin',
     tier: 'desktop-exclusive',
     players: 'duo',
-    title: '双猫大帆船',
+    title: tx('双猫大帆船'),
     async mount(ctx) {
       ctx.scope.add(() => {
         if (activeVisitCoopGame === 'fishing' || visitCoopLoadingGame === 'fishing') {
@@ -5622,7 +5623,7 @@ function registerBuiltinDesktopActivities(): void {
     source: 'builtin',
     tier: 'desktop-exclusive',
     players: 'duo',
-    title: '双猫咖啡吧台',
+    title: tx('双猫咖啡吧台'),
     async mount(ctx) {
       ctx.scope.add(() => {
         if (activeVisitCoopGame === 'cafe' || visitCoopLoadingGame === 'cafe') {
@@ -5671,8 +5672,8 @@ async function ensureDesktopVisitInitialized(): Promise<DesktopVisitManager> {
         stopVisitCoopDesktop(true);
         showUpdateToast(
           exitedGame === 'cafe'
-            ? '🚪 好友已结束猫咖，回到串门模式啦~'
-            : '🚪 好友已结束一起钓鱼，回到串门模式啦~',
+            ? tx('🚪 好友已结束猫咖，回到串门模式啦~')
+            : tx('🚪 好友已结束一起钓鱼，回到串门模式啦~'),
           { autoHideMs: 3600, kind: 'transient' },
         );
         return;
@@ -5688,7 +5689,7 @@ async function ensureDesktopVisitInitialized(): Promise<DesktopVisitManager> {
       if (snap?.pieceKey) {
         return { key: snap.pieceKey, title: snap.pieceTitle || snap.pieceKey };
       }
-      return { key: 'canon', title: '卡农 D 大调' };
+      return { key: 'canon', title: tx('卡农 D 大调') };
     },
     getCustomPianoPieceByKey: (key: string) => {
       return pianoController?.getCustomPieceByKey(key) ?? pendingTransientFriendScores.get(key) ?? null;
@@ -5735,12 +5736,12 @@ async function ensureDesktopVisitInitialized(): Promise<DesktopVisitManager> {
         }
 
         const hostNick =
-          desktopVisit?.getMyNick() || buildHostVisitAppearance().nameTag?.name || '我的猫';
-        const peerNick = desktopVisit?.getPeerDisplayNamePublic() || req.peer?.nick || '好友猫';
+          desktopVisit?.getMyNick() || buildHostVisitAppearance().nameTag?.name || tx('我的猫');
+        const peerNick = desktopVisit?.getPeerDisplayNamePublic() || req.peer?.nick || tx('好友猫');
         const knownTitle =
           pendingTransientFriendScores.get(req.pieceKey)?.title ||
           pianoController?.getCustomPieceByKey(req.pieceKey)?.title;
-        const sectionLabel = req.section === 'full' ? '完整版' : '精华版';
+        const sectionLabel = req.section === 'full' ? tx('完整版') : tx('精华版');
         const initialBadge = knownTitle
           ? `${knownTitle} · ${req.lanes}K · ${sectionLabel}`
           : `${hostNick} × ${peerNick} · ${req.lanes}K · ${sectionLabel}`;
@@ -5748,9 +5749,9 @@ async function ensureDesktopVisitInitialized(): Promise<DesktopVisitManager> {
         // 0ms silky GPU loading card BEFORE heavy Three.js PianoStage3D + PianoDuetOverlay + synth init!
         coopTransitionOverlay.showLoading({
           game: 'piano',
-          title: '双猫钢琴合奏',
+          title: tx('双猫钢琴合奏'),
           badge: initialBadge,
-          subtitle: '正在展开 3D 音乐厅与同步乐谱…',
+          subtitle: tx('正在展开 3D 音乐厅与同步乐谱…'),
           progress: 0.18,
           onCancel: () => stopPianoDesktop(),
         });
@@ -5797,7 +5798,7 @@ async function ensureDesktopVisitInitialized(): Promise<DesktopVisitManager> {
             knownTitle ||
             `${hostNick} × ${peerNick}`;
           coopTransitionOverlay.updateLoading(
-            '正在布置双猫合奏席位…',
+            tx('正在布置双猫合奏席位…'),
             0.52,
             `${resolvedTitle} · ${req.lanes}K · ${sectionLabel}`,
           );
@@ -5809,7 +5810,7 @@ async function ensureDesktopVisitInitialized(): Promise<DesktopVisitManager> {
           }
 
           syncPianoDuetPartnerFromVisit();
-          coopTransitionOverlay.updateLoading('正在加载同步乐谱与音游轨道…', 0.78);
+          coopTransitionOverlay.updateLoading(tx('正在加载同步乐谱与音游轨道…'), 0.78);
           await yieldFrame();
           if (coopSeq !== pianoCoopLaunchSeq) return;
           if (privacyActive || !pianoModeActive || !pianoController) {
@@ -5881,7 +5882,7 @@ async function ensureDesktopVisitInitialized(): Promise<DesktopVisitManager> {
       const msgType = typeof msg?.t === 'string' ? msg.t : '';
       if (msgType === 'p_bye' && (pianoCoopOpening || pianoLoadingOverlayActive)) {
         stopPianoDesktop(false, true);
-        showUpdateToast('🚪 好友已结束双猫音游，回到串门模式啦~', {
+        showUpdateToast(tx('🚪 好友已结束双猫音游，回到串门模式啦~'), {
           autoHideMs: 3600,
           kind: 'transient',
         });
@@ -5946,7 +5947,7 @@ function buildPianoCallbacks(): DesktopPianoCallbacks {
       const activeCat = catList.find((c) => c.id === settings.catBreed);
       return activeCat
         ? localizeBreedName(activeCat.id, activeCat.name, activeCat.builtin)
-        : '我的猫';
+        : tx('我的猫');
     },
     getHostEngine3D: () => (active3d && engine3d ? engine3d : null),
     captureHostRawFrameDataUrl: () => (active3d && engine3d ? engine3d.captureFrameDataUrl() : null),
@@ -5976,7 +5977,7 @@ function buildPianoCallbacks(): DesktopPianoCallbacks {
     },
     onPartnerExitedCoop: () => {
       stopPianoDesktop(false, true);
-      showUpdateToast('🚪 好友已结束双猫音游，回到串门模式啦~', {
+      showUpdateToast(tx('🚪 好友已结束双猫音游，回到串门模式啦~'), {
         autoHideMs: 3600,
         kind: 'transient',
       });
@@ -6094,7 +6095,7 @@ async function startPianoDesktop(
   if (isMultiplayerVisitBlockingSolo() && !options?.externalCoopLoader && !pianoCoopOpening) {
     pianoPendingStart = false;
     pianoPendingPieceKey = undefined;
-    desktopVisit?.notifySoloBlockedInVisit?.('钢琴厅');
+    desktopVisit?.notifySoloBlockedInVisit?.(tx('钢琴厅'));
     syncExclusiveSceneActiveToBackend();
     return;
   }
@@ -6140,12 +6141,12 @@ async function startPianoDesktop(
     pianoLoadingOverlayActive = true;
     syncExclusiveSceneActiveToBackend();
     if (coopTransitionOverlay.isVisible() && coopTransitionOverlay.getCurrentGame() === 'piano') {
-      coopTransitionOverlay.updateLoading('正在布置三角钢琴舞台…', 0.45);
+      coopTransitionOverlay.updateLoading(tx('正在布置三角钢琴舞台…'), 0.45);
     } else {
       coopTransitionOverlay.showLoading({
         game: 'piano',
-        title: 'KuroCat 钢琴厅',
-        subtitle: '正在调音三角钢琴…',
+        title: tx('KuroCat 钢琴厅'),
+        subtitle: tx('正在调音三角钢琴…'),
         progress: 0.25,
         onCancel: () => stopPianoDesktop(),
       });
@@ -6173,7 +6174,7 @@ async function startPianoDesktop(
   if (use3d) {
     if (!engine3d || !active3d) {
       if (ownSoloLoader) {
-        coopTransitionOverlay.updateLoading('正在唤醒 3D 舞台引擎…', 0.36);
+        coopTransitionOverlay.updateLoading(tx('正在唤醒 3D 舞台引擎…'), 0.36);
       }
       pianoPendingStart = true;
       pianoPendingPieceKey = preferredPieceKey;
@@ -6203,7 +6204,7 @@ async function startPianoDesktop(
       return;
     }
     if (ownSoloLoader) {
-      coopTransitionOverlay.updateLoading('正在展开演奏厅与乐谱…', 0.72);
+      coopTransitionOverlay.updateLoading(tx('正在展开演奏厅与乐谱…'), 0.72);
       await yieldFrame();
       if (
         launchSeq !== exclusiveModeLaunchSeq ||
@@ -6242,7 +6243,7 @@ async function startPianoDesktop(
     syncSantaHatBubbleUI();
     scheduleAgentBubbleLayout();
     if (ownSoloLoader) {
-      coopTransitionOverlay.updateLoading('三角钢琴准备就绪 ♪', 1);
+      coopTransitionOverlay.updateLoading(tx('三角钢琴准备就绪 ♪'), 1);
       await yieldTwoFrames();
       if (
         launchSeq === exclusiveModeLaunchSeq &&
@@ -6258,7 +6259,7 @@ async function startPianoDesktop(
   // Native pure-2D Piano path (all 2D cats, DaFeiYu, Win7 ULW, WebGL fallback, `?mode=2d&piano=1`)
   if (active3d || !engine) {
     if (ownSoloLoader) {
-      coopTransitionOverlay.updateLoading('正在唤醒 2D 舞台引擎…', 0.42);
+      coopTransitionOverlay.updateLoading(tx('正在唤醒 2D 舞台引擎…'), 0.42);
     }
     activateRenderEngine();
     const loaded = await ensureEngine2D();
@@ -6306,7 +6307,7 @@ async function startPianoDesktop(
     return;
   }
   if (ownSoloLoader) {
-    coopTransitionOverlay.updateLoading('正在展开演奏厅与乐谱…', 0.76);
+    coopTransitionOverlay.updateLoading(tx('正在展开演奏厅与乐谱…'), 0.76);
     await yieldFrame();
     if (
       launchSeq !== exclusiveModeLaunchSeq ||
@@ -6344,7 +6345,7 @@ async function startPianoDesktop(
   scheduleAgentBubbleLayout();
   requestAnimationFrame(() => syncWin7OverlayFn?.(false));
   if (ownSoloLoader) {
-    coopTransitionOverlay.updateLoading('三角钢琴准备就绪 ♪', 1);
+    coopTransitionOverlay.updateLoading(tx('三角钢琴准备就绪 ♪'), 1);
     await yieldTwoFrames();
     if (
       launchSeq === exclusiveModeLaunchSeq &&
@@ -9550,7 +9551,7 @@ async function confirmTailPicker(): Promise<void> {
     });
   } catch (error) {
     console.error('保存自定义尾巴按键失败', error);
-    tailPickerStatusOverride = '保存失败，请重试';
+    tailPickerStatusOverride = tx('保存失败，请重试');
     syncTailPickerSelection();
     return;
   } finally {
@@ -9969,12 +9970,12 @@ function handleUpdateProgressEvent(ev: UpdateProgressEvent, fromManual = false):
     case 'installing':
       updateBusy = true;
       setUpdateHint(t('menu.checking_short'), 'ready');
-      showUpdateToast(`⏳ ${ev.message}`, { busy: true, kind: 'transient' });
+      showUpdateToast(`⏳ ${txMsg(ev.message)}`, { busy: true, kind: 'transient' });
       break;
     case 'error':
       updateBusy = false;
       setUpdateHint('⚠', 'error');
-      showUpdateToast(`⚠ ${ev.message}`, {
+      showUpdateToast(`⚠ ${txMsg(ev.message)}`, {
         showOpen: true,
         autoHideMs: 5200,
         kind: 'transient',
@@ -9987,14 +9988,14 @@ async function triggerInstallUpdate(): Promise<void> {
   if (updateBusy || !latestUpdateInfo || !latestUpdateInfo.hasUpdate) return;
   updateBusy = true;
   closeContextMenu();
-  showUpdateToast(`⏳ 正在下载 v${latestUpdateInfo.latestVersion}...`, { busy: true });
-  setUpdateHint('下载中...', 'ready');
+  showUpdateToast(tx('⏳ 正在下载 v{0}...', latestUpdateInfo.latestVersion), { busy: true });
+  setUpdateHint(tx('下载中...'), 'ready');
   try {
     await invoke('install_update', { info: latestUpdateInfo });
   } catch (err) {
     updateBusy = false;
-    const msg = typeof err === 'string' ? err : String(err);
-    setUpdateHint('更新失败', 'error');
+    const msg = txMsg(err);
+    setUpdateHint(tx('更新失败'), 'error');
     showUpdateToast(`⚠ ${msg}`, { showOpen: true, autoHideMs: 6500 });
   }
 }
@@ -10023,7 +10024,7 @@ async function triggerManualUpdateCheck(): Promise<void> {
       true,
     );
   } catch (err) {
-    const msg = typeof err === 'string' ? err : String(err);
+    const msg = txMsg(err);
     handleUpdateProgressEvent({ stage: 'error', message: msg, info: null }, true);
   }
 }
@@ -10404,11 +10405,11 @@ async function bootstrap(): Promise<void> {
         .then((visitMgr) => {
           (window as unknown as Record<string, unknown>).__kurocatVisitDev = {
             manager: () => visitMgr,
-            demoKnock: (breed = 'orange-tabby', nick = '大橘猫') =>
+            demoKnock: (breed = 'orange-tabby', nick = tx('大橘猫')) =>
               visitMgr.startLocalDemoKnock(breed, nick),
           };
           if (q.get('visitDemo') === '1') {
-            window.setTimeout(() => visitMgr.startLocalDemoKnock('orange-tabby', '大橘猫'), 450);
+            window.setTimeout(() => visitMgr.startLocalDemoKnock('orange-tabby', tx('大橘猫')), 450);
           }
         })
         .catch((err) => {
@@ -10904,7 +10905,7 @@ async function bootstrap(): Promise<void> {
       cleanupTreatModeDesktop(true);
     } else {
       if (isMultiplayerVisitBlockingSolo()) {
-        desktopVisit?.notifySoloBlockedInVisit?.('喂猫条');
+        desktopVisit?.notifySoloBlockedInVisit?.(tx('喂猫条'));
         void invoke('set_treat_active', { active: false }).catch(() => {});
         syncExclusiveSceneActiveToBackend();
         return;
@@ -10937,7 +10938,7 @@ async function bootstrap(): Promise<void> {
     const flv = normalizeFishingTreatFlavor(ev.payload);
     if (!hasFishingTreatStock(fishingSnapshot, flv)) return;
     if (isMultiplayerVisitBlockingSolo()) {
-      desktopVisit?.notifySoloBlockedInVisit?.('喂猫条');
+      desktopVisit?.notifySoloBlockedInVisit?.(tx('喂猫条'));
       syncExclusiveSceneActiveToBackend();
       return;
     }
@@ -11773,9 +11774,9 @@ async function bootstrap(): Promise<void> {
       skillId: targetSkillId,
       icon: '🌆',
       title: msg,
-      sub: zh ? '点击打开今日战绩卡' : 'Click to open report',
+      sub: zh ? '点击打开今日战绩卡' : tx('Click to open report'),
       accent: p.autoOpen ? 'lime' : 'violet',
-      actionLabel: zh ? '查看' : 'Open',
+      actionLabel: zh ? '查看' : tx('Open'),
       ttlMs: 14_000,
       onAction: () => {
         void invoke('skills_open_window', { id: targetSkillId }).catch(() => {});

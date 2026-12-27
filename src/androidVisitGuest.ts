@@ -12,6 +12,7 @@ import {
   type VisitCatAppearance,
   type VisitGuestProp,
 } from './visit/visitTypes';
+import { tx } from './sourceText';
 
 export interface AndroidVisitRoomPayload {
   roomId?: string;
@@ -54,7 +55,7 @@ export class AndroidVisitGuestController {
   private lastRafTs = 0;
   private isOpen3D = false;
   private currentProp: VisitGuestProp = 'cushion';
-  private peerNick = '好友猫';
+  private peerNick = tx('好友猫');
   private peerBreed = 'orange-tabby';
   private guestBubbleTimer: number | null = null;
   private hostBubbleTimer: number | null = null;
@@ -149,14 +150,14 @@ export class AndroidVisitGuestController {
 
   public syncRoom(room: AndroidVisitRoomPayload): void {
     if (this.disposed) return;
-    this.peerNick = (room.peer?.nick || '好友猫').trim().slice(0, 16) || '好友猫';
+    this.peerNick = (room.peer?.nick || tx('好友猫')).trim().slice(0, 16) || tx('好友猫');
     this.peerBreed = (room.peer?.breed || 'orange-tabby').trim() || 'orange-tabby';
     this.currentProp = normalizeVisitGuestProp(room.peerGuestProp || 'cushion');
     this.companion?.setPropMode(this.currentProp);
 
     this.applyPeerAppearance(room.peerAppearance ?? null);
     this.resize();
-    this.showGuestBubble(`🐾 ${this.peerNick} 来串门啦~`, 3200);
+    this.showGuestBubble(tx('🐾 {0} 来串门啦~', this.peerNick), 3200);
   }
 
   private applyPeerAppearance(app: VisitCatAppearance | null): void {
@@ -230,7 +231,7 @@ export class AndroidVisitGuestController {
     }
 
     if (t === 'v_bubble_moderated') {
-      const txt = String(msg.text || '喵喵喵~').trim().slice(0, 32);
+      const txt = String(msg.text || tx('喵喵喵~')).trim().slice(0, 32);
       if (txt) this.showHostBubble(`💬 ${txt}`, 3200);
       return;
     }
@@ -245,20 +246,20 @@ export class AndroidVisitGuestController {
       const kind = msg.kind === 'chin' || msg.zone === 'chin' ? 'chin' : 'head';
       this.callbacks.onHostPetted(kind);
       if (t === 'v_pet') {
-        this.showHostBubble(`💛 ${this.peerNick} 摸了摸你~`, 2400);
+        this.showHostBubble(tx('💛 {0} 摸了摸你~', this.peerNick), 2400);
       }
       return;
     }
 
     if (t === 'v_boop') {
       this.callbacks.onHostBooped();
-      this.showHostBubble(`👃 ${this.peerNick} 戳了戳鼻尖！`, 2400);
+      this.showHostBubble(tx('👃 {0} 戳了戳鼻尖！', this.peerNick), 2400);
       return;
     }
 
     if (t === 'v_tail') {
       this.callbacks.onHostTailPoked(Boolean(msg.escalated));
-      this.showHostBubble(`😾 ${this.peerNick} 戳了尾巴！`, 2400);
+      this.showHostBubble(tx('😾 {0} 戳了尾巴！', this.peerNick), 2400);
       return;
     }
 
@@ -266,8 +267,8 @@ export class AndroidVisitGuestController {
       const flavor =
         msg.flavor === 'chicken' || msg.flavor === 'lobster' ? msg.flavor : 'salmon';
       this.callbacks.onHostTreated(flavor);
-      const label = flavor === 'chicken' ? '🍗鸡肉' : flavor === 'lobster' ? '🦞龙虾' : '🍣三文鱼';
-      this.showHostBubble(`🐟 ${this.peerNick} 投喂了${label}猫条！`, 2800);
+      const label = flavor === 'chicken' ? tx('🍗鸡肉') : flavor === 'lobster' ? tx('🦞龙虾') : tx('🍣三文鱼');
+      this.showHostBubble(tx('🐟 {0} 投喂了{1}猫条！', this.peerNick, label), 2800);
       return;
     }
   }
@@ -286,12 +287,12 @@ export class AndroidVisitGuestController {
 
     if (zone === 'nose') {
       this.engine3d?.triggerBoopDemo();
-      this.showGuestBubble('👃 阿嚏~', 1800);
+      this.showGuestBubble(tx('👃 阿嚏~'), 1800);
       return 'boop';
     }
     if (zone === 'tail') {
       this.engine3d?.triggerTailPokeDemo();
-      this.showGuestBubble('😾 喵呜别戳尾巴！', 1800);
+      this.showGuestBubble(tx('😾 喵呜别戳尾巴！'), 1800);
       return 'tail';
     }
 
@@ -303,7 +304,7 @@ export class AndroidVisitGuestController {
       this.engine2d.onWindowCursor(0.5, 0.36, true, 'touch');
       window.setTimeout(() => this.engine2d?.onWindowCursor(-1, -1, false, 'touch'), 650);
     }
-    this.showGuestBubble('💛 呼噜呼噜~', 1800);
+    this.showGuestBubble(tx('💛 呼噜呼噜~'), 1800);
     return 'head';
   }
 

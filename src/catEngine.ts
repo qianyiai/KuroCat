@@ -20,6 +20,7 @@ import {
 } from './trackpad';
 import { catAudio, sampleTailYowlMouth } from './audio';
 import { t } from './i18n';
+import { tx } from './sourceText';
 import { resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
 import { DaFeiYuRenderer, type DaFeiYuLayout } from './dafeiyuRenderer';
 import { AnimeChibi2DRenderer } from './animeChibi2dRenderer';
@@ -1904,26 +1905,26 @@ export class KuroCatEngine {
     const now = performance.now();
     const previewActive = this.peekPreviewEdge !== 'none';
     const scruffActive = !previewActive && (this.isDragging || now < this.scruffDemoUntil || this.scruffAmount > 0.35);
-    let mood = '平静待机 🐾';
-    if (this.privacyMode) mood = '隐私防偷窥 🙈';
+    let mood = tx('平静待机 🐾');
+    if (this.privacyMode) mood = tx('隐私防偷窥 🙈');
     else if (previewActive) {
-      mood = this.peekVisualEdge === 'left' ? '松手贴左边偷看 👀' : '松手贴右边偷看 👀';
-    } else if (this.dizzyAmount > 0.15) mood = '被晃晕啦 😵‍💫';
-    else if (scruffActive) mood = '被拎起后颈皮 🫳';
+      mood = this.peekVisualEdge === 'left' ? tx('松手贴左边偷看 👀') : tx('松手贴右边偷看 👀');
+    } else if (this.dizzyAmount > 0.15) mood = tx('被晃晕啦 😵‍💫');
+    else if (scruffActive) mood = tx('被拎起后颈皮 🫳');
     else if (this.peekAmount > 0.45) {
-      mood = this.peekVisualEdge === 'left' ? '左侧贴边偷看 👀' : '右侧贴边偷看 👀';
-    } else if (this.boopAmount > 0.15) mood = '戳鼻头斗鸡眼 🤧';
-    else if (this.isCross) mood = '生气飞机耳 💢';
-    else if (this.tailGlanceAmount > 0.25) mood = '被戳尾巴警惕 ⚡';
-    else if (this.chinAmount > 0.25) mood = '挠下巴超享受 💛';
-    else if (this.sleepAmount > 0.5) mood = '打瞌睡 Zzz';
-    else if (this.idleAct?.kind === 'doze') mood = '点头钓鱼犯困 😵‍💫';
-    else if (this.idleAct?.kind === 'yawn') mood = '打哈欠 🥱';
-    else if (this.idleAct?.kind === 'stretch') mood = '伸大懒腰 🐱';
-    else if (this.idleAct?.kind === 'groom') mood = '舔爪洗脸 🐾';
-    else if (this.idleAct?.kind === 'knead') mood = '键盘踩奶 🍞';
-    else if (now < this.curiousUntil) mood = '好奇大圆瞳 ✨';
-    else if (this.squintAmount > 0.35) mood = '摸头呼噜中 💛';
+      mood = this.peekVisualEdge === 'left' ? tx('左侧贴边偷看 👀') : tx('右侧贴边偷看 👀');
+    } else if (this.boopAmount > 0.15) mood = tx('戳鼻头斗鸡眼 🤧');
+    else if (this.isCross) mood = tx('生气飞机耳 💢');
+    else if (this.tailGlanceAmount > 0.25) mood = tx('被戳尾巴警惕 ⚡');
+    else if (this.chinAmount > 0.25) mood = tx('挠下巴超享受 💛');
+    else if (this.sleepAmount > 0.5) mood = tx('打瞌睡 Zzz');
+    else if (this.idleAct?.kind === 'doze') mood = tx('点头钓鱼犯困 😵‍💫');
+    else if (this.idleAct?.kind === 'yawn') mood = tx('打哈欠 🥱');
+    else if (this.idleAct?.kind === 'stretch') mood = tx('伸大懒腰 🐱');
+    else if (this.idleAct?.kind === 'groom') mood = tx('舔爪洗脸 🐾');
+    else if (this.idleAct?.kind === 'knead') mood = tx('键盘踩奶 🍞');
+    else if (now < this.curiousUntil) mood = tx('好奇大圆瞳 ✨');
+    else if (this.squintAmount > 0.35) mood = tx('摸头呼噜中 💛');
     return { mood, activeIdle: this.idleAct?.kind ?? null, peekEdge: this.peekEdge };
   }
 

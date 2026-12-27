@@ -1,3 +1,5 @@
+import { setActiveLocaleAsync, getActiveLocale } from './i18n';
+import { followAppLocale } from './windowLocale';
 import { invoke } from '@tauri-apps/api/core';
 import { emitTo, listen } from '@tauri-apps/api/event';
 import { resolveCatNameTagEntry, type CatNameTagMap } from './catNameTag';
@@ -24,6 +26,7 @@ import {
   sanitizeDockQuickAction,
   saveCustomSkillDockSlot,
 } from './skillDockPrefs';
+import { tx, txMsg } from './sourceText';
 
 const isTauriRuntime = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -227,7 +230,7 @@ let currentPetMeta: {
   pawDataUrl?: string;
 } = {
   breed: 'black',
-  name: '小黑猫',
+  get name() { return tx('小黑猫'); },
   renderMode: '3d',
   locale: 'zh-CN',
 };
@@ -365,8 +368,8 @@ function getEffectiveRoom(): SkillVisitRoomSnapshot | null {
       role: loopbackRole,
       peer:
         loopbackRole === 'host'
-          ? { uid: 'DEV-GUEST', nick: '橘猫测试号 (Guest)', breed: 'orange-tabby' }
-          : { uid: 'DEV-HOST', nick: '小黑猫房主 (Host)', breed: 'black' },
+          ? { uid: 'DEV-GUEST', nick: tx('橘猫测试号 (Guest)'), breed: 'orange-tabby' }
+          : { uid: 'DEV-HOST', nick: tx('小黑猫房主 (Host)'), breed: 'black' },
       freeChatUnlocked: loopbackFreeChatUnlocked,
       anonymous: !loopbackFreeChatUnlocked,
       friendState: loopbackFreeChatUnlocked ? 'friends' : 'none',
@@ -422,8 +425,8 @@ function updateHostChrome(): void {
   if (devLoopbackModeBtn) {
     devLoopbackModeBtn.style.display = loopbackRole ? 'inline-block' : 'none';
     devLoopbackModeBtn.textContent = loopbackFreeChatUnlocked
-      ? '好友模式 (自由通信)'
-      : '陌生人模式 (防私聊校验)';
+      ? tx('好友模式 (自由通信)')
+      : tx('陌生人模式 (防私聊校验)');
     devLoopbackModeBtn.classList.toggle('active', loopbackFreeChatUnlocked);
   }
 }
@@ -687,17 +690,17 @@ function postToSkill(payload: Record<string, unknown>): void {
 }
 
 function sanitizeCustomPropDataUrl(raw: unknown): string {
-  if (typeof raw !== 'string') throw new Error('custom 光标挂件需要 imageDataUrl');
+  if (typeof raw !== 'string') throw new Error(tx('custom 光标挂件需要 imageDataUrl'));
   const s = raw.trim();
   if (s.length === 0 || s.length > MAX_CUSTOM_PROP_DATAURL_LEN) {
-    throw new Error('custom 光标挂件 imageDataUrl 超过 64KB 限制');
+    throw new Error(tx('custom 光标挂件 imageDataUrl 超过 64KB 限制'));
   }
   const lower = s.toLowerCase();
   const isPng = lower.startsWith('data:image/png;base64,');
   const isWebp = lower.startsWith('data:image/webp;base64,');
   const isSvg = lower.startsWith('data:image/svg+xml');
   if (!isPng && !isWebp && !isSvg) {
-    throw new Error('custom 光标挂件仅支持 PNG / WebP / SVG data URL');
+    throw new Error(tx('custom 光标挂件仅支持 PNG / WebP / SVG data URL'));
   }
   if (isSvg) {
     let decoded = s;
@@ -707,7 +710,7 @@ function sanitizeCustomPropDataUrl(raw: unknown): string {
       try {
         decoded = lower.slice(0, commaIdx).includes(';base64') ? atob(body) : decodeURIComponent(body);
       } catch {
-        throw new Error('custom SVG 编码无效');
+        throw new Error(tx('custom SVG 编码无效'));
       }
     }
     if (
@@ -717,7 +720,7 @@ function sanitizeCustomPropDataUrl(raw: unknown): string {
       /(?:href|src)\s*=\s*["']\s*(?:https?:|javascript:)/i.test(decoded) ||
       /url\(\s*["']?\s*https?:/i.test(decoded)
     ) {
-      throw new Error('custom SVG 包含不安全元素或外链');
+      throw new Error(tx('custom SVG 包含不安全元素或外链'));
     }
   }
   return s;
@@ -730,7 +733,7 @@ async function rasterizeCustomPropRgba(
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();
     el.onload = () => resolve(el);
-    el.onerror = () => reject(new Error('无法解码自定义光标贴图'));
+    el.onerror = () => reject(new Error(tx('无法解码自定义光标贴图')));
     el.src = dataUrl;
   });
   const natW = Math.max(1, img.naturalWidth || maxSide);
@@ -742,7 +745,7 @@ async function rasterizeCustomPropRgba(
   c.width = w;
   c.height = h;
   const ctx = c.getContext('2d');
-  if (!ctx) throw new Error('无法创建贴图光栅画布');
+  if (!ctx) throw new Error(tx('无法创建贴图光栅画布'));
   ctx.clearRect(0, 0, w, h);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
@@ -813,14 +816,16 @@ async function refreshPetMeta(): Promise<void> {
       invoke<Record<string, unknown>>('get_settings').catch(() => null),
       invoke<string>('get_resolved_locale').catch(() => 'zh-CN'),
     ]);
-    if (typeof loc === 'string' && loc) {
-      resolvedLocale = loc;
-    }
+    await setActiveLocaleAsync(
+      typeof settings?.language === 'string' ? settings.language : 'auto',
+      typeof loc === 'string' ? loc : null,
+    );
+    resolvedLocale = getActiveLocale();
     if (settings && typeof settings === 'object') {
       const curBreedId = String(settings.catBreed || 'black');
       const collarTag =
         resolveCatNameTagEntry(curBreedId, settings.catNameTags as CatNameTagMap | undefined).name?.trim() || '';
-      const resolvedName = getSavedVisitNick(collarTag) || collarTag || '小黑猫';
+      const resolvedName = getSavedVisitNick(collarTag) || collarTag || tx('小黑猫');
       currentPetMeta = {
         breed: curBreedId,
         name: resolvedName,
@@ -1774,7 +1779,7 @@ async function reloadDevSkill(): Promise<void> {
     const pkg = await invoke<SkillPackage>('skills_reload_dev_package', { id: activeSkillId });
     applyLoadedPackage(pkg);
   } catch (err) {
-    showError(err instanceof Error ? err.message : String(err));
+    showError(txMsg(err instanceof Error ? err.message : String(err)));
   }
 }
 
@@ -1789,7 +1794,7 @@ interactiveReloadBtn?.addEventListener('click', () => {
 devDualCoopBtn?.addEventListener('click', () => {
   if (!activeSkillId) return;
   void invoke('skills_open_coop_dual_window', { id: activeSkillId }).catch((err) => {
-    showError(err instanceof Error ? err.message : String(err));
+    showError(txMsg(err instanceof Error ? err.message : String(err)));
   });
 });
 
@@ -1828,7 +1833,7 @@ function applyLoadedPackage(pkg: SkillPackage): void {
 async function loadSkill(skillId: string, onlyIfChanged = false): Promise<void> {
   const cleanId = skillId.trim();
   if (!cleanId) {
-    showError('未指定技能 ID');
+    showError(tx('未指定技能 ID'));
     return;
   }
   clearError();
@@ -1852,7 +1857,7 @@ async function loadSkill(skillId: string, onlyIfChanged = false): Promise<void> 
     }
     applyLoadedPackage(pkg);
   } catch (err) {
-    showError(err instanceof Error ? err.message : String(err));
+    showError(txMsg(err instanceof Error ? err.message : String(err)));
   }
 }
 
@@ -1986,6 +1991,7 @@ async function init(): Promise<void> {
     };
   }
 
+  await followAppLocale(() => updateHostChrome());
   const initialId = urlParams.get('skill') || '';
   await loadSkill(initialId);
 

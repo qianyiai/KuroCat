@@ -1,5 +1,6 @@
 import { copyTextToClipboard as copyPlainTextToClipboard } from '../clipboardText';
 import { getActiveLocale, onLocaleChange } from '../i18n';
+import { tx, txMsg } from '../sourceText';
 import {
   getLocalizedPieceComposer,
   getLocalizedPieceTitle,
@@ -1278,7 +1279,7 @@ export class DesktopPianoController {
     if (fromHost) return fromHost;
     const fromBreed = this.callbacks.getCurrentBreedLabel?.()?.trim();
     if (fromBreed) return fromBreed;
-    return '我的猫';
+    return tx('我的猫');
   }
 
   private resetDuetScoreTrackers(keepPeerFinalForPieceKey?: string): void {
@@ -1390,8 +1391,8 @@ export class DesktopPianoController {
     switch (req.kind) {
       case 'lanes': {
         const lanes = req.lanes ?? 4;
-        if (lanes === 2) return isZh ? '2K 卷轴模式' : '2K Scroll';
-        return isZh ? `${lanes}K 模式` : `${lanes}K Mode`;
+        if (lanes === 2) return isZh ? '2K 卷轴模式' : tx('2K Scroll');
+        return isZh ? `${lanes}K 模式` : tx('{0}K Mode', lanes);
       }
       case 'difficulty': {
         const d = req.difficulty ?? 'easy';
@@ -1407,10 +1408,10 @@ export class DesktopPianoController {
         return req.section === 'full'
           ? isZh
             ? '全曲版'
-            : 'Full Song'
+            : tx('Full Song')
           : isZh
             ? '精华版'
-            : 'Highlight';
+            : tx('Highlight');
       case 'song': {
         const title = req.pieceKey
           ? this.resolvePieceTitleForKey(req.pieceKey, req.pieceTitle)
@@ -1418,7 +1419,7 @@ export class DesktopPianoController {
         return isZh ? `曲目《${title}》` : `"${title}"`;
       }
       case 'restart':
-        return isZh ? '重新开始本局' : 'Restart Song';
+        return isZh ? '重新开始本局' : tx('Restart Song');
       case 'mode': {
         const m = req.mode ?? 'rhythm';
         if (isZh) {
@@ -1547,7 +1548,7 @@ export class DesktopPianoController {
     bar.classList.remove('tone-ok', 'tone-err', 'tone-warn', 'is-incoming', 'is-outgoing', 'is-toast');
 
     if (incoming) {
-      const peerNick = this.duetPartner?.nick?.trim() || (isZh ? '好友' : 'Friend');
+      const peerNick = this.duetPartner?.nick?.trim() || (isZh ? '好友' : tx('Friend'));
       const label = this.formatConsentLabel(incoming);
       bar.classList.add('is-incoming');
 
@@ -1557,15 +1558,15 @@ export class DesktopPianoController {
         incoming.kind === 'restart'
           ? isZh
             ? `🎹 ${peerNick} 请求「${label}」`
-            : `🎹 ${peerNick} wants to ${label}`
+            : tx('🎹 {0} wants to {1}', peerNick, label)
           : isZh
             ? `🎹 ${peerNick} 请求切换为「${label}」`
-            : `🎹 ${peerNick} requests ${label}`;
+            : tx('🎹 {0} requests {1}', peerNick, label);
 
       const acceptBtn = document.createElement('button');
       acceptBtn.type = 'button';
       acceptBtn.className = 'kc-pc-btn is-accept';
-      acceptBtn.textContent = isZh ? '✓ 同意' : '✓ Accept';
+      acceptBtn.textContent = isZh ? '✓ 同意' : tx('✓ Accept');
       acceptBtn.addEventListener('pointerdown', (ev) => ev.stopPropagation());
       acceptBtn.addEventListener('mousedown', (ev) => ev.stopPropagation());
       acceptBtn.addEventListener('click', (ev) => {
@@ -1576,7 +1577,7 @@ export class DesktopPianoController {
       const rejectBtn = document.createElement('button');
       rejectBtn.type = 'button';
       rejectBtn.className = 'kc-pc-btn is-reject';
-      rejectBtn.textContent = isZh ? '✕ 拒绝' : '✕ Decline';
+      rejectBtn.textContent = isZh ? '✕ 拒绝' : tx('✕ Decline');
       rejectBtn.addEventListener('pointerdown', (ev) => ev.stopPropagation());
       rejectBtn.addEventListener('mousedown', (ev) => ev.stopPropagation());
       rejectBtn.addEventListener('click', (ev) => {
@@ -1602,15 +1603,15 @@ export class DesktopPianoController {
         outgoing.kind === 'restart'
           ? isZh
             ? `⏳ 已请求「${label}」，等待对方同意…`
-            : `⏳ Requested ${label}, waiting…`
+            : tx('⏳ Requested {0}, waiting…', label)
           : isZh
             ? `⏳ 已请求切换为「${label}」，等待对方同意…`
-            : `⏳ Requested ${label}, waiting…`;
+            : tx('⏳ Requested {0}, waiting…', label);
 
       const cancelBtn = document.createElement('button');
       cancelBtn.type = 'button';
       cancelBtn.className = 'kc-pc-btn is-cancel';
-      cancelBtn.textContent = isZh ? '取消' : 'Cancel';
+      cancelBtn.textContent = isZh ? '取消' : tx('Cancel');
       cancelBtn.addEventListener('pointerdown', (ev) => ev.stopPropagation());
       cancelBtn.addEventListener('mousedown', (ev) => ev.stopPropagation());
       cancelBtn.addEventListener('click', (ev) => {
@@ -1691,7 +1692,7 @@ export class DesktopPianoController {
           ? req.kind === 'restart'
             ? `✅ 双方已同步「${label}」`
             : `✅ 双方已同步切换为「${label}」`
-          : `✅ Synced: ${label}`,
+          : tx('✅ Synced: {0}', label),
         'ok',
         2800,
       );
@@ -1702,7 +1703,7 @@ export class DesktopPianoController {
           ? req.kind === 'restart'
             ? `已拒绝「${label}」请求`
             : `已拒绝切换为「${label}」`
-          : `Declined: ${label}`,
+          : tx('Declined: {0}', label),
         'warn',
         2600,
       );
@@ -1796,7 +1797,7 @@ export class DesktopPianoController {
       const loc = curLocale();
       const isZh = loc === 'zh-CN' || loc === 'zh-TW';
       this.showConsentToast(
-        isZh ? '⏳ 对方暂未回应切换请求' : '⏳ Partner did not respond in time',
+        isZh ? '⏳ 对方暂未回应切换请求' : tx('⏳ Partner did not respond in time'),
         'warn',
         3000,
       );
@@ -1948,7 +1949,7 @@ export class DesktopPianoController {
       const isZh = loc === 'zh-CN' || loc === 'zh-TW';
       const label = this.formatConsentLabel(incoming);
       this.showConsentToast(
-        isZh ? `✅ 双方已同步切换为「${label}」` : `✅ Synced: ${label}`,
+        isZh ? `✅ 双方已同步切换为「${label}」` : tx('✅ Synced: {0}', label),
         'ok',
         2800,
       );
@@ -2019,7 +2020,7 @@ export class DesktopPianoController {
           ? outgoing.kind === 'restart'
             ? `✅ 双方已同步「${label}」`
             : `✅ 双方已同步切换为「${label}」`
-          : `✅ Synced: ${label}`,
+          : tx('✅ Synced: {0}', label),
         'ok',
         2800,
       );
@@ -2030,7 +2031,7 @@ export class DesktopPianoController {
           ? outgoing.kind === 'restart'
             ? `✕ 对方拒绝了「${label}」的请求`
             : `✕ 对方拒绝了切换为「${label}」的请求`
-          : `✕ Partner declined: ${label}`,
+          : tx('✕ Partner declined: {0}', label),
         'err',
         3200,
       );
@@ -2044,7 +2045,7 @@ export class DesktopPianoController {
     const loc = curLocale();
     const isZh = loc === 'zh-CN' || loc === 'zh-TW';
     this.showConsentToast(
-      isZh ? '对方取消了切换请求' : 'Partner cancelled the request',
+      isZh ? '对方取消了切换请求' : tx('Partner cancelled the request'),
       'warn',
       2800,
     );
@@ -2128,53 +2129,53 @@ export class DesktopPianoController {
       const half = lanes / 2;
       const leftKeys = labels.slice(0, half);
       const rightKeys = labels.slice(half);
-      const nick = partner.nick?.trim() || (isZh ? '好友' : 'Friend');
+      const nick = partner.nick?.trim() || (isZh ? '好友' : tx('Friend'));
       if (partner.role === 'host') {
         return {
           side: 'left',
-          sideLabel: isZh ? '👈 你在左侧 · 负责左半轨' : '👈 You: Left Side',
-          partnerLabel: isZh ? `搭档 ${nick} 在右侧` : `${nick} on Right`,
+          sideLabel: isZh ? '👈 你在左侧 · 负责左半轨' : tx('👈 You: Left Side'),
+          partnerLabel: isZh ? `搭档 ${nick} 在右侧` : tx('{0} on Right', nick),
           keys: leftKeys,
-          tip: isZh ? '跟随左侧冰蓝音符按键' : 'Hit ice-blue left lanes',
+          tip: isZh ? '跟随左侧冰蓝音符按键' : tx('Hit ice-blue left lanes'),
         };
       }
       return {
         side: 'right',
-        sideLabel: isZh ? '👉 你在右侧 · 负责右半轨' : '👉 You: Right Side',
-        partnerLabel: isZh ? `搭档 ${nick} 在左侧` : `${nick} on Left`,
+        sideLabel: isZh ? '👉 你在右侧 · 负责右半轨' : tx('👉 You: Right Side'),
+        partnerLabel: isZh ? `搭档 ${nick} 在左侧` : tx('{0} on Left', nick),
         keys: rightKeys,
-        tip: isZh ? '跟随右侧鎏金音符按键' : 'Hit champagne-gold right lanes',
+        tip: isZh ? '跟随右侧鎏金音符按键' : tx('Hit champagne-gold right lanes'),
       };
     }
 
     if (partner && lanes === 2) {
       const isHost = partner.role === 'host';
-      const nick = partner.nick?.trim() || (isZh ? '好友' : 'Friend');
+      const nick = partner.nick?.trim() || (isZh ? '好友' : tx('Friend'));
       return {
         side: isHost ? 'left' : 'right',
         sideLabel: isZh
           ? `${isHost ? '👈 你在左侧' : '👉 你在右侧'} · 2K同谱合奏`
-          : `${isHost ? '👈 You: Left' : '👉 You: Right'} · 2K Duet`,
+          : tx('{0} · 2K Duet', isHost ? tx('👈 You: Left') : tx('👉 You: Right')),
         partnerLabel: isZh
           ? `搭档 ${nick} 在${isHost ? '右侧' : '左侧'}`
-          : `${nick} on ${isHost ? 'Right' : 'Left'}`,
+          : tx('{0} on {1}', nick, isHost ? tx('Right') : tx('Left')),
         keys: labels,
-        tip: isZh ? '蓝球按左键 · 金球按右键' : 'Left keys for Blue · Right keys for Gold',
+        tip: isZh ? '蓝球按左键 · 金球按右键' : tx('Left keys for Blue · Right keys for Gold'),
       };
     }
 
     return {
       side: 'both',
-      sideLabel: isZh ? `🎹 你的键位（${lanes}K）` : `🎹 Your Keys (${lanes}K)`,
+      sideLabel: isZh ? `🎹 你的键位（${lanes}K）` : tx('🎹 Your Keys ({0}K)', lanes),
       keys: labels,
       tip:
         lanes === 2
           ? isZh
             ? '蓝球按左键 · 金球按右键'
-            : 'Left keys for Blue · Right keys for Gold'
+            : tx('Left keys for Blue · Right keys for Gold')
           : isZh
             ? '左冰蓝 · 右鎏金'
-            : 'Left Ice-Blue · Right Gold',
+            : tx('Left Ice-Blue · Right Gold'),
     };
   }
 
@@ -2238,7 +2239,7 @@ export class DesktopPianoController {
     const loc = curLocale();
     const isZh = loc === 'zh-CN' || loc === 'zh-TW';
     const isHost = this.duetPartner.role === 'host';
-    const nick = this.duetPartner.nick?.trim() || (isZh ? '好友' : 'Friend');
+    const nick = this.duetPartner.nick?.trim() || (isZh ? '好友' : tx('Friend'));
 
     el.dataset.side = isHost ? 'left' : 'right';
     el.innerHTML = '';
@@ -2250,8 +2251,8 @@ export class DesktopPianoController {
         ? `👈 你在左侧 · 搭档 ${nick} 在右侧`
         : `👉 你在右侧 · 搭档 ${nick} 在左侧`
       : isHost
-        ? `👈 You: Left · ${nick} on Right`
-        : `👉 You: Right · ${nick} on Left`;
+        ? tx('👈 You: Left · {0} on Right', nick)
+        : tx('👉 You: Right · {0} on Left', nick);
     el.appendChild(sideLine);
 
     if (this.perf.mode === 'free') {
@@ -2259,7 +2260,7 @@ export class DesktopPianoController {
       keysLine.className = 'kc-pdsb-keys';
       keysLine.textContent = isZh
         ? '自由弹奏键位：Q~P / A~L'
-        : 'Free Play Keys: Q~P / A~L';
+        : tx('Free Play Keys: Q~P / A~L');
       el.appendChild(keysLine);
     }
 
@@ -2309,7 +2310,7 @@ export class DesktopPianoController {
     void coopTransitionOverlay
       .startCountdown({
         game: 'piano',
-        goLabel: '🎹 开弹！',
+        goLabel: tx('🎹 开弹！'),
         subtitle: `${pieceTitle} · ${lanes}K · ${sectionLabel}`,
         keyGuide: this.buildRhythmKeyGuide(lanes),
         beatMs,
@@ -2373,7 +2374,7 @@ export class DesktopPianoController {
       void coopTransitionOverlay
         .startCountdown({
           game: 'piano',
-          goLabel: '🎹 开弹！',
+          goLabel: tx('🎹 开弹！'),
           subtitle: `${pieceTitle} · ${lanes}K · ${sectionLabel}`,
           keyGuide: this.buildRhythmKeyGuide(lanes),
           targetServerMs: effectiveTargetMs,
@@ -2436,13 +2437,13 @@ export class DesktopPianoController {
         const previewBadge = `${previewTitle} · ${opts.lanes}K · ${this.formatSectionBadge(targetSection)}`;
         const previewGuide = this.buildRhythmKeyGuide(opts.lanes);
         if (coopTransitionOverlay.isVisible() && coopTransitionOverlay.getCurrentGame() === 'piano') {
-          coopTransitionOverlay.updateLoading('正在载入同步乐谱…', 0.82, previewBadge, previewGuide);
+          coopTransitionOverlay.updateLoading(tx('正在载入同步乐谱…'), 0.82, previewBadge, previewGuide);
         } else {
           coopTransitionOverlay.showLoading({
             game: 'piano',
-            title: '双猫钢琴合奏',
+            title: tx('双猫钢琴合奏'),
             badge: previewBadge,
-            subtitle: '正在同步曲谱与轨道…',
+            subtitle: tx('正在同步曲谱与轨道…'),
             progress: 0.72,
             keyGuide: previewGuide,
           });
@@ -2513,7 +2514,7 @@ export class DesktopPianoController {
 
       if (isLiveSync && this.duetPartner) {
         coopTransitionOverlay.updateLoading(
-          '等待搭档就位，准备同步倒计时…',
+          tx('等待搭档就位，准备同步倒计时…'),
           0.88,
           finalBadge,
           this.buildRhythmKeyGuide(opts.lanes),
@@ -2678,7 +2679,7 @@ export class DesktopPianoController {
       const nick =
         (typeof msg.nick === 'string' && msg.nick.trim()) ||
         this.duetPartner?.nick?.trim() ||
-        '好友';
+        tx('好友');
 
       const peerStats: PianoDuetPlayerStats = {
         nick,
@@ -3264,7 +3265,7 @@ export class DesktopPianoController {
         ].slice(0, MAX_CUSTOM_PIECES);
       } catch (err) {
         if (this.disposed) return;
-        this.importHintText = err instanceof Error ? err.message : String(err);
+        this.importHintText = txMsg(err instanceof Error ? err.message : String(err));
         this.importHintIsErr = true;
         if (this.menuOpen) this.renderPopover();
         else this.pushSidePanelState();
@@ -3280,7 +3281,7 @@ export class DesktopPianoController {
         const isZh = curLocale().startsWith('zh');
         this.importHintText = isZh
           ? `已加载《${imported.title}》（浏览器本地存储空间不足，重启后可能不会保留）`
-          : `Loaded "${imported.title}" (browser storage full; may not persist after reload)`;
+          : tx('Loaded "{0}" (browser storage full; may not persist after reload)', imported.title);
         this.importHintIsErr = true;
         this.activeCategory = 'custom';
         this.ensureAutoPlayingForNewSong();
@@ -3948,7 +3949,7 @@ export class DesktopPianoController {
             pt('hintImported', curLocale(), { title: imported.title }),
           );
         } catch (err) {
-          this.importHintText = err instanceof Error ? err.message : String(err);
+          this.importHintText = txMsg(err instanceof Error ? err.message : String(err));
           this.importHintIsErr = true;
           this.pushSidePanelState();
         }
@@ -4335,7 +4336,7 @@ export class DesktopPianoController {
     if (this.duetPartner) {
       const pieceKey = this.rhythmRunPieceKey || this.perf.activePieceKey || 'canon';
       const hostNick = this.getHostDisplayNick();
-      const peerNick = this.duetPartner.nick?.trim() || '好友';
+      const peerNick = this.duetPartner.nick?.trim() || tx('好友');
       const localJudged =
         this.duetLocalTracker.perfect +
         this.duetLocalTracker.great +
@@ -4823,7 +4824,7 @@ export class DesktopPianoController {
     if (duetSnap) {
       shotBadge.textContent = isZh
         ? `🎹 双猫合奏 · ${duetSnap.host.nick} × ${duetSnap.peer.nick}`
-        : `🎹 Cat Duet · ${duetSnap.host.nick} × ${duetSnap.peer.nick}`;
+        : tx('🎹 Cat Duet · {0} × {1}', duetSnap.host.nick, duetSnap.peer.nick);
     } else {
       const breedLbl = (hist ? hist.breedLabel : this.callbacks.getCurrentBreedLabel?.())?.trim();
       const shotIs2d = hist ? hist.stageKind === '2d' : this.stageKind === '2d';
@@ -4860,12 +4861,12 @@ export class DesktopPianoController {
       duetTotalEl.className = 'kc-pr-duet-total';
       duetTotalEl.textContent = isZh
         ? `🤝 双猫合奏总分 ${totalScore.toLocaleString()}`
-        : `🤝 Duet Total ${totalScore.toLocaleString()}`;
+        : tx('🤝 Duet Total {0}', totalScore.toLocaleString());
       const duetHarmEl = document.createElement('span');
       duetHarmEl.className = 'kc-pr-duet-harmony';
       duetHarmEl.textContent = isZh
         ? `平均精准 ${harmonyAcc.toFixed(1)}%`
-        : `Harmony ${harmonyAcc.toFixed(1)}%`;
+        : tx('Harmony {0}%', harmonyAcc.toFixed(1));
       duetBanner.append(duetTotalEl, duetHarmEl);
 
       const duetGrid = document.createElement('div');
@@ -4888,7 +4889,7 @@ export class DesktopPianoController {
         if (p.syncing) {
           const syncEl = document.createElement('span');
           syncEl.className = 'kc-pr-duet-syncing';
-          syncEl.textContent = isZh ? '同步中…' : 'Sync…';
+          syncEl.textContent = isZh ? '同步中…' : tx('Sync…');
           colHead.appendChild(syncEl);
         }
 
@@ -4940,8 +4941,8 @@ export class DesktopPianoController {
       };
 
       duetGrid.append(
-        buildDuetCol(duetSnap.host, isZh ? '我的演奏' : 'Me', true),
-        buildDuetCol(duetSnap.peer, isZh ? '搭档演奏' : 'Partner', false),
+        buildDuetCol(duetSnap.host, isZh ? '我的演奏' : tx('Me'), true),
+        buildDuetCol(duetSnap.peer, isZh ? '搭档演奏' : tx('Partner'), false),
       );
       card.append(head, shotBox, duetBanner, duetGrid);
     } else {
@@ -5051,7 +5052,7 @@ export class DesktopPianoController {
     saveBtn.className = 'kc-pr-btn primary';
     saveBtn.disabled = this.resultBusy;
     const fullSaveLabel = pt('resultSavePoster', loc);
-    const compactSaveLabel = isZh ? '💾 保存战绩图' : '💾 Save Poster';
+    const compactSaveLabel = isZh ? '💾 保存战绩图' : tx('💾 Save Poster');
     saveBtn.dataset.fullLabel = fullSaveLabel;
     saveBtn.dataset.compactLabel = compactSaveLabel;
     saveBtn.title = fullSaveLabel;
@@ -5077,7 +5078,7 @@ export class DesktopPianoController {
             this.resultStatusIsErr = true;
           }
         } catch (err) {
-          this.resultStatusText = err instanceof Error ? err.message : String(err);
+          this.resultStatusText = txMsg(err instanceof Error ? err.message : String(err));
           this.resultStatusIsErr = true;
         } finally {
           this.resultBusy = false;
@@ -5107,7 +5108,7 @@ export class DesktopPianoController {
             : pt('resultCopyFailed', curLocale());
           this.resultStatusIsErr = !ok;
         } catch (err) {
-          this.resultStatusText = err instanceof Error ? err.message : String(err);
+          this.resultStatusText = txMsg(err instanceof Error ? err.message : String(err));
           this.resultStatusIsErr = true;
         } finally {
           this.resultBusy = false;
@@ -5139,7 +5140,7 @@ export class DesktopPianoController {
           await this.ensureResultPosterDataUrl(snap);
           this.resultPosterPreviewOpen = true;
         } catch (err) {
-          this.resultStatusText = err instanceof Error ? err.message : String(err);
+          this.resultStatusText = txMsg(err instanceof Error ? err.message : String(err));
           this.resultStatusIsErr = true;
         } finally {
           this.resultBusy = false;
@@ -5206,11 +5207,11 @@ export class DesktopPianoController {
       saveFriendBtn.type = 'button';
       saveFriendBtn.className = 'kc-pr-btn subtle';
       const isZh = loc === 'zh-CN' || loc === 'zh-TW';
-      saveFriendBtn.textContent = isZh ? '⭐ 收藏好友的这首曲子' : '⭐ Save Friend Song';
+      saveFriendBtn.textContent = isZh ? '⭐ 收藏好友的这首曲子' : tx('⭐ Save Friend Song');
       saveFriendBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
         if (this.saveTransientCoopPieceToLibrary(curKey)) {
-          saveFriendBtn.textContent = isZh ? '✓ 已收藏到自选曲库' : '✓ Saved!';
+          saveFriendBtn.textContent = isZh ? '✓ 已收藏到自选曲库' : tx('✓ Saved!');
           saveFriendBtn.disabled = true;
         }
       });
@@ -6096,7 +6097,7 @@ export class DesktopPianoController {
         pt('hintImported', curLocale(), { title: imported.title }),
       );
     } catch (err) {
-      this.importHintText = err instanceof Error ? err.message : String(err);
+      this.importHintText = txMsg(err instanceof Error ? err.message : String(err));
       this.importHintIsErr = true;
       if (this.menuOpen) this.renderPopover();
     }
@@ -6122,7 +6123,7 @@ export class DesktopPianoController {
         pt('hintLearned', loc, { title: imported.title }),
       );
     } catch (err) {
-      this.importHintText = err instanceof Error ? err.message : String(err);
+      this.importHintText = txMsg(err instanceof Error ? err.message : String(err));
       this.importHintIsErr = true;
       if (this.menuOpen) this.renderPopover();
     }

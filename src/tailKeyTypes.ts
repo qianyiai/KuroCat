@@ -1,3 +1,4 @@
+import { tx } from './sourceText';
 export type KeyboardOrientation = 'cat' | 'viewer';
 export type TailKeyMode = 'smart' | 'custom' | 'edge' | 'off';
 
@@ -5,11 +6,11 @@ export const DEFAULT_TAIL_KEY_IDS: readonly string[] = ['enter', 'space', 'bs', 
 
 export const TAIL_KEY_PRESETS = {
   office: {
-    label: '回车空格',
+    get label() { return tx('回车空格'); },
     ids: ['enter', 'space', 'bs', 'esc'] as readonly string[],
   },
   rightFn: {
-    label: '方向/小键盘',
+    get label() { return tx('方向/小键盘'); },
     ids: [
       'up', 'down', 'left', 'right', 'enter', 'bs', 'rshift',
       'ins', 'home', 'pgup', 'del', 'end', 'pgdn',
@@ -18,7 +19,7 @@ export const TAIL_KEY_PRESETS = {
     ] as readonly string[],
   },
   edgeMods: {
-    label: '外侧功能键',
+    get label() { return tx('外侧功能键'); },
     ids: ['esc', 'tab', 'caps', 'lshift', 'lctrl', 'rshift', 'enter', 'bs'] as readonly string[],
   },
 } as const;

@@ -52,6 +52,7 @@ import {
   type FishingSnapshot,
 } from './fishingTypes';
 import { getActiveLocale, onLocaleLoaded, setActiveLocale, t } from './i18n';
+import { tx } from './sourceText';
 import {
   loadKnittingPersisted,
   mergeKnittingPersisted,
@@ -858,7 +859,7 @@ function positionAndroidNightLampClosePill(): boolean {
   companionLampCloseEl.style.top = `${Math.round(relY)}px`;
   const offLabel = t('companion.lamp_close_btn');
   companionLampCloseEl.textContent =
-    offLabel && offLabel !== 'companion.lamp_close_btn' ? `× ${offLabel}` : '× 关灯';
+    offLabel && offLabel !== 'companion.lamp_close_btn' ? `× ${offLabel}` : tx('× 关灯');
   return true;
 }
 

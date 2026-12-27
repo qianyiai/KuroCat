@@ -32,6 +32,7 @@ import {
   VisitAppearance3DController,
 } from '../visitAccessories3d';
 import { destroyWebGLRenderer, getCoopCanvasDpr } from '../webglMemoryUtils';
+import { tx } from '../../sourceText';
 
 const TAU = Math.PI * 2;
 const STYLE_ID = 'kc-cafe-duo-bar-style';
@@ -190,38 +191,38 @@ const FALLBACK_CAT_A_SIP_POS = new THREE.Vector3(-0.54, 1.32, SIP_MUG_PLANE_Z);
 const FALLBACK_CAT_B_SIP_POS = new THREE.Vector3(0.54, 1.32, SIP_MUG_PLANE_Z);
 
 const BREED_SHORT_NAMES: Record<string, string> = {
-  black: '小黑猫',
-  'orange-tabby': '大橘猫',
-  white: '白团子',
-  tuxedo: '奶牛猫',
-  calico: '三花猫',
-  siamese: '暹罗猫',
-  ragdoll: '布偶猫',
+  get black() { return tx('小黑猫'); },
+  get 'orange-tabby'() { return tx('大橘猫'); },
+  get white() { return tx('白团子'); },
+  get tuxedo() { return tx('奶牛猫'); },
+  get calico() { return tx('三花猫'); },
+  get siamese() { return tx('暹罗猫'); },
+  get ragdoll() { return tx('布偶猫'); },
 };
 
 const BREED_TAG_NAMES: Record<string, string> = {
   black: 'Kuro',
-  'orange-tabby': '大橘',
-  white: '白团子',
-  tuxedo: '奥利奥',
-  calico: '花卷',
-  siamese: '煤球',
-  ragdoll: '朵朵',
+  get 'orange-tabby'() { return tx('大橘'); },
+  get white() { return tx('白团子'); },
+  get tuxedo() { return tx('奥利奥'); },
+  get calico() { return tx('花卷'); },
+  get siamese() { return tx('煤球'); },
+  get ragdoll() { return tx('朵朵'); },
 };
 
 const DRINK_SHORT_LABELS: Record<CafeDrinkId, string> = {
-  paw_latte: '猫爪拿铁',
-  strawberry_cloud: '草莓云朵',
-  kuro_matcha: '黑猫抹茶',
-  osmanthus_oat: '桂花燕麦',
-  midnight_special: '星夜特调',
-  morning_iced: '早八美式',
-  caramel_cocoa: '焦糖可可',
-  sea_salt_cold: '海盐冷萃',
-  peach_fizz: '蜜桃气泡',
-  coconut_latte: '生椰拿铁',
-  tiramisu_mocha: '提拉摩卡',
-  boba_milk: '黑糖珍珠',
+  get paw_latte() { return tx('猫爪拿铁'); },
+  get strawberry_cloud() { return tx('草莓云朵'); },
+  get kuro_matcha() { return tx('黑猫抹茶'); },
+  get osmanthus_oat() { return tx('桂花燕麦'); },
+  get midnight_special() { return tx('星夜特调'); },
+  get morning_iced() { return tx('早八美式'); },
+  get caramel_cocoa() { return tx('焦糖可可'); },
+  get sea_salt_cold() { return tx('海盐冷萃'); },
+  get peach_fizz() { return tx('蜜桃气泡'); },
+  get coconut_latte() { return tx('生椰拿铁'); },
+  get tiramisu_mocha() { return tx('提拉摩卡'); },
+  get boba_milk() { return tx('黑糖珍珠'); },
 };
 
 const DRINK_DISPLAY_ORDER: readonly CafeDrinkId[] = [
@@ -240,17 +241,17 @@ function parseCafeDrinkId(raw: unknown): CafeDrinkId | null {
 const AMBIENT_ORDER: readonly CafeAmbientMode[] = ['off', 'rain', 'purr', 'fire'];
 
 const AMBIENT_LABELS: Record<CafeAmbientMode, { icon: string; label: string }> = {
-  off: { icon: '🔇', label: '静音' },
-  rain: { icon: '🌧️', label: '细雨' },
-  purr: { icon: '🐱', label: '呼噜' },
-  fire: { icon: '🔥', label: '壁炉' },
+  off: { icon: '🔇', get label() { return tx('静音'); } },
+  rain: { icon: '🌧️', get label() { return tx('细雨'); } },
+  purr: { icon: '🐱', get label() { return tx('呼噜'); } },
+  fire: { icon: '🔥', get label() { return tx('壁炉'); } },
 };
 
 const STEP_CHIPS: ReadonlyArray<{ phase: Exclude<DuoCafePhase, 'idle_ready'>; label: string }> = [
-  { phase: 'coop_grind_froth', label: '1. 分工萃取打奶' },
-  { phase: 'coop_handoff', label: '2. 吧台传杯' },
-  { phase: 'coop_latte_art', label: '3. 联手拉花' },
-  { phase: 'serve_and_taste', label: '4. 上杯各喝一半' },
+  { phase: 'coop_grind_froth', get label() { return tx('1. 分工萃取打奶'); } },
+  { phase: 'coop_handoff', get label() { return tx('2. 吧台传杯'); } },
+  { phase: 'coop_latte_art', get label() { return tx('3. 联手拉花'); } },
+  { phase: 'serve_and_taste', get label() { return tx('4. 上杯各喝一半'); } },
 ];
 
 /**
@@ -263,60 +264,60 @@ const FRIEND_RATING_TIERS: readonly FriendRatingTierSpec[] = [
     paws: 1,
     score: '2.0',
     emoji: '💀',
-    shortLabel: '黑暗料理',
-    stamp: '💀 黑暗料理',
+    get shortLabel() { return tx('黑暗料理'); },
+    get stamp() { return tx('💀 黑暗料理'); },
     themeClass: 'tier-dark',
-    comment: '救命…这杯是误加了芥末还是浓缩翻倍了💀！虽然喝完胡子都竖起来了，但一人一半还是含泪炫完了！',
-    bubbleB: '救命这杯是黑暗料理吧💀 但一人一半我含泪喝完了！',
-    bubbleA: '呜呜对不起搭档！下杯一定少放两勺浓缩🥺',
+    get comment() { return tx('救命…这杯是误加了芥末还是浓缩翻倍了💀！虽然喝完胡子都竖起来了，但一人一半还是含泪炫完了！'); },
+    get bubbleB() { return tx('救命这杯是黑暗料理吧💀 但一人一半我含泪喝完了！'); },
+    get bubbleA() { return tx('呜呜对不起搭档！下杯一定少放两勺浓缩🥺'); },
   },
   {
     id: 'abstract_art',
     paws: 2,
     score: '5.5',
     emoji: '🎨',
-    shortLabel: '抽象大师',
-    stamp: '🎨 抽象大师',
+    get shortLabel() { return tx('抽象大师'); },
+    get stamp() { return tx('🎨 抽象大师'); },
     themeClass: 'tier-abstract',
-    comment: '风味神秘、拉花抽象得像毕加索转世🎨！喝的不是咖啡是当代行为艺术，下次请继续自由发挥！',
-    bubbleB: '拉花像抽象派海星🎨 味道很神秘，给个鼓励分！',
-    bubbleA: '艺术品嘛，喝的就是意境哈哈！✨',
+    get comment() { return tx('风味神秘、拉花抽象得像毕加索转世🎨！喝的不是咖啡是当代行为艺术，下次请继续自由发挥！'); },
+    get bubbleB() { return tx('拉花像抽象派海星🎨 味道很神秘，给个鼓励分！'); },
+    get bubbleA() { return tx('艺术品嘛，喝的就是意境哈哈！✨'); },
   },
   {
     id: 'street_good',
     paws: 3,
     score: '7.8',
     emoji: '☕',
-    shortLabel: '街角好味',
-    stamp: '☕ 街角好味',
+    get shortLabel() { return tx('街角好味'); },
+    get stamp() { return tx('☕ 街角好味'); },
     themeClass: 'tier-good',
-    comment: '甜苦平衡顺口解渴，是路过一定会再买一杯的宝藏街角猫咖水准☕，双猫稳稳发挥！',
-    bubbleB: '顺口解渴！标准街角宝藏猫咖水准☕',
-    bubbleA: '稳稳发挥！下杯争取冲刺小鱼干~ 💪',
+    get comment() { return tx('甜苦平衡顺口解渴，是路过一定会再买一杯的宝藏街角猫咖水准☕，双猫稳稳发挥！'); },
+    get bubbleB() { return tx('顺口解渴！标准街角宝藏猫咖水准☕'); },
+    get bubbleA() { return tx('稳稳发挥！下杯争取冲刺小鱼干~ 💪'); },
   },
   {
     id: 'fish_reward',
     paws: 4,
     score: '9.2',
     emoji: '🐟',
-    shortLabel: '赏小鱼干',
-    stamp: '🐟 赏小鱼干',
+    get shortLabel() { return tx('赏小鱼干'); },
+    get stamp() { return tx('🐟 赏小鱼干'); },
     themeClass: 'tier-fish',
-    comment: '奶泡绵密到挂在胡子上！温热醇香一口回血，本品控特批赏你两条豪华小鱼干🐟！',
-    bubbleB: '超好喝！奶泡都挂胡子上了，赏两条小鱼干🐟！',
-    bubbleA: '耶！谢谢搭档赏的小鱼干，干劲加倍✨',
+    get comment() { return tx('奶泡绵密到挂在胡子上！温热醇香一口回血，本品控特批赏你两条豪华小鱼干🐟！'); },
+    get bubbleB() { return tx('超好喝！奶泡都挂胡子上了，赏两条小鱼干🐟！'); },
+    get bubbleA() { return tx('耶！谢谢搭档赏的小鱼干，干劲加倍✨'); },
   },
   {
     id: 'michelin_3paw',
     paws: 5,
     score: '10.0',
     emoji: '⭐',
-    shortLabel: '米其林三爪',
-    stamp: '⭐ 米其林三爪',
+    get shortLabel() { return tx('米其林三爪'); },
+    get stamp() { return tx('⭐ 米其林三爪'); },
     themeClass: 'tier-michelin',
-    comment: '绝绝子！！香气直冲天灵盖、拉花与油脂堪称教科书级杰作，正式授勋最高荣誉⭐米其林三爪！',
-    bubbleB: '封神啦！！香气直冲天灵盖，授勋⭐米其林三爪！',
-    bubbleA: '双猫黄金搭档今日封神！米其林三爪到手🏆✨',
+    get comment() { return tx('绝绝子！！香气直冲天灵盖、拉花与油脂堪称教科书级杰作，正式授勋最高荣誉⭐米其林三爪！'); },
+    get bubbleB() { return tx('封神啦！！香气直冲天灵盖，授勋⭐米其林三爪！'); },
+    get bubbleA() { return tx('双猫黄金搭档今日封神！米其林三爪到手🏆✨'); },
   },
 ];
 
@@ -330,7 +331,7 @@ function getTierByPaws(paws: number): FriendRatingTierSpec {
 }
 
 function getBreedShortName(id: string): string {
-  return BREED_SHORT_NAMES[id] ?? '猫猫';
+  return BREED_SHORT_NAMES[id] ?? tx('猫猫');
 }
 
 function getBreedTagName(id: string): string {
@@ -5712,16 +5713,16 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     if (!ratingTitleEl) return;
     if (!isLivePeerCoop()) {
       ratingPickerEl?.classList.remove('is-peer-waiting', 'is-local-waiting');
-      ratingTitleEl.textContent = '🐾 好友试喝评分 · 给搭档盖章（1~5 爪）';
+      ratingTitleEl.textContent = tx('🐾 好友试喝评分 · 给搭档盖章（1~5 爪）');
       return;
     }
     const peerName = getPeerPlayerName();
     if (isRerate || ratingRevealed) {
       ratingPickerEl?.classList.remove('is-peer-waiting', 'is-local-waiting');
       if (peerRatingPaws !== null) {
-        ratingTitleEl.textContent = `🐾 改评 · ${peerName} 已评 ${peerRatingPaws} 爪（取两人均分）`;
+        ratingTitleEl.textContent = tx('🐾 改评 · {0} 已评 {1} 爪（取两人均分）', peerName, peerRatingPaws);
       } else {
-        ratingTitleEl.textContent = '🐾 改评 · 重新给这杯打分（1~5 爪）';
+        ratingTitleEl.textContent = tx('🐾 改评 · 重新给这杯打分（1~5 爪）');
       }
       return;
     }
@@ -5737,20 +5738,20 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
         : 100;
 
     if (localRatingPaws !== null && peerRatingPaws === null) {
-      ratingTitleEl.textContent = `✓ 你已评 ${localRatingPaws} 爪 · 等待 ${peerName} 评分… (${remSec}s)`;
-      if (ratingPickerSubEl) ratingPickerSubEl.textContent = `${remSec}s 超时默认不评`;
+      ratingTitleEl.textContent = tx('✓ 你已评 {0} 爪 · 等待 {1} 评分… ({2}s)', localRatingPaws, peerName, remSec);
+      if (ratingPickerSubEl) ratingPickerSubEl.textContent = tx('{0}s 超时默认不评', remSec);
       if (ratingPickerFillEl) ratingPickerFillEl.style.width = `${remPct.toFixed(1)}%`;
       ratingPickerEl?.classList.add('is-local-waiting');
       ratingPickerEl?.classList.remove('is-peer-waiting');
     } else if (peerRatingPaws !== null && localRatingPaws === null) {
       // Do NOT reveal peer's score before simultaneous reveal / 5s timeout!
-      ratingTitleEl.textContent = `✨ ${peerName} 已评分！请在 ${remSec}s 内评分（超时默认不评分）`;
-      if (ratingPickerSubEl) ratingPickerSubEl.textContent = `剩余 ${remSec}s`;
+      ratingTitleEl.textContent = tx('✨ {0} 已评分！请在 {1}s 内评分（超时默认不评分）', peerName, remSec);
+      if (ratingPickerSubEl) ratingPickerSubEl.textContent = tx('剩余 {0}s', remSec);
       if (ratingPickerFillEl) ratingPickerFillEl.style.width = `${remPct.toFixed(1)}%`;
       ratingPickerEl?.classList.add('is-peer-waiting');
       ratingPickerEl?.classList.remove('is-local-waiting');
     } else {
-      ratingTitleEl.textContent = '🐾 双人试喝评分（双方评完一起揭晓 · 1~5 爪）';
+      ratingTitleEl.textContent = tx('🐾 双人试喝评分（双方评完一起揭晓 · 1~5 爪）');
       ratingPickerEl?.classList.remove('is-peer-waiting', 'is-local-waiting');
     }
   }
@@ -5860,9 +5861,9 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const stationAName = getStationDisplayName('a');
     const stationBName = getStationDisplayName('b');
     const artLabel = isCustom
-      ? '🎨 手绘拉花定制'
+      ? tx('🎨 手绘拉花定制')
       : drink.latteArtZh
-        ? `${drink.latteArtZh}拉花`
+        ? tx('{0}拉花', drink.latteArtZh)
         : drink.zhNote;
 
     reviewCardEl.classList.remove('tier-dark', 'tier-abstract', 'tier-good', 'tier-fish', 'tier-michelin');
@@ -5880,7 +5881,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       reviewBreakdownEl.classList.add('hidden');
     }
     reviewCommentEl.textContent = `“${tier.comment}”`;
-    reviewMetaEl.textContent = `${drink.emoji} ${drink.zhName}（${artLabel}）· 萃取 ${stationAName} × 拉花 ${stationBName}`;
+    reviewMetaEl.textContent = tx('{0} {1}（{2}）· 萃取 {3} × 拉花 {4}', drink.emoji, drink.zhName, artLabel, stationAName, stationBName);
 
     reviewCardEl.classList.add('is-visible');
     arenaEl?.classList.add('has-review');
@@ -5979,11 +5980,11 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       const scoreStr = avgScore10.toFixed(1);
       applyRatingCardPresentation({
         tier,
-        kickerText: `${tier.emoji} 双人评定均分 (${avgPaws.toFixed(1)}/5 爪) · ${myName} × ${peerName}`,
+        kickerText: tx('{0} 双人评定均分 ({1}/5 爪) · {2} × {3}', tier.emoji, avgPaws.toFixed(1), myName, peerName),
         starsCount: Math.round(avgPaws),
         scoreStr,
         numericScore: avgScore10,
-        breakdownText: `${myName} ${myPaws}爪 + ${peerName} ${peerPaws}爪 → 均分 ${scoreStr}/10`,
+        breakdownText: tx('{0} {1}爪 + {2} {3}爪 → 均分 {4}/10', myName, myPaws, peerName, peerPaws, scoreStr),
       });
       return;
     }
@@ -5996,14 +5997,14 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       const score10 = myPaws * 2;
       const tier = getTierByPaws(myPaws);
       const scoreStr = score10.toFixed(1);
-      const unratedLabel = ratingTimedOutPeerNoScore ? '未评分（超时）' : '未评分';
+      const unratedLabel = ratingTimedOutPeerNoScore ? tx('未评分（超时）') : tx('未评分');
       applyRatingCardPresentation({
         tier,
-        kickerText: `${tier.emoji} 双人评定 (${myPaws.toFixed(1)}/5 爪) · ${myName} × ${peerName}`,
+        kickerText: tx('{0} 双人评定 ({1}/5 爪) · {2} × {3}', tier.emoji, myPaws.toFixed(1), myName, peerName),
         starsCount: myPaws,
         scoreStr,
         numericScore: score10,
-        breakdownText: `${myName} ${myPaws}爪 · ${peerName} ${unratedLabel} → ${scoreStr}/10`,
+        breakdownText: tx('{0} {1}爪 · {2} {3} → {4}/10', myName, myPaws, peerName, unratedLabel, scoreStr),
       });
       return;
     }
@@ -6016,14 +6017,14 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       const score10 = peerPaws * 2;
       const tier = getTierByPaws(peerPaws);
       const scoreStr = score10.toFixed(1);
-      const unratedLabel = ratingTimedOutLocalNoScore ? '未评分（超时）' : '未评分';
+      const unratedLabel = ratingTimedOutLocalNoScore ? tx('未评分（超时）') : tx('未评分');
       applyRatingCardPresentation({
         tier,
-        kickerText: `${tier.emoji} 双人评定 (${peerPaws.toFixed(1)}/5 爪) · ${myName} × ${peerName}`,
+        kickerText: tx('{0} 双人评定 ({1}/5 爪) · {2} × {3}', tier.emoji, peerPaws.toFixed(1), myName, peerName),
         starsCount: peerPaws,
         scoreStr,
         numericScore: score10,
-        breakdownText: `${peerName} ${peerPaws}爪 · ${myName} ${unratedLabel} → ${scoreStr}/10`,
+        breakdownText: tx('{0} {1}爪 · {2} {3} → {4}/10', peerName, peerPaws, myName, unratedLabel, scoreStr),
       });
       return;
     }
@@ -6033,11 +6034,11 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const tier = getTierByPaws(5);
     applyRatingCardPresentation({
       tier,
-      kickerText: `${tier.emoji} 双人评定均分 (5.0/5 爪) · ${myName} × ${peerName}（自动默认）`,
+      kickerText: tx('{0} 双人评定均分 (5.0/5 爪) · {1} × {2}（自动默认）', tier.emoji, myName, peerName),
       starsCount: 5,
       scoreStr: '10.0',
       numericScore: 10.0,
-      breakdownText: '双方均未手动评分 · 默认满分 10.0/10',
+      breakdownText: tx('双方均未手动评分 · 默认满分 10.0/10'),
     });
   }
 
@@ -6151,7 +6152,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const numericScore = Number.parseFloat(tier.score) || 9.2;
     applyRatingCardPresentation({
       tier,
-      kickerText: `${tier.emoji} 好友评定（${tier.paws}/5 爪）· ${stationBName} × ${stationAName}${isAuto ? '（自动默认）' : ''}`,
+      kickerText: tx('{0} 好友评定（{1}/5 爪）· {2} × {3}{4}', tier.emoji, tier.paws, stationBName, stationAName, isAuto ? tx('（自动默认）') : ''),
       starsCount: tier.paws,
       scoreStr: tier.score,
       numericScore,
@@ -6160,23 +6161,23 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
   }
 
   function phaseTitleZh(p: DuoCafePhase): string {
-    if (latteStudio?.isOpen()) return '🎨 手绘拉花台';
+    if (latteStudio?.isOpen()) return tx('🎨 手绘拉花台');
     if (directTasteMode || currentSipStage !== 'none') {
-      if (currentSipStage === 'cat_b') return '😋 右猫先喝前半杯';
-      if (currentSipStage === 'handoff') return '🤝 剩一半递给左猫';
-      if (currentSipStage === 'cat_a') return '😋 左猫喝完后半杯';
-      if (currentSipStage === 'return') return '💖 一人一半光盘啦';
-      return '😋 双猫各喝一半';
+      if (currentSipStage === 'cat_b') return tx('😋 右猫先喝前半杯');
+      if (currentSipStage === 'handoff') return tx('🤝 剩一半递给左猫');
+      if (currentSipStage === 'cat_a') return tx('😋 左猫喝完后半杯');
+      if (currentSipStage === 'return') return tx('💖 一人一半光盘啦');
+      return tx('😋 双猫各喝一半');
     }
-    if (p === 'idle_ready') return '双猫营业待命';
-    if (p === 'coop_grind_froth') return '分工萃取 × 打奶泡';
-    if (p === 'coop_handoff') return '大吧台丝滑传杯';
-    if (p === 'coop_latte_art') return '双猫联手拉花';
-    return '叮咚上杯 · 各喝一半';
+    if (p === 'idle_ready') return tx('双猫营业待命');
+    if (p === 'coop_grind_froth') return tx('分工萃取 × 打奶泡');
+    if (p === 'coop_handoff') return tx('大吧台丝滑传杯');
+    if (p === 'coop_latte_art') return tx('双猫联手拉花');
+    return tx('叮咚上杯 · 各喝一半');
   }
 
   function getPeerDisplayName(): string {
-    return getPeerPlayerName() || '搭档';
+    return getPeerPlayerName() || tx('搭档');
   }
 
   function stopDemoPartnerCoPainter(): void {
@@ -6289,7 +6290,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
         // Partner finishes drawing and marks itself Ready (1/2 -> waiting for you, or 2/2 if you already clicked!)
         if (!latteStudio.getReadyState().peerReady) {
           latteStudio.setPeerReady(true);
-          showBubble('b', '✅ 我这边画好点出杯啦！你点「出杯」咱俩一起端上桌~', 3200, 'sweet');
+          showBubble('b', tx('✅ 我这边画好点出杯啦！你点「出杯」咱俩一起端上桌~'), 3200, 'sweet');
         }
         return;
       }
@@ -6331,38 +6332,38 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     latteStudio?.setPeerName(getPeerDisplayName());
 
     if (latteStudio?.isOpen()) {
-      catARolePillEl.textContent = `👨‍🍳 ${nameA} · 扶稳瓷杯`;
-      catBRolePillEl.textContent = `🎨 ${nameB} · 联手手绘拉花`;
+      catARolePillEl.textContent = tx('👨‍🍳 {0} · 扶稳瓷杯', nameA);
+      catBRolePillEl.textContent = tx('🎨 {0} · 联手手绘拉花', nameB);
     } else if (currentSipStage === 'cat_b') {
-      catARolePillEl.textContent = `👀 ${nameA} · 记得留一半呀`;
-      catBRolePillEl.textContent = `😋 ${nameB} · 先喝前半杯 (50%)`;
+      catARolePillEl.textContent = tx('👀 {0} · 记得留一半呀', nameA);
+      catBRolePillEl.textContent = tx('😋 {0} · 先喝前半杯 (50%)', nameB);
     } else if (currentSipStage === 'handoff') {
-      catARolePillEl.textContent = `🙌 ${nameA} · 开心接过另一半`;
-      catBRolePillEl.textContent = `☕ ${nameB} · 贴心递出剩下一半 →`;
+      catARolePillEl.textContent = tx('🙌 {0} · 开心接过另一半', nameA);
+      catBRolePillEl.textContent = tx('☕ {0} · 贴心递出剩下一半 →', nameB);
     } else if (currentSipStage === 'cat_a') {
-      catARolePillEl.textContent = `😋 ${nameA} · 炫完后半杯 (光盘)`;
-      catBRolePillEl.textContent = `🥰 ${nameB} · 笑眯眯看搭档喝`;
+      catARolePillEl.textContent = tx('😋 {0} · 炫完后半杯 (光盘)', nameA);
+      catBRolePillEl.textContent = tx('🥰 {0} · 笑眯眯看搭档喝', nameB);
     } else if (currentSipStage === 'return') {
-      catARolePillEl.textContent = `💖 ${nameA} · 一人一半超满足`;
-      catBRolePillEl.textContent = `🎉 ${nameB} · 双猫联合盖章！`;
+      catARolePillEl.textContent = tx('💖 {0} · 一人一半超满足', nameA);
+      catBRolePillEl.textContent = tx('🎉 {0} · 双猫联合盖章！', nameB);
     } else if (directTasteMode) {
-      catARolePillEl.textContent = `👀 ${nameA} · 准备共享一杯`;
-      catBRolePillEl.textContent = `😋 ${nameB} · 举杯先尝前半杯`;
+      catARolePillEl.textContent = tx('👀 {0} · 准备共享一杯', nameA);
+      catBRolePillEl.textContent = tx('😋 {0} · 举杯先尝前半杯', nameB);
     } else if (phase === 'coop_grind_froth') {
-      catARolePillEl.textContent = `🫘 ${nameA} · 磨豆 9 Bar 萃取`;
-      catBRolePillEl.textContent = `🥛 ${nameB} · 62℃ 丝绒打奶泡`;
+      catARolePillEl.textContent = tx('🫘 {0} · 磨豆 9 Bar 萃取', nameA);
+      catBRolePillEl.textContent = tx('🥛 {0} · 62℃ 丝绒打奶泡', nameB);
     } else if (phase === 'coop_handoff') {
-      catARolePillEl.textContent = `☕ ${nameA} · 吧台推杯交接 →`;
-      catBRolePillEl.textContent = `✨ ${nameB} · 稳稳接杯`;
+      catARolePillEl.textContent = tx('☕ {0} · 吧台推杯交接 →', nameA);
+      catBRolePillEl.textContent = tx('✨ {0} · 稳稳接杯', nameB);
     } else if (phase === 'coop_latte_art') {
-      catARolePillEl.textContent = `🙌 ${nameA} · 扶稳杯碟打气`;
-      catBRolePillEl.textContent = `🎨 ${nameB} · 倾倒注入灵魂拉花`;
+      catARolePillEl.textContent = tx('🙌 {0} · 扶稳杯碟打气', nameA);
+      catBRolePillEl.textContent = tx('🎨 {0} · 倾倒注入灵魂拉花', nameB);
     } else if (phase === 'serve_and_taste') {
-      catARolePillEl.textContent = `🎉 ${nameA} · 准备一人一半`;
-      catBRolePillEl.textContent = `🔔 ${nameB} · 叮咚上杯！`;
+      catARolePillEl.textContent = tx('🎉 {0} · 准备一人一半', nameA);
+      catBRolePillEl.textContent = tx('🔔 {0} · 叮咚上杯！', nameB);
     } else {
-      catARolePillEl.textContent = `👨‍🍳 ${nameA} · 首席萃取师`;
-      catBRolePillEl.textContent = `🎨 ${nameB} · 首席拉花 & 品控`;
+      catARolePillEl.textContent = tx('👨‍🍳 {0} · 首席萃取师', nameA);
+      catBRolePillEl.textContent = tx('🎨 {0} · 首席拉花 & 品控', nameB);
     }
   }
 
@@ -6371,10 +6372,10 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     todayCupsEl.textContent = String(todayCups);
     avgScoreEl.textContent = tastedCount > 0 ? (scoreSum / tastedCount).toFixed(1) : '—';
     trayCountEl.textContent = `${trayCount}/3`;
-    topTrayPillEl.textContent = `3D 托盘 ${trayCount}/3 杯`;
+    topTrayPillEl.textContent = tx('3D 托盘 {0}/3 杯', trayCount);
 
     if (tastingLogs.length === 0) {
-      logListEl.innerHTML = '<div class="kcd-log-empty">点击 3D 托盘上的热拿铁，或一键双猫协作出杯！</div>';
+      logListEl.innerHTML = tx('<div class="kcd-log-empty">点击 3D 托盘上的热拿铁，或一键双猫协作出杯！</div>');
       return;
     }
     logListEl.innerHTML = '';
@@ -6382,7 +6383,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       const row = document.createElement('div');
       row.className = 'kcd-log-item';
       const left = document.createElement('span');
-      left.textContent = `${item.emoji} ${item.zhName}${item.customArt ? ' · 手绘' : ''} (${item.time})`;
+      left.textContent = `${item.emoji} ${item.zhName}${item.customArt ? tx(' · 手绘') : ''} (${item.time})`;
       const right = document.createElement('span');
       right.className = 'kcd-log-score';
       right.textContent = `${item.stampEmoji} ${item.score}`;
@@ -6454,20 +6455,20 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
   function describeConsentSummary(action: CafeConsentAction): string {
     if (action.kind === 'brew') {
       const dr = getCafeDrinkSpec(action.drinkId);
-      return `一起冲煮 ${dr.emoji} ${dr.zhName}`;
+      return tx('一起冲煮 {0} {1}', dr.emoji, dr.zhName);
     }
     if (action.kind === 'drink') {
       const dr = getCafeDrinkSpec(action.drinkId);
-      return `制作 ${dr.emoji} ${dr.zhName}`;
+      return tx('制作 {0} {1}', dr.emoji, dr.zhName);
     }
     if (action.kind === 'swap') {
-      return '互换工位';
+      return tx('互换工位');
     }
     if (action.kind === 'restart') {
       const dr = getCafeDrinkSpec(action.drinkId);
-      return `重新制作 ${dr.emoji} ${dr.zhName}`;
+      return tx('重新制作 {0} {1}', dr.emoji, dr.zhName);
     }
-    return '先试喝咖啡';
+    return tx('先试喝咖啡');
   }
 
   function describeConsentSummaryFromResponse(
@@ -6499,29 +6500,29 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     if (action.kind === 'brew') {
       const dr = getCafeDrinkSpec(action.drinkId);
       return direction === 'outgoing'
-        ? `⏳ 已提议一起冲煮「${dr.emoji} ${dr.zhName}」，等待对方同意…`
-        : `☕ 好友提议一起冲煮「${dr.emoji} ${dr.zhName}」`;
+        ? tx('⏳ 已提议一起冲煮「{0} {1}」，等待对方同意…', dr.emoji, dr.zhName)
+        : tx('☕ 好友提议一起冲煮「{0} {1}」', dr.emoji, dr.zhName);
     }
     if (action.kind === 'drink') {
       const dr = getCafeDrinkSpec(action.drinkId);
       return direction === 'outgoing'
-        ? `⏳ 已提议制作「${dr.emoji} ${dr.zhName}」，等待对方同意…`
-        : `☕ 好友提议一起制作「${dr.emoji} ${dr.zhName}」`;
+        ? tx('⏳ 已提议制作「{0} {1}」，等待对方同意…', dr.emoji, dr.zhName)
+        : tx('☕ 好友提议一起制作「{0} {1}」', dr.emoji, dr.zhName);
     }
     if (action.kind === 'swap') {
       return direction === 'outgoing'
-        ? '⏳ 已提议互换工位（冲煮 ↔ 监工），等待对方同意…'
-        : '🔄 好友请求互换工位（冲煮 ↔ 监工）';
+        ? tx('⏳ 已提议互换工位（冲煮 ↔ 监工），等待对方同意…')
+        : tx('🔄 好友请求互换工位（冲煮 ↔ 监工）');
     }
     if (action.kind === 'restart') {
       const dr = getCafeDrinkSpec(action.drinkId);
       return direction === 'outgoing'
-        ? `⏳ 已提议重新开始制作「${dr.emoji} ${dr.zhName}」，等待对方同意…`
-        : `☕ 好友提议重新开始制作「${dr.emoji} ${dr.zhName}」`;
+        ? tx('⏳ 已提议重新开始制作「{0} {1}」，等待对方同意…', dr.emoji, dr.zhName)
+        : tx('☕ 好友提议重新开始制作「{0} {1}」', dr.emoji, dr.zhName);
     }
     return direction === 'outgoing'
-      ? '⏳ 已提议先试喝已出品咖啡，等待对方同意…'
-      : '😋 好友提议先试喝托盘上的咖啡';
+      ? tx('⏳ 已提议先试喝已出品咖啡，等待对方同意…')
+      : tx('😋 好友提议先试喝托盘上的咖啡');
   }
 
   function renderPendingConsentBar(): void {
@@ -6557,7 +6558,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       const cancelBtn = document.createElement('button');
       cancelBtn.type = 'button';
       cancelBtn.className = 'kcd-consent-btn is-decline';
-      cancelBtn.textContent = '取消';
+      cancelBtn.textContent = tx('取消');
       cancelBtn.addEventListener('pointerdown', stopConsentProp);
       cancelBtn.addEventListener('mousedown', stopConsentProp);
       cancelBtn.addEventListener('click', (ev) => {
@@ -6569,7 +6570,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       const acceptBtn = document.createElement('button');
       acceptBtn.type = 'button';
       acceptBtn.className = 'kcd-consent-btn is-accept';
-      acceptBtn.textContent = '✓ 同意';
+      acceptBtn.textContent = tx('✓ 同意');
       acceptBtn.addEventListener('pointerdown', stopConsentProp);
       acceptBtn.addEventListener('mousedown', stopConsentProp);
       acceptBtn.addEventListener('click', (ev) => {
@@ -6579,7 +6580,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       const declineBtn = document.createElement('button');
       declineBtn.type = 'button';
       declineBtn.className = 'kcd-consent-btn is-decline';
-      declineBtn.textContent = '✕ 拒绝';
+      declineBtn.textContent = tx('✕ 拒绝');
       declineBtn.addEventListener('pointerdown', stopConsentProp);
       declineBtn.addEventListener('mousedown', stopConsentProp);
       declineBtn.addEventListener('click', (ev) => {
@@ -6637,8 +6638,8 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       if (disposed || !mounted) return;
       if (pendingConsent?.direction === 'outgoing') {
         clearPendingConsent(true);
-        showBubble('a', '⌛ 对方暂未回应，已自动取消提议~', 2400, 'default');
-        showDesktopConsentNotice('⏳ 对方暂未回应，已自动取消提议', 'warn', 2800);
+        showBubble('a', tx('⌛ 对方暂未回应，已自动取消提议~'), 2400, 'default');
+        showDesktopConsentNotice(tx('⏳ 对方暂未回应，已自动取消提议'), 'warn', 2800);
       }
     }, 12_000);
     pendingConsent = { direction: 'outgoing', action, timerId };
@@ -6673,11 +6674,11 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
         bar3d?.setActiveDrinkVisuals(activeDrink, null);
         startFullCoopBrew(true);
         showDesktopConsentNotice(
-          `✅ 双方已同意「${describeConsentSummary(agreedAction)}」`,
+          tx('✅ 双方已同意「{0}」', describeConsentSummary(agreedAction)),
           'ok',
           2200,
         );
-        showBubble('a', '✅ 默契满分！双方同时开冲啦~', 2600, 'proud');
+        showBubble('a', tx('✅ 默契满分！双方同时开冲啦~'), 2600, 'proud');
         return;
       }
       if (out.kind === 'swap' && action.kind === 'swap') {
@@ -6685,7 +6686,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
         desktopCfg?.sendRelay?.({ t: 'v_cafe_swap_res', accepted: true });
         swapStations(true);
         showDesktopConsentNotice(
-          `✅ 双方已同意「${describeConsentSummary(action)}」`,
+          tx('✅ 双方已同意「{0}」', describeConsentSummary(action)),
           'ok',
           2200,
         );
@@ -6750,11 +6751,11 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     }
 
     if (!accepted) {
-      showBubble('a', '已婉拒这次提议，继续保持当前状态~', 2000, 'default');
+      showBubble('a', tx('已婉拒这次提议，继续保持当前状态~'), 2000, 'default');
       return;
     }
 
-    showDesktopConsentNotice(`✅ 双方已同意「${summary}」`, 'ok', 2200);
+    showDesktopConsentNotice(tx('✅ 双方已同意「{0}」', summary), 'ok', 2200);
 
     if (action.kind === 'brew') {
       activeDrink = getCafeDrinkSpec(action.drinkId);
@@ -6789,17 +6790,17 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       clearPendingConsent(false);
     }
     if (!accepted) {
-      showDesktopConsentNotice(`✕ 对方拒绝了「${summary}」的提议`, 'warn', 3200);
+      showDesktopConsentNotice(tx('✕ 对方拒绝了「{0}」的提议', summary), 'warn', 3200);
       if (kind === 'brew') {
-        showBubble('b', '对方暂时还没准备好开冲哦~', 2600, 'default');
+        showBubble('b', tx('对方暂时还没准备好开冲哦~'), 2600, 'default');
       } else if (kind === 'drink') {
-        showBubble('b', '对方想再看看别的饮品哦~', 2600, 'default');
+        showBubble('b', tx('对方想再看看别的饮品哦~'), 2600, 'default');
       } else if (kind === 'swap') {
-        showBubble('b', '对方想继续保持现在的工位哦~', 2600, 'default');
+        showBubble('b', tx('对方想继续保持现在的工位哦~'), 2600, 'default');
       } else if (kind === 'restart') {
-        showBubble('b', '对方想先把这一杯做完哦~', 2600, 'default');
+        showBubble('b', tx('对方想先把这一杯做完哦~'), 2600, 'default');
       } else {
-        showBubble('b', '对方想先把当前这杯冲完哦~', 2600, 'default');
+        showBubble('b', tx('对方想先把当前这杯冲完哦~'), 2600, 'default');
       }
       return;
     }
@@ -6818,7 +6819,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       }
     }
 
-    showDesktopConsentNotice(`✅ 双方已同意「${summary}」`, 'ok', 2200);
+    showDesktopConsentNotice(tx('✅ 双方已同意「{0}」', summary), 'ok', 2200);
 
     if (kind === 'brew') {
       const drId = parseCafeDrinkId(msg.drinkId);
@@ -6827,16 +6828,16 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
         bar3d?.setActiveDrinkVisuals(activeDrink, null);
       }
       startFullCoopBrew(true);
-      showBubble('a', '✅ 对方同意一起开冲啦~', 2600, 'proud');
+      showBubble('a', tx('✅ 对方同意一起开冲啦~'), 2600, 'proud');
     } else if (kind === 'drink') {
       const drId = parseCafeDrinkId(msg.drinkId);
       if (drId) {
         selectDrink(drId, Boolean(msg.autoStart), true);
       }
-      showBubble('a', '✅ 对方同意一起做啦~', 2600, 'proud');
+      showBubble('a', tx('✅ 对方同意一起做啦~'), 2600, 'proud');
     } else if (kind === 'swap') {
       swapStations(true);
-      showBubble('a', '✅ 对方同意互换工位啦~', 2600, 'proud');
+      showBubble('a', tx('✅ 对方同意互换工位啦~'), 2600, 'proud');
     } else if (kind === 'restart') {
       const drId = parseCafeDrinkId(msg.drinkId);
       if (drId) {
@@ -6844,18 +6845,18 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
         bar3d?.setActiveDrinkVisuals(activeDrink, null);
       }
       startFullCoopBrew(true);
-      showBubble('a', '✅ 对方同意重新开冲啦~', 2600, 'proud');
+      showBubble('a', tx('✅ 对方同意重新开冲啦~'), 2600, 'proud');
     } else {
       const slotIdx = typeof msg.slotIdx === 'number' ? msg.slotIdx : undefined;
       startDirectTasteOnSlot(slotIdx, true);
-      showBubble('a', '✅ 对方同意先一起试喝啦~', 2600, 'proud');
+      showBubble('a', tx('✅ 对方同意先一起试喝啦~'), 2600, 'proud');
     }
   }
 
   function handlePeerConsentCancel(kind: CafeConsentAction['kind']): void {
     if (pendingConsent?.direction === 'incoming' && pendingConsent.action.kind === kind) {
       clearPendingConsent(false);
-      showDesktopConsentNotice('对方取消了刚才的提议', 'info', 2400);
+      showDesktopConsentNotice(tx('对方取消了刚才的提议'), 'info', 2400);
     }
   }
 
@@ -6902,11 +6903,11 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     ambientBtnEl.classList.toggle('is-on', ambientMode !== 'off');
     if (desktopAmbBtnEl) {
       desktopAmbBtnEl.textContent = amb.icon;
-      desktopAmbBtnEl.title = `白噪音：${amb.label}（点击切换）`;
+      desktopAmbBtnEl.title = tx('白噪音：{0}（点击切换）', amb.label);
     }
     if (desktopBrewBtnEl) {
       desktopBrewBtnEl.textContent =
-        phase === 'idle_ready' ? `${activeDrink.emoji} 开冲` : `${activeDrink.emoji} ${label.slice(0, 6)}`;
+        phase === 'idle_ready' ? tx('{0} 开冲', activeDrink.emoji) : `${activeDrink.emoji} ${label.slice(0, 6)}`;
     }
     if (desktopLatteBtnEl) {
       const canLatteNow = canOpenCoopLatteArtNow();
@@ -6924,10 +6925,10 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       const canLatteNow = canOpenCoopLatteArtNow();
       openLatteBtnEl.disabled = !canLatteNow;
       openLatteBtnEl.title = !drinkSupportsLatteArt(activeDrink)
-        ? '当前饮品不支持拉花，请先选择带 🎨 标记的饮品并冲煮完成'
+        ? tx('当前饮品不支持拉花，请先选择带 🎨 标记的饮品并冲煮完成')
         : canLatteNow
-          ? '冲煮已完成！点击打开双人同画拉花台'
-          : '先冲煮完成进入拉花阶段，即可解锁双人同画拉花台';
+          ? tx('冲煮已完成！点击打开双人同画拉花台')
+          : tx('先冲煮完成进入拉花阶段，即可解锁双人同画拉花台');
     }
     const latteStepBtn = stepButtons.get('coop_latte_art');
     if (latteStepBtn) {
@@ -7109,19 +7110,19 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       pourDropCooldown = 0.55;
       catAVignetteCooldown = 0;
       audio?.playPourDrop();
-      showBubble('a', '现磨豆子 + 9 Bar 慢萃黄金油脂中… 🫘', 6200, 'default');
-      showBubble('b', '这边 62℃ 丝绒奶泡也同步嗡嗡打发中！🥛', 6200, 'default');
+      showBubble('a', tx('现磨豆子 + 9 Bar 慢萃黄金油脂中… 🫘'), 6200, 'default');
+      showBubble('b', tx('这边 62℃ 丝绒奶泡也同步嗡嗡打发中！🥛'), 6200, 'default');
     } else if (next === 'coop_handoff') {
       hideReviewCard();
       bar3d?.setActiveDrinkVisuals(activeDrink, pendingCustomArt?.canvas ?? null);
       audio?.playPourDrop();
       catA?.kickDuoImpulse(-0.10, 0, 0.08, 0.16);
       if (drinkSupportsLatteArt(activeDrink)) {
-        showBubble('a', '浓缩接好啦！稳稳推给你准备拉花 ☕→', 2600, 'proud');
-        showBubble('b', '接住啦！马上进入双人拉花阶段 ✨', 2600, 'default');
+        showBubble('a', tx('浓缩接好啦！稳稳推给你准备拉花 ☕→'), 2600, 'proud');
+        showBubble('b', tx('接住啦！马上进入双人拉花阶段 ✨'), 2600, 'default');
       } else {
-        showBubble('a', '基底萃取好啦！稳稳推给你装杯 ☕→', 2600, 'proud');
-        showBubble('b', '接住啦！这款无拉花特调马上端上桌 ✨', 2600, 'default');
+        showBubble('a', tx('基底萃取好啦！稳稳推给你装杯 ☕→'), 2600, 'proud');
+        showBubble('b', tx('接住啦！这款无拉花特调马上端上桌 ✨'), 2600, 'default');
       }
     } else if (next === 'coop_latte_art') {
       if (!drinkSupportsLatteArt(activeDrink)) {
@@ -7132,8 +7133,8 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       bar3d?.setActiveDrinkVisuals(activeDrink, pendingCustomArt?.canvas ?? null);
       pourDropCooldown = 0.45;
       audio?.playPourDrop();
-      showBubble('a', '冲煮完成！杯子我扶稳了，现在点「🎨 一起拉花」吧~', 6800, 'proud');
-      showBubble('b', '奶泡已打好！点按钮一起手绘拉花（不点则自动完成）✨', 6800, 'sweet');
+      showBubble('a', tx('冲煮完成！杯子我扶稳了，现在点「🎨 一起拉花」吧~'), 6800, 'proud');
+      showBubble('b', tx('奶泡已打好！点按钮一起手绘拉花（不点则自动完成）✨'), 6800, 'sweet');
     } else if (next === 'serve_and_taste') {
       hideReviewCard();
       resetRoundRatingState();
@@ -7147,8 +7148,8 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       sipVfxCooldown = 0;
       bar3d?.pressBell();
       audio?.playServeBell();
-      showBubble('a', `叮咚！${activeDrink.emoji} ${activeDrink.zhName} 联手上杯！🔔`, 2800, 'proud');
-      showBubble('b', '好香呀！我们慢慢一人喝一半吧~ 😋', 2800, 'sweet');
+      showBubble('a', tx('叮咚！{0} {1} 联手上杯！🔔', activeDrink.emoji, activeDrink.zhName), 2800, 'proud');
+      showBubble('b', tx('好香呀！我们慢慢一人喝一半吧~ 😋'), 2800, 'sweet');
     } else {
       // idle_ready
       sippingSlotIdx = -1;
@@ -7186,15 +7187,15 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     if (!latteStudio) return;
     if (!drinkSupportsLatteArt(activeDrink)) {
       if (!fromRemote) {
-        showBubble('b', '这款饮品不含拉花哦~ 选带 🎨 标记的拿铁/特调冲完就能一起拉花！', 3000, 'default');
+        showBubble('b', tx('这款饮品不含拉花哦~ 选带 🎨 标记的拿铁/特调冲完就能一起拉花！'), 3000, 'default');
       }
       return;
     }
     if (!fromRemote && phase !== 'coop_latte_art') {
       if (phase === 'idle_ready' || phase === 'serve_and_taste') {
-        showBubble('a', '☕ 先点「开冲」冲煮完成，才会解锁「🎨 一起拉花」哦~', 2800, 'default');
+        showBubble('a', tx('☕ 先点「开冲」冲煮完成，才会解锁「🎨 一起拉花」哦~'), 2800, 'default');
       } else {
-        showBubble('b', '☕ 正在冲煮中… 冲完马上解锁「🎨 一起拉花」！', 2400, 'default');
+        showBubble('b', tx('☕ 正在冲煮中… 冲完马上解锁「🎨 一起拉花」！'), 2400, 'default');
       }
       return;
     }
@@ -7227,11 +7228,11 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     }
 
     if (fromRemote) {
-      showBubble('b', '🎨 我打开双人拉花台啦，快一起来画吧！', 3200, 'sweet');
-      showBubble('a', '收到！实时能看到彼此画笔，双方点出杯一起上桌~', 3200, 'proud');
+      showBubble('b', tx('🎨 我打开双人拉花台啦，快一起来画吧！'), 3200, 'sweet');
+      showBubble('a', tx('收到！实时能看到彼此画笔，双方点出杯一起上桌~'), 3200, 'proud');
     } else {
-      showBubble('a', '🎨 已同步打开双人拉花台！可以一起画、实时看到对方画笔~', 3200, 'proud');
-      showBubble('b', '两只猫都点「出杯」后立刻印上 3D 杯子各喝一半！', 3200, 'sweet');
+      showBubble('a', tx('🎨 已同步打开双人拉花台！可以一起画、实时看到对方画笔~'), 3200, 'proud');
+      showBubble('b', tx('两只猫都点「出杯」后立刻印上 3D 杯子各喝一半！'), 3200, 'sweet');
     }
   }
 
@@ -7298,8 +7299,8 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     bar3d.setSipMugDrink(slot.drink, slot.customArtCanvas);
     bar3d.pressBell();
     audio?.playPourDrop();
-    showBubble('b', `我先尝前半杯 ${slot.drink.emoji} ${slot.drink.zhName}！😋`, 2200, 'sweet');
-    showBubble('a', '好喝记得给我留一半呀！👀', 2200, 'proud');
+    showBubble('b', tx('我先尝前半杯 {0} {1}！😋', slot.drink.emoji, slot.drink.zhName), 2200, 'sweet');
+    showBubble('a', tx('好喝记得给我留一半呀！👀'), 2200, 'proud');
     syncUiState();
   }
 
@@ -7329,8 +7330,8 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     catA?.kickDuoImpulse(-0.18, -0.06, 0.14, 0);
     catB?.kickDuoImpulse(-0.18, -0.06, -0.14, 0);
     audio?.playPetPurr();
-    showBubble('a', `换班成功！现在由 ${getStationDisplayName('a')} 掌管磨豆机和意式机 🫘`, 3000, 'proud');
-    showBubble('b', `收到！${getStationDisplayName('b')} 接手奶缸拉花和品控试喝 🎨`, 3000, 'sweet');
+    showBubble('a', tx('换班成功！现在由 {0} 掌管磨豆机和意式机 🫘', getStationDisplayName('a')), 3000, 'proud');
+    showBubble('b', tx('收到！{0} 接手奶缸拉花和品控试喝 🎨', getStationDisplayName('b')), 3000, 'sweet');
   }
 
   function selectDrink(drinkId: CafeDrinkId, autoStartIfIdle = false, fromRemote = false): void {
@@ -7354,13 +7355,13 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     clearPendingCustomArt();
     bar3d?.setActiveDrinkVisuals(activeDrink, null);
     audio?.playPourDrop();
-    const latteHint = drinkSupportsLatteArt(activeDrink) ? '（冲完可双人拉花 🎨）' : '';
-    showBubble('a', `新点单：${activeDrink.emoji} ${activeDrink.zhName}${latteHint}！马上备豆 🫘`, 2400, 'default');
+    const latteHint = drinkSupportsLatteArt(activeDrink) ? tx('（冲完可双人拉花 🎨）') : '';
+    showBubble('a', tx('新点单：{0} {1}{2}！马上备豆 🫘', activeDrink.emoji, activeDrink.zhName, latteHint), 2400, 'default');
     showBubble(
       'b',
       drinkSupportsLatteArt(activeDrink)
-        ? `奶缸已就位，冲完一起给 ${activeDrink.zhName} 画拉花！🥛`
-        : `收到！马上联手调制 ${activeDrink.zhName}！✨`,
+        ? tx('奶缸已就位，冲完一起给 {0} 画拉花！🥛', activeDrink.zhName)
+        : tx('收到！马上联手调制 {0}！✨', activeDrink.zhName),
       2400,
       'default',
     );
@@ -8134,7 +8135,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       frame.foamAlpha = mix(1.0, 0.86, drain1);
       frame.artAlpha = mix(1.0, 0.72, drain1);
       frame.remainingPct = Math.round(mix(100, 50, drain1));
-      frame.pillText = `😋 ${nameB}喝前半杯 · 剩 ${frame.remainingPct}%`;
+      frame.pillText = tx('😋 {0}喝前半杯 · 剩 {1}%', nameB, frame.remainingPct);
 
       sipWorldPos.set(
         mix(origin.x, catBSipAnchorPos.x, lift),
@@ -8159,7 +8160,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       }
       if (t >= 1.75 && sipCueStep < 2) {
         sipCueStep = 2;
-        showBubble('a', '好喝吗？记得给我留一半呀！👀', 2800, 'default');
+        showBubble('a', tx('好喝吗？记得给我留一半呀！👀'), 2800, 'default');
       }
       if (t >= 2.45 && sipCueStep < 3) {
         sipCueStep = 3;
@@ -8182,7 +8183,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       frame.foamAlpha = 0.86;
       frame.artAlpha = 0.72;
       frame.remainingPct = 50;
-      frame.pillText = `🤝 留一半 50% · 递给${nameA}！`;
+      frame.pillText = tx('🤝 留一半 50% · 递给{0}！', nameA);
 
       sipWorldPos.set(
         mix(catBSipAnchorPos.x, catASipAnchorPos.x, passU),
@@ -8199,8 +8200,8 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
         sipCueStep = 4;
         audio?.playPourDrop();
         catB?.kickDuoImpulse(-0.08, 0, -0.10, 0);
-        showBubble('b', '超顺口！剩下一半给你喝啦 ☕→', 2800, 'sweet');
-        showBubble('a', '耶！一人一半，感情不散 🐱💖', 3200, 'proud');
+        showBubble('b', tx('超顺口！剩下一半给你喝啦 ☕→'), 2800, 'sweet');
+        showBubble('a', tx('耶！一人一半，感情不散 🐱💖'), 3200, 'proud');
       }
     } else if (t < SIP_ACT2_END) {
       // ── Act 2: Cat A slowly savors SECOND HALF (50% -> 0%!) ──
@@ -8217,8 +8218,8 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       frame.remainingPct = Math.round(mix(50, 0, drain2));
       frame.pillText =
         frame.remainingPct <= 3
-          ? '💖 一人一半 · 全部光盘！'
-          : `😋 ${nameA}喝后半杯 · 剩 ${frame.remainingPct}%`;
+          ? tx('💖 一人一半 · 全部光盘！')
+          : tx('😋 {0}喝后半杯 · 剩 {1}%', nameA, frame.remainingPct);
 
       sipWorldPos.set(
         catASipAnchorPos.x,
@@ -8284,7 +8285,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       frame.foamAlpha = 0.14;
       frame.artAlpha = 0.08;
       frame.remainingPct = 0;
-      frame.pillText = '💖 一人一半 · 全部光盘！';
+      frame.pillText = tx('💖 一人一半 · 全部光盘！');
 
       sipWorldPos.set(
         mix(catASipAnchorPos.x, origin.x, retU),
@@ -8314,9 +8315,9 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       const remModel = Math.max(0.1, autoAt - t);
       const remReal = remModel / paceScale;
       if (isLivePeerCoop()) {
-        ratingPickerSubEl.textContent = `${Math.ceil(remReal)}s 后自动结算`;
+        ratingPickerSubEl.textContent = tx('{0}s 后自动结算', Math.ceil(remReal));
       } else {
-        ratingPickerSubEl.textContent = `${Math.ceil(remReal)}s 后默认好评`;
+        ratingPickerSubEl.textContent = tx('{0}s 后默认好评', Math.ceil(remReal));
       }
       ratingPickerFillEl.style.width = `${clamp((remModel / totalWin) * 100, 0, 100).toFixed(1)}%`;
     }
@@ -8517,7 +8518,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       const targetTop = desktopCfg
         ? clamp(Math.round(barBottomPt.y + 6), 54, Math.max(54, rect.height - btnH - 12))
         : Math.round(barBottomPt.y + 8);
-      latteInterveneSubEl.textContent = `${Math.ceil(remRealSec)}s 后自动完成`;
+      latteInterveneSubEl.textContent = tx('{0}s 后自动完成', Math.ceil(remRealSec));
       latteInterveneFillEl.style.width = `${remPct.toFixed(1)}%`;
       latteInterveneBtnEl.style.left = `${clamp(barBottomPt.x, 128, rect.width - 128)}px`;
       latteInterveneBtnEl.style.top = `${targetTop}px`;
@@ -8536,18 +8537,18 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       const slot = bar3d.traySlots[idx];
       if (!slot || !slot.drink) return null;
       return {
-        text: `😋 点击请双猫各喝一半 · ${slot.drink.emoji} ${slot.drink.zhName}`,
+        text: tx('😋 点击请双猫各喝一半 · {0} {1}', slot.drink.emoji, slot.drink.zhName),
         worldPos: tmpHoverTipWorld.set(slot.pos.x, slot.pos.y + 0.30, slot.pos.z),
       };
     }
     if (hit === 'active-mug') {
       const tipText = canOpenCoopLatteArtNow()
-        ? '🎨 冲煮完成！点击一起手绘拉花'
+        ? tx('🎨 冲煮完成！点击一起手绘拉花')
         : !drinkSupportsLatteArt(activeDrink)
-          ? '☕ 无拉花特调（选带 🎨 饮品冲完可拉花）'
+          ? tx('☕ 无拉花特调（选带 🎨 饮品冲完可拉花）')
           : phase === 'idle_ready'
-            ? '☕ 先点「开冲」冲煮完成后解锁一起拉花'
-            : '☕ 冲煮中… 冲完马上解锁一起拉花';
+            ? tx('☕ 先点「开冲」冲煮完成后解锁一起拉花')
+            : tx('☕ 冲煮中… 冲完马上解锁一起拉花');
       return {
         text: tipText,
         worldPos: tmpHoverTipWorld.set(CENTER_MUG_X, BAR_TOP_Y + 0.34, CENTER_MUG_Z),
@@ -8555,13 +8556,13 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     }
     if (hit === 'bell') {
       return {
-        text: '🔔 叮咚按铃召唤双猫',
+        text: tx('🔔 叮咚按铃召唤双猫'),
         worldPos: tmpHoverTipWorld.set(BELL_POS.x, BELL_POS.y + 0.18, BELL_POS.z),
       };
     }
     if (hit === 'espresso' || hit === 'grinder') {
       return {
-        text: '☕ 点击开始双猫协作出杯',
+        text: tx('☕ 点击开始双猫协作出杯'),
         worldPos: tmpHoverTipWorld.set(hit === 'espresso' ? ESPRESSO_MUG_X : GRINDER_X, BAR_TOP_Y + 0.56, 0),
       };
     }
@@ -8634,8 +8635,8 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       catB?.kickDuoImpulse(-0.14, -0.06, -0.08, 0);
       spawnCatFx(catA, 'sparkle', 2);
       spawnCatFx(catB, 'sparkle', 2);
-      showBubble('a', '叮咚！首席萃取师随时待命 ☕', 2600, 'proud');
-      showBubble('b', '拉花奶缸和试喝小勺都备好啦 ✨', 2600, 'sweet');
+      showBubble('a', tx('叮咚！首席萃取师随时待命 ☕'), 2600, 'proud');
+      showBubble('b', tx('拉花奶缸和试喝小勺都备好啦 ✨'), 2600, 'sweet');
       return;
     }
     if (hit === 'espresso' || hit === 'grinder') {
@@ -8648,12 +8649,12 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       audio?.playPetPurr();
       catA?.kickDuoImpulse(-0.16, -0.05, 0.10, 0);
       spawnCatFx(catA, 'heart', 2);
-      showBubble('a', '呼噜噜~ 摸摸头给能量，萃取风味直接 +100% ☕', 2800, 'proud');
+      showBubble('a', tx('呼噜噜~ 摸摸头给能量，萃取风味直接 +100% ☕'), 2800, 'proud');
     } else if (nx >= 0.52 && nx <= 0.78 && ny >= 0.16 && ny <= 0.54) {
       audio?.playPetPurr();
       catB?.kickDuoImpulse(-0.16, -0.05, -0.10, 0);
       spawnCatFx(catB, 'heart', 2);
-      showBubble('b', '呼噜~ 手感拉满了！快让我拉个猫爪花给你看 🎨', 2800, 'sweet');
+      showBubble('b', tx('呼噜~ 手感拉满了！快让我拉个猫爪花给你看 🎨'), 2800, 'sweet');
     }
   }
 
@@ -8737,12 +8738,12 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const bgToggleBtn = document.createElement('button');
     bgToggleBtn.type = 'button';
     bgToggleBtn.className = 'kcd-bg-toggle';
-    bgToggleBtn.textContent = '🖥️ 桌面透明实寸 ~520×320（点切咖啡馆背景）';
+    bgToggleBtn.textContent = tx('🖥️ 桌面透明实寸 ~520×320（点切咖啡馆背景）');
     bgToggleBtn.addEventListener('click', () => {
       const isCafe = arenaEl.classList.toggle('is-cafe-bg');
       bgToggleBtn.textContent = isCafe
-        ? '☕ 咖啡馆暖色背景（点回桌面透明实寸）'
-        : '🖥️ 桌面透明实寸 ~520×320（点切咖啡馆背景）';
+        ? tx('☕ 咖啡馆暖色背景（点回桌面透明实寸）')
+        : tx('🖥️ 桌面透明实寸 ~520×320（点切咖啡馆背景）');
     });
 
     const widgetStack = document.createElement('div');
@@ -8794,7 +8795,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     topStrip.className = 'kcd-top-strip';
     const topBrand = document.createElement('span');
     topBrand.className = 'kcd-top-brand';
-    topBrand.textContent = '☕ KUROCAT 3D 猫咖 · 双猫协作大吧台';
+    topBrand.textContent = tx('☕ KUROCAT 3D 猫咖 · 双猫协作大吧台');
     topDrinkPillEl = document.createElement('span');
     topDrinkPillEl.className = 'kcd-top-pill';
     topPhasePillEl = document.createElement('span');
@@ -8849,10 +8850,10 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     latteInterveneBtnEl.type = 'button';
     latteInterveneBtnEl.className = 'kcd-intervene-btn';
     const intMain = document.createElement('span');
-    intMain.textContent = '🎨 亲自介入拉花';
+    intMain.textContent = tx('🎨 亲自介入拉花');
     latteInterveneSubEl = document.createElement('span');
     latteInterveneSubEl.className = 'kcd-intervene-sub';
-    latteInterveneSubEl.textContent = '4s 后自动完成';
+    latteInterveneSubEl.textContent = tx('4s 后自动完成');
     const intBar = document.createElement('span');
     intBar.className = 'kcd-intervene-bar';
     latteInterveneFillEl = document.createElement('span');
@@ -8865,7 +8866,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const bottomHint = document.createElement('div');
     bottomHint.className = 'kcd-bottom-hint';
     bottomHint.textContent =
-      '💡 协作拉花时可点按钮或瓷杯亲自手绘（不点则自动完成） · 点击右侧 3D 托盘请双猫各喝一半！';
+      tx('💡 协作拉花时可点按钮或瓷杯亲自手绘（不点则自动完成） · 点击右侧 3D 托盘请双猫各喝一半！');
 
     // Unified 5-Tier Friend Rating Picker (💀 黑暗料理 1爪 -> ⭐ 米其林三爪 5爪)
     ratingPickerEl = document.createElement('div');
@@ -8874,12 +8875,12 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     rateHead.className = 'kcd-rate-head';
     ratingTitleEl = document.createElement('span');
     ratingTitleEl.textContent = isLivePeerCoop()
-      ? '🐾 双人试喝评分（双方评完一起揭晓 · 1~5 爪）'
-      : '🐾 好友试喝评分 · 给搭档盖章（1~5 爪）';
+      ? tx('🐾 双人试喝评分（双方评完一起揭晓 · 1~5 爪）')
+      : tx('🐾 好友试喝评分 · 给搭档盖章（1~5 爪）');
     const rateSubWrap = document.createElement('span');
     rateSubWrap.className = 'kcd-rate-sub-wrap';
     ratingPickerSubEl = document.createElement('span');
-    ratingPickerSubEl.textContent = '点选评分';
+    ratingPickerSubEl.textContent = tx('点选评分');
     const rateBar = document.createElement('span');
     rateBar.className = 'kcd-rate-bar';
     ratingPickerFillEl = document.createElement('span');
@@ -8896,11 +8897,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       btn.type = 'button';
       btn.className = `kcd-rate-btn ${tier.themeClass}`;
       const displayScore = isLivePeerCoop() ? (tier.paws * 2).toFixed(1) : tier.score;
-      btn.innerHTML = `
-        <span class="kcd-rate-emoji">${tier.emoji}</span>
-        <span class="kcd-rate-name">${tier.shortLabel}</span>
-        <span class="kcd-rate-meta">${tier.paws}爪 · ${displayScore}</span>
-      `;
+      btn.innerHTML = tx('\n        <span class="kcd-rate-emoji">{0}</span>\n        <span class="kcd-rate-name">{1}</span>\n        <span class="kcd-rate-meta">{2}爪 · {3}</span>\n      ', tier.emoji, tier.shortLabel, tier.paws, displayScore);
       btn.addEventListener('click', () => {
         syncAudioVolume();
         submitFriendRating(tier.id, false);
@@ -8954,10 +8951,10 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const rerateBtn = document.createElement('button');
     rerateBtn.type = 'button';
     rerateBtn.className = 'kcd-review-btn is-ghost';
-    rerateBtn.textContent = '🐾 改评';
+    rerateBtn.textContent = tx('🐾 改评');
     rerateBtn.addEventListener('click', () => {
       if (!activeRatingContext) return;
-      ratingPickerSubEl.textContent = '重新盖章';
+      ratingPickerSubEl.textContent = tx('重新盖章');
       ratingPickerFillEl.style.width = '100%';
       openFriendRatingPicker(
         activeRatingContext.drink,
@@ -8972,13 +8969,13 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const againBtn = document.createElement('button');
     againBtn.type = 'button';
     againBtn.className = 'kcd-review-btn';
-    againBtn.textContent = '再来一杯 ☕';
+    againBtn.textContent = tx('再来一杯 ☕');
     againBtn.addEventListener('click', () => startFullCoopBrew());
 
     const closeCardBtn = document.createElement('button');
     closeCardBtn.type = 'button';
     closeCardBtn.className = 'kcd-review-btn is-ghost';
-    closeCardBtn.textContent = '收起';
+    closeCardBtn.textContent = tx('收起');
     closeCardBtn.addEventListener('click', () => hideReviewCard());
 
     reviewActions.append(rerateBtn, againBtn, closeCardBtn);
@@ -9049,7 +9046,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const dpDrag = document.createElement('button');
     dpDrag.type = 'button';
     dpDrag.className = 'kcd-dp-btn is-drag';
-    dpDrag.title = '拖动双猫咖啡吧台位置';
+    dpDrag.title = tx('拖动双猫咖啡吧台位置');
     dpDrag.textContent = '✥';
     dpDrag.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0) return;
@@ -9062,9 +9059,9 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     desktopBrewBtnEl.type = 'button';
     desktopBrewBtnEl.className = 'kcd-dp-btn is-gold';
     desktopBrewBtnEl.title = isLivePeerCoop()
-      ? '提议双猫联手制作当前特调（需对方同意）'
-      : '双猫联手制作当前特调';
-    desktopBrewBtnEl.textContent = '☕ 开冲';
+      ? tx('提议双猫联手制作当前特调（需对方同意）')
+      : tx('双猫联手制作当前特调');
+    desktopBrewBtnEl.textContent = tx('☕ 开冲');
     desktopBrewBtnEl.addEventListener('click', (ev) => {
       ev.stopPropagation();
       if (!stageReady) return;
@@ -9075,8 +9072,8 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const dpMenu = document.createElement('button');
     dpMenu.type = 'button';
     dpMenu.className = 'kcd-dp-btn';
-    dpMenu.title = '打开 12 款咖啡菜单';
-    dpMenu.textContent = '📋 菜单';
+    dpMenu.title = tx('打开 12 款咖啡菜单');
+    dpMenu.textContent = tx('📋 菜单');
     dpMenu.addEventListener('click', (ev) => {
       ev.stopPropagation();
       if (!stageReady) return;
@@ -9086,8 +9083,8 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     desktopLatteBtnEl = document.createElement('button');
     desktopLatteBtnEl.type = 'button';
     desktopLatteBtnEl.className = 'kcd-dp-btn hidden';
-    desktopLatteBtnEl.title = '冲煮完成后解锁双人同步拉花';
-    desktopLatteBtnEl.textContent = '🎨 一起拉花';
+    desktopLatteBtnEl.title = tx('冲煮完成后解锁双人同步拉花');
+    desktopLatteBtnEl.textContent = tx('🎨 一起拉花');
     desktopLatteBtnEl.addEventListener('click', (ev) => {
       ev.stopPropagation();
       if (!stageReady) return;
@@ -9098,8 +9095,8 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const dpTaste = document.createElement('button');
     dpTaste.type = 'button';
     dpTaste.className = 'kcd-dp-btn';
-    dpTaste.title = '双猫一起举杯各喝一半';
-    dpTaste.textContent = '😋 试喝';
+    dpTaste.title = tx('双猫一起举杯各喝一半');
+    dpTaste.textContent = tx('😋 试喝');
     dpTaste.addEventListener('click', (ev) => {
       ev.stopPropagation();
       if (!stageReady) return;
@@ -9111,7 +9108,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const dpSwap = document.createElement('button');
     dpSwap.type = 'button';
     dpSwap.className = 'kcd-dp-btn';
-    dpSwap.title = '请求互换左右工位（需对方同意）';
+    dpSwap.title = tx('请求互换左右工位（需对方同意）');
     dpSwap.textContent = '🔄';
     dpSwap.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -9124,7 +9121,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     desktopAmbBtnEl.type = 'button';
     desktopAmbBtnEl.className = 'kcd-dp-btn';
     desktopAmbBtnEl.dataset.role = 'dp-mute';
-    desktopAmbBtnEl.title = '切换咖啡厅白噪音';
+    desktopAmbBtnEl.title = tx('切换咖啡厅白噪音');
     desktopAmbBtnEl.textContent = '🔇';
     desktopAmbBtnEl.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -9134,7 +9131,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const dpExit = document.createElement('button');
     dpExit.type = 'button';
     dpExit.className = 'kcd-dp-btn is-exit';
-    dpExit.title = '退出双猫咖啡厅回到桌面';
+    dpExit.title = tx('退出双猫咖啡厅回到桌面');
     dpExit.textContent = '✕';
     dpExit.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -9158,8 +9155,8 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const menuHeadRow = document.createElement('div');
     menuHeadRow.className = 'kcd-desktop-menu-head';
     menuHeadRow.textContent = isLivePeerCoop()
-      ? '☕ 选饮品（🎨冲完可双人拉花 · 需对方同意）'
-      : '☕ 选饮品（带 🎨 冲完可双人拉花）';
+      ? tx('☕ 选饮品（🎨冲完可双人拉花 · 需对方同意）')
+      : tx('☕ 选饮品（带 🎨 冲完可双人拉花）');
     desktopMenuEl.appendChild(menuHeadRow);
     desktopDrinkBtns.clear();
     for (const id of DRINK_DISPLAY_ORDER) {
@@ -9169,7 +9166,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       item.className = 'kcd-dm-item';
       const artTag = dr.latteArt ? '<span class="kcd-dm-art">🎨</span>' : '';
       item.innerHTML = `<span>${dr.emoji} ${DRINK_SHORT_LABELS[dr.id] ?? dr.zhName}</span>${artTag}`;
-      item.title = `${dr.emoji} ${dr.zhName}${dr.latteArtZh ? `（冲完可拉花：${dr.latteArtZh}）` : '（无拉花特调）'}`;
+      item.title = `${dr.emoji} ${dr.zhName}${dr.latteArtZh ? tx('（冲完可拉花：{0}）', dr.latteArtZh) : tx('（无拉花特调）')}`;
       item.addEventListener('click', (ev) => {
         ev.stopPropagation();
         setDesktopMenuOpen(false);
@@ -9215,17 +9212,17 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     sideHead.className = 'kcd-side-head';
     const sideTitle = document.createElement('div');
     sideTitle.className = 'kcd-side-title';
-    sideTitle.textContent = '☕ 双猫大吧台导演台';
+    sideTitle.textContent = tx('☕ 双猫大吧台导演台');
     phaseBadgeEl = document.createElement('span');
     phaseBadgeEl.className = 'kcd-phase-badge';
-    phaseBadgeEl.textContent = '双猫营业待命';
+    phaseBadgeEl.textContent = tx('双猫营业待命');
     sideHead.append(sideTitle, phaseBadgeEl);
 
     // Gold Primary CTA
     const expressBtn = document.createElement('button');
     expressBtn.type = 'button';
     expressBtn.className = 'kcd-cta-btn';
-    expressBtn.textContent = '☕ 一键双猫协作出杯（全流程）';
+    expressBtn.textContent = tx('☕ 一键双猫协作出杯（全流程）');
     expressBtn.addEventListener('click', () => startFullCoopBrew());
 
     // Hero Skill Action Row
@@ -9235,13 +9232,13 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     openLatteBtnEl = document.createElement('button');
     openLatteBtnEl.type = 'button';
     openLatteBtnEl.className = 'kcd-act-btn is-latte';
-    openLatteBtnEl.textContent = '🎨 双人同画拉花台';
+    openLatteBtnEl.textContent = tx('🎨 双人同画拉花台');
     openLatteBtnEl.addEventListener('click', () => openRealLatteStudio(false));
 
     const tasteBtn = document.createElement('button');
     tasteBtn.type = 'button';
     tasteBtn.className = 'kcd-act-btn is-taste';
-    tasteBtn.textContent = '😋 双猫各喝一半';
+    tasteBtn.textContent = tx('😋 双猫各喝一半');
     tasteBtn.addEventListener('click', () => startDirectTasteOnSlot());
 
     actionGrid.append(openLatteBtnEl, tasteBtn);
@@ -9253,21 +9250,21 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const swapBtn = document.createElement('button');
     swapBtn.type = 'button';
     swapBtn.className = 'kcd-util-btn';
-    swapBtn.textContent = '🔄 互换左右工位';
+    swapBtn.textContent = tx('🔄 互换左右工位');
     swapBtn.addEventListener('click', () => swapStations());
 
     ambientBtnEl = document.createElement('button');
     ambientBtnEl.type = 'button';
     ambientBtnEl.className = 'kcd-util-btn';
-    ambientBtnEl.textContent = '🔇 静音';
-    ambientBtnEl.title = '切换咖啡厅白噪音（静音 / 细雨 / 呼噜 / 壁炉）';
+    ambientBtnEl.textContent = tx('🔇 静音');
+    ambientBtnEl.title = tx('切换咖啡厅白噪音（静音 / 细雨 / 呼噜 / 壁炉）');
     ambientBtnEl.addEventListener('click', () => cycleAmbient());
 
     muteBtnEl = document.createElement('button');
     muteBtnEl.type = 'button';
     muteBtnEl.className = 'kcd-util-btn is-on';
     muteBtnEl.textContent = '🔊';
-    muteBtnEl.title = '开关咖啡厅音效';
+    muteBtnEl.title = tx('开关咖啡厅音效');
     muteBtnEl.addEventListener('click', () => {
       soundMuted = !soundMuted;
       muteBtnEl.textContent = soundMuted ? '🔇' : '🔊';
@@ -9283,15 +9280,15 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const stepsHead = document.createElement('div');
     stepsHead.className = 'kcd-sec-label';
     const stepsTitle = document.createElement('span');
-    stepsTitle.textContent = '🤝 4 步双猫协作流程';
+    stepsTitle.textContent = tx('🤝 4 步双猫协作流程');
     paceBtnEl = document.createElement('button');
     paceBtnEl.type = 'button';
     paceBtnEl.className = 'kcd-auto-chip';
-    paceBtnEl.textContent = '🐢 悠闲 1×';
-    paceBtnEl.title = '切换演出节奏：悠闲猫咖 1×（~29秒） / 快速演示 2×';
+    paceBtnEl.textContent = tx('🐢 悠闲 1×');
+    paceBtnEl.title = tx('切换演出节奏：悠闲猫咖 1×（~29秒） / 快速演示 2×');
     paceBtnEl.addEventListener('click', () => {
       paceScale = paceScale < 1.5 ? 2.0 : 1.0;
-      paceBtnEl.textContent = paceScale < 1.5 ? '🐢 悠闲 1×' : '⚡ 快进 2×';
+      paceBtnEl.textContent = paceScale < 1.5 ? tx('🐢 悠闲 1×') : tx('⚡ 快进 2×');
     });
     stepsHead.append(stepsTitle, paceBtnEl);
     const stepsGrid = document.createElement('div');
@@ -9323,11 +9320,11 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     const menuHead = document.createElement('div');
     menuHead.className = 'kcd-sec-label';
     const menuTxt = document.createElement('span');
-    menuTxt.textContent = `📋 原版特调菜单（${CAFE_DRINKS.length} 款 · 🎨招牌拉花）`;
+    menuTxt.textContent = tx('📋 原版特调菜单（{0} 款 · 🎨招牌拉花）', CAFE_DRINKS.length);
     const randomBtn = document.createElement('button');
     randomBtn.type = 'button';
     randomBtn.className = 'kcd-auto-chip';
-    randomBtn.textContent = '🎲 随机';
+    randomBtn.textContent = tx('🎲 随机');
     randomBtn.addEventListener('click', () => pickRandomDrink());
     menuHead.append(menuTxt, randomBtn);
 
@@ -9339,7 +9336,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'kcd-drink-chip';
-      btn.title = `${dr.emoji} ${dr.zhName}（${dr.zhNote}${dr.latteArtZh ? ` · ${dr.latteArtZh}拉花` : ''}）`;
+      btn.title = `${dr.emoji} ${dr.zhName}（${dr.zhNote}${dr.latteArtZh ? ` · ${tx('{0}拉花', dr.latteArtZh)}` : ''}）`;
       const artBadge = dr.latteArt ? '<span class="kcd-drink-art-dot">🎨</span>' : '';
       btn.innerHTML = `<span>${dr.emoji}</span><span>${DRINK_SHORT_LABELS[dr.id] ?? dr.zhName}</span>${artBadge}`;
       btn.addEventListener('click', () => selectDrink(dr.id, false));
@@ -9353,7 +9350,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     breedSec.className = 'kcd-section';
     const breedHead = document.createElement('div');
     breedHead.className = 'kcd-sec-label';
-    breedHead.textContent = '🐱 双猫工位搭档品种';
+    breedHead.textContent = tx('🐱 双猫工位搭档品种');
 
     const makeBreedRow = (label: string, initial: string, onChange: (v: string) => void) => {
       const row = document.createElement('div');
@@ -9375,11 +9372,11 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       return { row, sel };
     };
 
-    const rowA = makeBreedRow('👨‍🍳 左·萃取师', breedA, (val) => {
+    const rowA = makeBreedRow(tx('👨‍🍳 左·萃取师'), breedA, (val) => {
       breedA = val;
       applyCatSkins();
     });
-    const rowB = makeBreedRow('🎨 右·拉花品控', breedB, (val) => {
+    const rowB = makeBreedRow(tx('🎨 右·拉花品控'), breedB, (val) => {
       breedB = val;
       applyCatSkins();
     });
@@ -9392,7 +9389,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
     statsSec.className = 'kcd-section';
     const statsHead = document.createElement('div');
     statsHead.className = 'kcd-sec-label';
-    statsHead.textContent = '🧾 今日双猫出品统计';
+    statsHead.textContent = tx('🧾 今日双猫出品统计');
 
     const statsGrid = document.createElement('div');
     statsGrid.className = 'kcd-stats-grid';
@@ -9410,9 +9407,9 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       return { box, num };
     };
 
-    const sToday = makeStatBox('今日出品', '1');
-    const sAvg = makeStatBox('搭档均分', '—');
-    const sTray = makeStatBox('3D 托盘', '1/3');
+    const sToday = makeStatBox(tx('今日出品'), '1');
+    const sAvg = makeStatBox(tx('搭档均分'), '—');
+    const sTray = makeStatBox(tx('3D 托盘'), '1/3');
     todayCupsEl = sToday.num;
     avgScoreEl = sAvg.num;
     trayCountEl = sTray.num;
@@ -9561,20 +9558,20 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       }
       const remoteStrokeId = typeof msg.strokeId === 'string' ? msg.strokeId : undefined;
       latteStudio?.applyRemoteTemplate(remoteStrokeId);
-      showBubble('b', '✨ 搭档套用了招牌拉花模板，快一起加细节吧！', 2600, 'sweet');
+      showBubble('b', tx('✨ 搭档套用了招牌拉花模板，快一起加细节吧！'), 2600, 'sweet');
     } else if (t === 'v_cafe_latte_clear') {
       if (latteStudio?.isOpen()) {
         latteStudio.applyRemoteClear();
-        showBubble('b', '🧹 搭档清空了杯面，咱俩重新一起画~', 2400, 'default');
+        showBubble('b', tx('🧹 搭档清空了杯面，咱俩重新一起画~'), 2400, 'default');
       }
     } else if (t === 'v_cafe_latte_ready') {
       if (latteStudio?.isOpen()) {
         const isReady = Boolean(msg.ready);
         latteStudio.setPeerReady(isReady);
         if (isReady) {
-          showBubble('b', '✅ 我这边画好点出杯啦！你点「出杯」一起上桌~', 2800, 'sweet');
+          showBubble('b', tx('✅ 我这边画好点出杯啦！你点「出杯」一起上桌~'), 2800, 'sweet');
         } else {
-          showBubble('b', '等等我再补两笔雕花~ 🎨', 2200, 'default');
+          showBubble('b', tx('等等我再补两笔雕花~ 🎨'), 2200, 'default');
         }
       }
     } else if (t === 'v_cafe_latte_commit') {
@@ -9599,7 +9596,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
         phase = 'idle_ready';
         phaseTime = 0;
       } else if (curPhase === 'coop_latte_art') {
-        showBubble('b', '搭档返回吧台啦，交给我们自动完成拉花~ 🎨', 2400, 'default');
+        showBubble('b', tx('搭档返回吧台啦，交给我们自动完成拉花~ 🎨'), 2400, 'default');
       }
       syncUiState();
     } else if (t === 'v_cafe_latte_art') {
@@ -9627,7 +9624,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
         bar3d?.setActiveDrinkVisuals(activeDrink, canvas);
         phasePausedForStudio = false;
         enterPhase('serve_and_taste', { preserveCustomArt: Boolean(canvas) });
-        showBubble('b', '🎨 搭档的手绘拉花已同步到 3D 杯子！开喝啦~', 3200, 'sweet');
+        showBubble('b', tx('🎨 搭档的手绘拉花已同步到 3D 杯子！开喝啦~'), 3200, 'sweet');
       };
       if (dataUrl.startsWith('data:image/')) {
         const img = new Image();
@@ -9781,7 +9778,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
             if (ready) flushAllLatteStrokesNow();
             desktopCfg?.sendRelay?.({ t: 'v_cafe_latte_ready', ready });
             if (ready) {
-              showBubble('a', '✅ 我这边点出杯啦！等搭档也点出杯~', 2600, 'proud');
+              showBubble('a', tx('✅ 我这边点出杯啦！等搭档也点出杯~'), 2600, 'proud');
               // In local web demo, if user clicks ready before demo partner finishes, partner wraps up & clicks ready ~0.85s later!
               if (!desktopCfg && latteStudio?.isOpen() && !latteStudio.getReadyState().peerReady) {
                 if (demoCoPainterReadyTimer !== null) window.clearTimeout(demoCoPainterReadyTimer);
@@ -9791,7 +9788,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
                     stopDemoPartnerCoPainter();
                     latteStudio.setRemoteCursor(null);
                     latteStudio.setPeerReady(true);
-                    showBubble('b', '✅ 我也收尾点出杯啦！一起上桌！', 2400, 'sweet');
+                    showBubble('b', tx('✅ 我也收尾点出杯啦！一起上桌！'), 2400, 'sweet');
                   }
                 }, 850);
               }
@@ -9829,11 +9826,11 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
           enterPhase('serve_and_taste', { preserveCustomArt: true });
           showBubble(
             'a',
-            drewManually ? '🎨 咱俩一起画的拉花已印到 3D 瓷杯上！叮咚上杯啦~' : '✨ 招牌拉花印好啦！叮咚端上木托盘~',
+            drewManually ? tx('🎨 咱俩一起画的拉花已印到 3D 瓷杯上！叮咚上杯啦~') : tx('✨ 招牌拉花印好啦！叮咚端上木托盘~'),
             3200,
             'proud',
           );
-          showBubble('b', '哇塞双人合作拉花真印上 3D 杯子啦！马上开喝 😍', 3400, 'sweet');
+          showBubble('b', tx('哇塞双人合作拉花真印上 3D 杯子啦！马上开喝 😍'), 3400, 'sweet');
         },
         onCancel: () => {
           setDesktopLatteKeyboardCapture(false);
@@ -9849,7 +9846,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
             phase = 'idle_ready';
             phaseTime = 0;
           } else if (curPhase === 'coop_latte_art') {
-            showBubble('b', '交给我们自动完成招牌拉花啦~ 🎨', 2200, 'default');
+            showBubble('b', tx('交给我们自动完成招牌拉花啦~ 🎨'), 2200, 'default');
           }
           syncUiState();
         },
@@ -9875,7 +9872,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
       const runStaggeredInit = async () => {
         try {
           // Step 1 (yield frame): create Cat A + Beret A + Accessories A
-          desktopCfg?.onLoadingProgress?.('正在迎接首位咖啡师猫猫…', 0.56);
+          desktopCfg?.onLoadingProgress?.(tx('正在迎接首位咖啡师猫猫…'), 0.56);
           if (!(await waitAfterPaint(gen))) return;
 
           catA = new KuroCatEngine3D(canvasA, { embedded: true, skipDesk: true, maxDprCap: 1.5 });
@@ -9887,7 +9884,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
           accCtrlA = new VisitAppearance3DController(catA);
 
           // Step 2 (yield frame): create Cat B + Beret B + Accessories B
-          desktopCfg?.onLoadingProgress?.('正在迎接搭档咖啡师猫猫…', 0.74);
+          desktopCfg?.onLoadingProgress?.(tx('正在迎接搭档咖啡师猫猫…'), 0.74);
           if (!(await waitAfterPaint(gen))) return;
 
           catB = new KuroCatEngine3D(canvasB, { embedded: true, skipDesk: true, maxDprCap: 1.5 });
@@ -9899,7 +9896,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
           accCtrlB = new VisitAppearance3DController(catB);
 
           // Step 3 (yield frame): create Wide 3D Oak Bar + apply skins/accessories + start render loop
-          desktopCfg?.onLoadingProgress?.('正在预热意式咖啡机与吧台…', 0.90);
+          desktopCfg?.onLoadingProgress?.(tx('正在预热意式咖啡机与吧台…'), 0.90);
           if (!(await waitAfterPaint(gen))) return;
 
           bar3d = new WideDualCafeBar3D(barCanvas);
@@ -9925,7 +9922,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
           if (!(await waitAfterPaint(gen))) return;
 
           stageReady = true;
-          desktopCfg?.onLoadingProgress?.('准备就绪！', 1.0);
+          desktopCfg?.onLoadingProgress?.(tx('准备就绪！'), 1.0);
           arenaEl.classList.remove('is-booting');
           arenaEl.classList.add('is-stage-ready');
 
@@ -9943,10 +9940,10 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
           if (desktopCfg) {
             scheduleTimer(() => desktopPillEl?.classList.remove('is-awake'), 3400);
           }
-          showBubble('a', '欢迎光临双猫大吧台 ☕', 3800, 'proud');
+          showBubble('a', tx('欢迎光临双猫大吧台 ☕'), 3800, 'proud');
           scheduleTimer(() => {
             if (!disposed && phase === 'idle_ready' && !directTasteMode) {
-              showBubble('b', '你负责磨豆萃取，我负责奶泡拉花和品控！', 4200, 'default');
+              showBubble('b', tx('你负责磨豆萃取，我负责奶泡拉花和品控！'), 4200, 'default');
             }
           }, 650);
 
@@ -9974,7 +9971,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
           catB = null;
           bar3d = null;
 
-          const noticeText = '⚠️ 3D 渲染暂不可用，请检查显卡驱动或 WebGL 支持';
+          const noticeText = tx('⚠️ 3D 渲染暂不可用，请检查显卡驱动或 WebGL 支持');
           if (desktopCfg) {
             desktopCfg.onLoadingProgress?.(noticeText, 1.0);
             const exitCb = desktopCfg.onExitRequested;
@@ -10233,7 +10230,7 @@ export function createCatCafeDuoDemo(): CoopDemoModule {
         if (exitScheduled) return;
         exitScheduled = true;
         if (!stageReady) {
-          desktopCfg?.onLoadingProgress?.('🚪 好友已离开双猫咖啡吧台~', 1.0);
+          desktopCfg?.onLoadingProgress?.(tx('🚪 好友已离开双猫咖啡吧台~'), 1.0);
         }
         desktopCfg?.onExitRequested();
         return;

@@ -7,7 +7,8 @@ import { KuroCatEngine3D } from '../catEngine3d';
 import { disposeCatDeskOccluderCache, setCatDeskRenderMode } from '../core/catRigPort';
 import { isNameTagMaterial } from '../catNameTag';
 import type { CatSkinConfig } from '../catSkins';
-import { getActiveLocale } from '../i18n';
+import { getActiveLocale, applyDomTranslations, onLocaleChange } from '../i18n';
+import { tx, txMsg } from '../sourceText';
 import { getKeyboardLayout, resolveKeyByVk, type KeyboardLayoutId } from '../keyboardLayout';
 import type { ImportedPianoPiece } from '../piano/pianoImport';
 import { BUILTIN_PIECE_META, type BuiltinPieceMetaId } from '../piano/pianoPieceMeta';
@@ -404,24 +405,24 @@ function normalizePianoPieceKey(rawKey: string | null | undefined): string {
 }
 
 function formatPianoLanesLabel(lanes: PianoCoopLanes): string {
-  return lanes === 2 ? '2K卷轴' : `${lanes}K`;
+  return lanes === 2 ? tx('2K卷轴') : `${lanes}K`;
 }
 
 function formatPianoDifficultyLabel(difficulty: PianoCoopDifficulty): string {
   switch (difficulty) {
     case 'halfbeat':
-      return '半拍';
+      return tx('半拍');
     case 'normal':
-      return '标准';
+      return tx('标准');
     case 'master':
-      return '大师';
+      return tx('大师');
     default:
-      return '轻松';
+      return tx('轻松');
   }
 }
 
 function formatPianoSectionLabel(section: PianoCoopSection): string {
-  return section === 'full' ? '完整版' : '精华版';
+  return section === 'full' ? tx('完整版') : tx('精华版');
 }
 
 function loadStoredCustomPianoPieces(): ImportedPianoPiece[] {
@@ -448,7 +449,7 @@ function buildPianoPickerCatalog(backendPieces: readonly ImportedPianoPiece[] = 
     items.push({
       key: bp.customId,
       title: (bp.title || bp.customId).trim(),
-      sub: (bp.composer || (bp.backendSource === 'local' ? '本地导入乐谱' : '我的曲库乐谱')).trim(),
+      sub: (bp.composer || (bp.backendSource === 'local' ? tx('本地导入乐谱') : tx('我的曲库乐谱'))).trim(),
       isCustom: true,
       sourceKind: bp.backendSource === 'local' ? 'local' : 'mcp',
     });
@@ -460,7 +461,7 @@ function buildPianoPickerCatalog(backendPieces: readonly ImportedPianoPiece[] = 
     items.push({
       key: cp.customId,
       title: (cp.title || cp.customId).trim(),
-      sub: (cp.composer || '本地导入乐谱').trim(),
+      sub: (cp.composer || tx('本地导入乐谱')).trim(),
       isCustom: true,
       sourceKind: 'local',
     });
@@ -778,6 +779,7 @@ export class DesktopVisitManager {
   private chatClearConfirmTimer: number | null = null;
   private chatHistoryLoadSeq = 0;
   private chatHistoryUnlisten: (() => void) | null = null;
+  private unsubscribeLocale: (() => void) | null = null;
   private chatHistoryMetaEl: HTMLElement | null = null;
   private chatHistoryListEl: HTMLElement | null = null;
   private btnChatSaveToggleEl: HTMLButtonElement | null = null;
@@ -881,11 +883,11 @@ export class DesktopVisitManager {
       outBar.className = 'visit-outgoing-invite-bar hidden';
       outBar.setAttribute('role', 'status');
       outBar.setAttribute('aria-live', 'polite');
-      outBar.setAttribute('aria-label', '正在邀请好友');
+      outBar.setAttribute('aria-label', tx('正在邀请好友'));
       outBar.innerHTML =
         '<span class="voib-dot" aria-hidden="true"></span>' +
         '<span class="voib-text" id="visit-outgoing-invite-text"></span>' +
-        '<button id="visit-btn-cancel-outgoing-invite" class="voib-cancel" type="button">取消</button>';
+        tx('<button id="visit-btn-cancel-outgoing-invite" class="voib-cancel" type="button">取消</button>');
       this.layerEl.appendChild(outBar);
     }
     this.outgoingInviteBarEl = outBar;
@@ -973,7 +975,7 @@ export class DesktopVisitManager {
             void invoke('sync_client_uid', { uid: this.myUid }).catch(() => {});
           }
           if (reassigned) {
-            this.lastNotice = `✨ 已自动分配专属串门 UID：${this.myUid}`;
+            this.lastNotice = tx('✨ 已自动分配专属串门 UID：{0}', this.myUid);
             this.lastNoticeKind = 'info';
           }
           this.broadcastState();
@@ -1042,7 +1044,7 @@ export class DesktopVisitManager {
             targetNick: resolvedNick,
             sentAt: this.outgoingKnock?.sentAt ?? Date.now(),
           };
-          this.lastNotice = `咚咚咚！已敲响 ${resolvedNick} (${cleanUid}) 的门，等待对方开门…`;
+          this.lastNotice = tx('咚咚咚！已敲响 {0} ({1}) 的门，等待对方开门…', resolvedNick, cleanUid);
           this.lastNoticeKind = 'waiting';
           this.showOutgoingKnockBar();
           this.armOutgoingKnockTimeout(cleanUid, resolvedNick);
@@ -1050,10 +1052,10 @@ export class DesktopVisitManager {
         },
         onKnockDeclined: (_targetUid, targetNick) => {
           this.clearOutgoingKnock();
-          this.lastNotice = `😅 ${targetNick} 点了「下次再约」，稍后再串门吧`;
+          this.lastNotice = tx('😅 {0} 点了「下次再约」，稍后再串门吧', targetNick);
           this.lastNoticeKind = 'warn';
           catAudio.playAgentNotice('waiting');
-          this.showHostBubble(`😅 ${targetNick} 暂时在忙，下次再约`, 4400);
+          this.showHostBubble(tx('😅 {0} 暂时在忙，下次再约', targetNick), 4400);
           this.syncConnectionLifecycle();
           this.broadcastState();
         },
@@ -1062,7 +1064,7 @@ export class DesktopVisitManager {
           const cleanFromUid = fromUid.trim().toUpperCase();
           const pendingUid = this.pendingKnock.fromUid.trim().toUpperCase();
           if (cleanFromUid && pendingUid && cleanFromUid !== pendingUid) return;
-          const who = fromNick.trim() || this.pendingKnock.fromNick || '好友';
+          const who = fromNick.trim() || this.pendingKnock.fromNick || tx('好友');
           this.stopKnockHopLoop();
           this.pendingKnock = null;
           this.pendingKnockAppearance = null;
@@ -1092,9 +1094,9 @@ export class DesktopVisitManager {
             this.onStageLayoutUpdated();
             this.syncMainPriorityOnTop();
           }
-          this.lastNotice = `🚪 ${who} 取消了敲门`;
+          this.lastNotice = tx('🚪 {0} 取消了敲门', who);
           this.lastNoticeKind = 'info';
-          this.showHostBubble(`🚪 ${who} 取消了敲门`, 3000);
+          this.showHostBubble(tx('🚪 {0} 取消了敲门', who), 3000);
           this.broadcastState();
         },
         onMatchWaiting: (vibe, queueSize) => {
@@ -1102,7 +1104,7 @@ export class DesktopVisitManager {
           this.matchVibe = vibe;
           this.matchQueueSize = queueSize;
           const meta = getVisitMatchVibeMeta(vibe);
-          this.lastNotice = `🎲 正在匿名匹配（${meta.emoji} ${meta.label} · 优先同选直开）…`;
+          this.lastNotice = tx('🎲 正在匿名匹配（{0} {1} · 优先同选直开）…', meta.emoji, meta.label);
           this.lastNoticeKind = 'waiting';
           this.broadcastState();
         },
@@ -1115,10 +1117,10 @@ export class DesktopVisitManager {
           this.matching = false;
           this.matchQueueSize = 0;
           if (reason === 'timeout') {
-            this.lastNotice = '⏰ 匹配超时啦，稍后再来开盲盒吧~';
+            this.lastNotice = tx('⏰ 匹配超时啦，稍后再来开盲盒吧~');
             this.lastNoticeKind = 'warn';
           } else {
-            this.lastNotice = '已取消随机匹配';
+            this.lastNotice = tx('已取消随机匹配');
             this.lastNoticeKind = 'info';
           }
           this.syncConnectionLifecycle();
@@ -1127,9 +1129,9 @@ export class DesktopVisitManager {
         onFriendReqSent: () => {
           if (this.room) {
             this.room = { ...this.room, friendState: 'sent', friendReqUsed: true };
-            this.lastNotice = '⭐ 已向对方发送好友申请（本局限 1 次），等待同意…';
+            this.lastNotice = tx('⭐ 已向对方发送好友申请（本局限 1 次），等待同意…');
             this.lastNoticeKind = 'waiting';
-            this.showHostBubble('⭐ 好友申请中...', 3000);
+            this.showHostBubble(tx('⭐ 好友申请中...'), 3000);
             this.syncIndependentGuestWindow();
             this.broadcastState();
           }
@@ -1141,9 +1143,9 @@ export class DesktopVisitManager {
               friendState: 'received',
               incomingFriendReqNick: fromNick,
             };
-            this.lastNotice = `⭐ ${fromNick} 想和你互加好友！同意后交换 UID 并解锁自由聊天`;
+            this.lastNotice = tx('⭐ {0} 想和你互加好友！同意后交换 UID 并解锁自由聊天', fromNick);
             this.lastNoticeKind = 'ok';
-            this.showGuestBubble(`⭐ ${fromNick} 想和你互加好友，点同意解锁自由聊~`, 5200);
+            this.showGuestBubble(tx('⭐ {0} 想和你互加好友，点同意解锁自由聊~', fromNick), 5200);
             this.syncIndependentGuestWindow();
             this.broadcastState();
           }
@@ -1151,7 +1153,7 @@ export class DesktopVisitManager {
         onFriendReqDeclined: () => {
           if (this.room) {
             this.room = { ...this.room, friendState: 'declined', friendReqUsed: true };
-            this.lastNotice = '对方暂未互加，继续愉快陪坐吧（本局已用完申请机会）';
+            this.lastNotice = tx('对方暂未互加，继续愉快陪坐吧（本局已用完申请机会）');
             this.lastNoticeKind = 'info';
             this.syncIndependentGuestWindow();
             this.broadcastState();
@@ -1192,11 +1194,11 @@ export class DesktopVisitManager {
               );
               this.promoteSessionChatHistoryToFriend(peerUid);
             }
-            this.lastNotice = `🎉 已和 ${peerNick} (${peerUid}) 互加好友！自由打字聊天已解锁 ✨`;
+            this.lastNotice = tx('🎉 已和 {0} ({1}) 互加好友！自由打字聊天已解锁 ✨', peerNick, peerUid);
             this.host.onVisitRoomChanged(this.room, this.demoMode, this.peerAppearance);
             this.lastNoticeKind = 'ok';
-            this.showHostBubble('⭐ 互加好友成功！自由聊天已解锁 ✨', 3800);
-            this.showGuestBubble('🎉 以后可以直接用 UID 敲门啦！', 3800);
+            this.showHostBubble(tx('⭐ 互加好友成功！自由聊天已解锁 ✨'), 3800);
+            this.showGuestBubble(tx('🎉 以后可以直接用 UID 敲门啦！'), 3800);
             this.emitGuestWindowFx({ kind: 'hearts', count: 6 });
             this.syncIndependentGuestWindow();
             this.broadcastState();
@@ -1217,7 +1219,7 @@ export class DesktopVisitManager {
             ...this.incomingFriendRequests.filter((r) => r.fromUid !== req.fromUid && r.reqId !== req.reqId),
           ];
           const notePart = req.note ? `「${req.note}」` : '';
-          this.lastNotice = `📩 ${req.fromNick} (${req.fromUid}) 请求加你为好友${notePart}`;
+          this.lastNotice = tx('📩 {0} ({1}) 请求加你为好友{2}', req.fromNick, req.fromUid, notePart);
           this.lastNoticeKind = 'warn';
           this.showIncomingFriendRequestCard(req);
           this.broadcastState();
@@ -1225,8 +1227,8 @@ export class DesktopVisitManager {
         onUidFriendSent: ({ targetUid, targetOnline, targetNick }) => {
           const label = targetNick ? `${targetNick} (${targetUid})` : targetUid;
           this.lastNotice = targetOnline
-            ? `📨 已向 ${label} 发送好友申请，等待对方同意…`
-            : `📨 已向 ${targetUid} 发送好友申请，对方上线后将自动收到验证提醒`;
+            ? tx('📨 已向 {0} 发送好友申请，等待对方同意…', label)
+            : tx('📨 已向 {0} 发送好友申请，对方上线后将自动收到验证提醒', targetUid);
           this.lastNoticeKind = 'ok';
           this.broadcastState();
         },
@@ -1242,14 +1244,14 @@ export class DesktopVisitManager {
             this.refreshSavedFriendsStatus();
           }
           catAudio.playAgentNotice('done');
-          this.lastNotice = `🎉 已和「${peerNick}」(${peerUid}) 成为好友，现在可以直接敲门啦！`;
+          this.lastNotice = tx('🎉 已和「{0}」({1}) 成为好友，现在可以直接敲门啦！', peerNick, peerUid);
           this.lastNoticeKind = 'ok';
-          this.showHostBubble(`🎉 已和「${peerNick}」成为好友啦！`, 4200);
+          this.showHostBubble(tx('🎉 已和「{0}」成为好友啦！', peerNick), 4200);
           this.syncFriendRequestCardFromQueue();
           this.broadcastState();
         },
         onUidFriendDeclined: ({ targetUid, targetNick }) => {
-          this.lastNotice = `${targetNick || targetUid} 暂未通过你的好友申请`;
+          this.lastNotice = tx('{0} 暂未通过你的好友申请', targetNick || targetUid);
           this.lastNoticeKind = 'warn';
           this.broadcastState();
         },
@@ -1308,11 +1310,11 @@ export class DesktopVisitManager {
           }
           this.pendingKnockAppearance = null;
           if (room.matched && room.anonymous) {
-            this.lastNotice = `🎲 匿名匹配成功！已和 ${room.peer.nick} 同桌（互加好友后解锁自由聊）`;
+            this.lastNotice = tx('🎲 匿名匹配成功！已和 {0} 同桌（互加好友后解锁自由聊）', room.peer.nick);
           } else if (room.matched) {
-            this.lastNotice = `✨ 缘分盲盒！匹配到了你的好友 ${room.peer.nick}`;
+            this.lastNotice = tx('✨ 缘分盲盒！匹配到了你的好友 {0}', room.peer.nick);
           } else {
-            this.lastNotice = `🎉 已进门！正在和 ${room.peer.nick} 一起串门`;
+            this.lastNotice = tx('🎉 已进门！正在和 {0} 一起串门', room.peer.nick);
           }
           this.lastNoticeKind = 'ok';
           this.demoMode = false;
@@ -1336,15 +1338,15 @@ export class DesktopVisitManager {
           }
         },
         onProfileModerated: ({ nick }) => {
-          const clean = saveVisitNick(nick, '小喵喵');
+          const clean = saveVisitNick(nick, tx('小喵喵'));
           this.myNick = clean;
-          this.lastNotice = `🐾 昵称含敏感词，已自动转为「${clean}」`;
+          this.lastNotice = tx('🐾 昵称含敏感词，已自动转为「{0}」', clean);
           this.lastNoticeKind = 'warn';
           this.broadcastState();
         },
         onPeerLeft: (_uid, nick) => {
           if (!this.demoMode) {
-            this.showHostBubble(`👋 ${nick} 回家啦`, 2600);
+            this.showHostBubble(tx('👋 {0} 回家啦', nick), 2600);
             this.exitVisit(false);
           }
         },
@@ -1378,6 +1380,7 @@ export class DesktopVisitManager {
               this.syncMainPriorityOnTop();
             }
           }
+          msg = txMsg(msg);
           this.lastNotice = msg;
           this.lastNoticeKind = code === 'KNOCK_CANCELLED' ? 'info' : 'error';
           if (code !== 'KNOCK_CANCELLED') {
@@ -1390,6 +1393,12 @@ export class DesktopVisitManager {
     });
 
     this.initPianoInvitePopover();
+    this.unsubscribeLocale = onLocaleChange(() => {
+      this.renderOutgoingInviteBar();
+      this.renderStickyNoteUI();
+      this.renderChatHistoryViews(false);
+      this.broadcastState();
+    });
     this.bindDomEvents();
     this.bindMenuBridge();
     this.bindGuestWindowBridge();
@@ -1510,7 +1519,7 @@ export class DesktopVisitManager {
 
   private getPeerDisplayName(uid?: string, nick?: string): string {
     const u = uid ?? this.room?.peer.uid ?? '';
-    const n = nick ?? this.room?.peer.nick ?? '好友';
+    const n = nick ?? this.room?.peer.nick ?? tx('好友');
     return resolveFriendDisplayName(u, n, this.savedFriends);
   }
 
@@ -1578,7 +1587,7 @@ export class DesktopVisitManager {
 
   public notifySoloBlockedInVisit(gameLabel?: string): void {
     const cleanLabel = gameLabel?.trim();
-    const msg = `🐾 联机中不可开单人${cleanLabel ? `「${cleanLabel}」` : '玩法'}，点「✨ 互动」双人同玩~`;
+    const msg = tx('🐾 联机中不可开单人{0}，点「✨ 互动」双人同玩~', cleanLabel ? `「${cleanLabel}」` : tx('玩法'));
     this.showHostBubble(msg, 3800);
     if (this.phase === 'visiting' && !this.isExclusiveOverlayActive()) {
       this.hoverPillEl.classList.remove('hidden');
@@ -1588,6 +1597,8 @@ export class DesktopVisitManager {
   }
 
   public dispose(): void {
+    this.unsubscribeLocale?.();
+    this.unsubscribeLocale = null;
     this.exitVisit(false);
     this.clearPeerSkillPoseWatchdog();
     if (this.guestSkinReadyTimer !== null) {
@@ -1862,27 +1873,27 @@ export class DesktopVisitManager {
   private formatOutgoingInviteText(bar: ActiveOutgoingBarState): { label: string; tooltip: string } {
     const peer = bar.peerNick || this.getPeerDisplayName();
     if (bar.kind === 'knock') {
-      const label = `🚪 敲 ${peer} 门中…`;
-      return { label, tooltip: `正在敲 ${peer} 的门，点击右侧取消` };
+      const label = tx('🚪 敲 {0} 门中…', peer);
+      return { label, tooltip: tx('正在敲 {0} 的门，点击右侧取消', peer) };
     }
     if (bar.kind === 'piano') {
-      const label = `🎹 邀请 ${peer} 弹琴中…`;
+      const label = tx('🎹 邀请 {0} 弹琴中…', peer);
       const tooltip = bar.songTitle
-        ? `正在邀请 ${peer} 合奏《${bar.songTitle}》，点击右侧取消`
-        : `正在邀请 ${peer} 弹琴，点击右侧取消`;
+        ? tx('正在邀请 {0} 合奏《{1}》，点击右侧取消', peer, bar.songTitle)
+        : tx('正在邀请 {0} 弹琴，点击右侧取消', peer);
       return { label, tooltip };
     }
     if (bar.kind === 'cafe') {
-      const label = `☕ 邀请 ${peer} 开咖啡厅中…`;
-      return { label, tooltip: `正在邀请 ${peer} 开双猫咖啡厅，点击右侧取消` };
+      const label = tx('☕ 邀请 {0} 开咖啡厅中…', peer);
+      return { label, tooltip: tx('正在邀请 {0} 开双猫咖啡厅，点击右侧取消', peer) };
     }
     if (bar.kind === 'plugin') {
-      const title = bar.title?.trim() || '联机技能';
-      const label = `🎮 等待 ${peer} 接受《${title}》…`;
-      return { label, tooltip: `正在邀请 ${peer} 一起玩《${title}》，点击右侧取消` };
+      const title = bar.title?.trim() || tx('联机技能');
+      const label = tx('🎮 等待 {0} 接受《{1}》…', peer, title);
+      return { label, tooltip: tx('正在邀请 {0} 一起玩《{1}》，点击右侧取消', peer, title) };
     }
-    const label = `🎣 邀请 ${peer} 钓鱼中…`;
-    return { label, tooltip: `正在邀请 ${peer} 玩双猫钓鱼，点击右侧取消` };
+    const label = tx('🎣 邀请 {0} 钓鱼中…', peer);
+    return { label, tooltip: tx('正在邀请 {0} 玩双猫钓鱼，点击右侧取消', peer) };
   }
 
   private renderOutgoingInviteBar(): void {
@@ -1899,7 +1910,7 @@ export class DesktopVisitManager {
     this.outgoingInviteTextEl.title = tooltip;
     this.outgoingInviteBarEl.setAttribute(
       'aria-label',
-      active.kind === 'knock' ? '正在敲好友门' : '正在邀请好友',
+      active.kind === 'knock' ? tx('正在敲好友门') : tx('正在邀请好友'),
     );
     this.outgoingInviteBarEl.dataset.kind = active.kind;
     this.outgoingInviteBarEl.classList.remove('hidden');
@@ -2032,9 +2043,9 @@ export class DesktopVisitManager {
       return;
     }
     this.clearOutgoingInvite(true);
-    this.lastNotice = '已取消邀请';
+    this.lastNotice = tx('已取消邀请');
     this.lastNoticeKind = 'info';
-    this.showHostBubble('已取消邀请', 2400);
+    this.showHostBubble(tx('已取消邀请'), 2400);
     this.onStageLayoutUpdated();
     this.broadcastState();
   }
@@ -2048,9 +2059,9 @@ export class DesktopVisitManager {
     if (prev?.targetUid) {
       this.client.cancelKnock(prev.targetUid);
     }
-    this.lastNotice = '已取消本次敲门';
+    this.lastNotice = tx('已取消本次敲门');
     this.lastNoticeKind = 'info';
-    this.showHostBubble('已取消本次敲门', 2200);
+    this.showHostBubble(tx('已取消本次敲门'), 2200);
     this.syncConnectionLifecycle();
     this.broadcastState();
   }
@@ -2192,13 +2203,13 @@ export class DesktopVisitManager {
         }
       }
       if (mode === 'stack') {
-        this.showHostBubble('🐱⬆️🐱 好友猫趴头顶叠叠乐啦！敲键盘会一起弹跳', 3200);
+        this.showHostBubble(tx('🐱⬆️🐱 好友猫趴头顶叠叠乐啦！敲键盘会一起弹跳'), 3200);
       } else if (mode === 'co-type') {
-        this.showHostBubble('⌨️ 贴贴一起敲键盘啦！客人猫帮你敲另一边~', 2800);
+        this.showHostBubble(tx('⌨️ 贴贴一起敲键盘啦！客人猫帮你敲另一边~'), 2800);
       } else if (mode === 'beside') {
-        this.showHostBubble('🧲 好友猫已磁吸回身旁~', 2200);
+        this.showHostBubble(tx('🧲 好友猫已磁吸回身旁~'), 2200);
       } else if (mode === 'free') {
-        this.showHostBubble('🚀 拖好友猫放到桌面任意角落吧~', 2200);
+        this.showHostBubble(tx('🚀 拖好友猫放到桌面任意角落吧~'), 2200);
       }
     } else if (this.phase === 'visiting') {
       if (this.guestEngine3d) {
@@ -2229,18 +2240,18 @@ export class DesktopVisitManager {
     const prefix = peerName ? `${peerName} ` : '';
     if (detachedFrom === 'stack' || detachedFrom === 'stack-host-top') {
       return prop === 'pure'
-        ? `🐾 ${prefix}跳下来收起小道具，乖乖揣手陪你~`
-        : `${prefix}跳下来换上 ${meta.emoji} ${meta.label}陪你啦~`;
+        ? tx('🐾 {0}跳下来收起小道具，乖乖揣手陪你~', prefix)
+        : tx('{0}跳下来换上 {1} {2}陪你啦~', prefix, meta.emoji, meta.label);
     }
     if (detachedFrom === 'co-type') {
       return prop === 'pure'
-        ? `🐾 ${prefix}先收起键盘，乖乖揣手陪你~`
-        : `${prefix}先收起键盘，换上 ${meta.emoji} ${meta.label}陪你~`;
+        ? tx('🐾 {0}先收起键盘，乖乖揣手陪你~', prefix)
+        : tx('{0}先收起键盘，换上 {1} {2}陪你~', prefix, meta.emoji, meta.label);
     }
     if (detachedFrom === 'edge-left' || detachedFrom === 'edge-right') {
       return prop === 'pure'
-        ? `🐾 ${prefix}回到身旁，乖乖揣手陪你~`
-        : `${prefix}回到身旁，换上 ${meta.emoji} ${meta.label}陪你~`;
+        ? tx('🐾 {0}回到身旁，乖乖揣手陪你~', prefix)
+        : tx('{0}回到身旁，换上 {1} {2}陪你~', prefix, meta.emoji, meta.label);
     }
     return peerName ? meta.peerSwitchBubble(peerName) : meta.selfSwitchBubble;
   }
@@ -2330,16 +2341,16 @@ export class DesktopVisitManager {
             : mode.startsWith('edge')
               ? '👀'
               : '🐾';
-    this.btnPoseEl.textContent = `${poseIcon} 姿势`;
+    this.btnPoseEl.textContent = tx('{0} 姿势', poseIcon);
     this.btnPoseCoTypeEl.classList.toggle('active', mode === 'co-type');
     this.btnPoseStackEl.classList.toggle('active', mode === 'stack');
-    this.btnPoseStackEl.textContent = mode === 'stack' ? '🐾 下来' : '🐱 叠叠乐';
+    this.btnPoseStackEl.textContent = mode === 'stack' ? tx('🐾 下来') : tx('🐱 叠叠乐');
     this.btnPoseBesideEl.classList.toggle('active', mode === 'beside');
     this.btnPoseFreeEl.classList.toggle('active', mode === 'free');
 
     const propMeta = VISIT_GUEST_PROP_META[this.peerGuestProp];
     this.btnPropEl.textContent = propMeta.emoji;
-    this.btnPropEl.title = `当前随身道具：${propMeta.label}（点击随时切换）`;
+    this.btnPropEl.title = tx('当前随身道具：{0}（点击随时切换）', propMeta.label);
     document.querySelectorAll<HTMLButtonElement>('#visit-prop-grid [data-vh-prop]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.vhProp === this.peerGuestProp);
     });
@@ -2352,16 +2363,16 @@ export class DesktopVisitManager {
       const used = Boolean(this.room.friendReqUsed);
       if (fState === 'received') {
         this.btnChatReqFriendEl.disabled = false;
-        this.btnChatReqFriendEl.textContent = '✨ 同意对方好友申请（解锁自由聊）';
+        this.btnChatReqFriendEl.textContent = tx('✨ 同意对方好友申请（解锁自由聊）');
       } else if (fState === 'sent') {
         this.btnChatReqFriendEl.disabled = true;
-        this.btnChatReqFriendEl.textContent = '⏳ 已发好友申请，等待同意…';
+        this.btnChatReqFriendEl.textContent = tx('⏳ 已发好友申请，等待同意…');
       } else if (used) {
         this.btnChatReqFriendEl.disabled = true;
-        this.btnChatReqFriendEl.textContent = '⭐ 本局好友申请已用完';
+        this.btnChatReqFriendEl.textContent = tx('⭐ 本局好友申请已用完');
       } else {
         this.btnChatReqFriendEl.disabled = false;
-        this.btnChatReqFriendEl.textContent = '⭐ 申请加好友（本局限1次）';
+        this.btnChatReqFriendEl.textContent = tx('⭐ 申请加好友（本局限1次）');
       }
     }
   }
@@ -2373,7 +2384,7 @@ export class DesktopVisitManager {
     if (this.phase === 'visiting' && this.room) {
       if (!this.demoMode) {
         this.client.sendRelay({ t: 'v_prop', prop, detach: 1 });
-        this.showHostBubble(`${meta.emoji} 已换上${meta.label}给 ${this.getPeerDisplayName()} 看~`, 2600);
+        this.showHostBubble(tx('{0} 已换上{1}给 {2} 看~', meta.emoji, meta.label, this.getPeerDisplayName()), 2600);
       } else {
         // In local demo mode, preview (and auto-detach if stacked/co-typing!) directly on the demo friend cat!
         this.setDisplayedGuestPropFromHost(prop);
@@ -2486,7 +2497,7 @@ export class DesktopVisitManager {
           if (this.room && this.phase === 'visiting') {
             this.emitGuestWindowFx({
               kind: 'bubble',
-              text: `嗨 ${this.myNick}！拖我随便放，拖到你猫头顶还能叠叠乐 🐾`,
+              text: tx('嗨 {0}！拖我随便放，拖到你猫头顶还能叠叠乐 🐾', this.myNick),
               ms: 4200,
             });
             this.emitGuestWindowFx({ kind: 'hearts', count: 5 });
@@ -2504,7 +2515,7 @@ export class DesktopVisitManager {
           if (!this.demoMode && this.room) {
             this.client.sendRelay({ t: 'v_pat' });
           } else if (this.room) {
-            this.showHostBubble(`👋 你拍了拍 ${this.getPeerDisplayName()} 的小猫头`, 2000);
+            this.showHostBubble(tx('👋 你拍了拍 {0} 的小猫头', this.getPeerDisplayName()), 2000);
           }
           break;
         case 'tail':
@@ -2532,7 +2543,7 @@ export class DesktopVisitManager {
           }
           if (act.mode === 'stack') {
             this.invalidateStackRideAnchor(true);
-            this.showHostBubble('🐱⬆️🐱 好友猫趴头顶叠叠乐啦！敲键盘会一起弹跳', 3000);
+            this.showHostBubble(tx('🐱⬆️🐱 好友猫趴头顶叠叠乐啦！敲键盘会一起弹跳'), 3000);
           }
           this.syncStackRideLoop();
           this.syncHostCoTypeShift();
@@ -2660,11 +2671,11 @@ export class DesktopVisitManager {
               }
             }
             if (info.mode === 'stack') {
-              this.showHostBubble('🐱⬆️🐱 叠叠乐合体成功！', 2600);
+              this.showHostBubble(tx('🐱⬆️🐱 叠叠乐合体成功！'), 2600);
             } else if (info.mode === 'co-type') {
-              this.showHostBubble('⌨️ 贴贴一起敲键盘啦！客人猫帮你敲另一边~', 2800);
+              this.showHostBubble(tx('⌨️ 贴贴一起敲键盘啦！客人猫帮你敲另一边~'), 2800);
             } else if (info.mode === 'edge-left' || info.mode === 'edge-right') {
-              this.showHostBubble('👀 好友猫已独立贴在屏幕侧边探头！', 2600);
+              this.showHostBubble(tx('👀 好友猫已独立贴在屏幕侧边探头！'), 2600);
             }
             this.broadcastState();
           }
@@ -4303,7 +4314,7 @@ export class DesktopVisitManager {
     pop.id = 'visit-piano-invite-popover';
     pop.className = 'hidden';
     pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-label', '选择合奏曲目并邀请');
+    pop.setAttribute('aria-label', tx('选择合奏曲目并邀请'));
     pop.innerHTML = `
       <div class="vpip-head">
         <span class="vpip-title">🎹 选择合奏曲目与难度</span>
@@ -4346,6 +4357,7 @@ export class DesktopVisitManager {
       </div>
     `;
     this.layerEl.appendChild(pop);
+    applyDomTranslations(pop);
 
     this.pianoInvitePopoverEl = pop;
     this.pianoPickerSearchEl = pop.querySelector('#visit-piano-search') as HTMLInputElement;
@@ -4553,7 +4565,7 @@ export class DesktopVisitManager {
       .forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.vpipSection === this.pianoPickerSelection.section);
       });
-    this.pianoPickerSendBtnEl.textContent = this.demoMode ? '🎹 开始双猫合奏' : '🎹 发送合奏邀请';
+    this.pianoPickerSendBtnEl.textContent = this.demoMode ? tx('🎹 开始双猫合奏') : tx('🎹 发送合奏邀请');
   }
 
   private renderPianoPickerList(queryRaw = ''): void {
@@ -4584,8 +4596,8 @@ export class DesktopVisitManager {
       empty.className = 'vpip-empty';
       empty.textContent =
         this.pianoPickerFilter === 'custom' && !q
-          ? '还没有自定义谱子哦 · 导入 MIDI 或让 AI 教小猫学歌后会自动出现在这里 ✨'
-          : '没有找到匹配的曲目';
+          ? tx('还没有自定义谱子哦 · 导入 MIDI 或让 AI 教小猫学歌后会自动出现在这里 ✨')
+          : tx('没有找到匹配的曲目');
       this.pianoPickerListEl.appendChild(empty);
       return;
     }
@@ -4608,7 +4620,7 @@ export class DesktopVisitManager {
       if (item.isCustom) {
         const badge = document.createElement('span');
         badge.className = 'vpip-badge';
-        badge.textContent = '⭐ 自选谱 · 自动同步';
+        badge.textContent = tx('⭐ 自选谱 · 自动同步');
         nameRow.appendChild(badge);
       }
 
@@ -5285,9 +5297,9 @@ export class DesktopVisitManager {
     const escalated = this.guestTailPokeTimes.length >= 3;
     if (escalated) {
       this.guestTailPokeTimes = [];
-      this.showGuestBubble('💢 喵嗷！别扯我尾巴（老吴警告）！', 2800);
+      this.showGuestBubble(tx('💢 喵嗷！别扯我尾巴（老吴警告）！'), 2800);
     } else {
-      this.showGuestBubble('😾 别戳我尾巴呀！', 2100);
+      this.showGuestBubble(tx('😾 别戳我尾巴呀！'), 2100);
     }
     if (!this.demoMode && this.room) {
       this.client.sendRelay({ t: 'v_tail', escalated });
@@ -5297,7 +5309,7 @@ export class DesktopVisitManager {
   private boopGuestNose(): void {
     if (this.phase !== 'visiting' || !this.guestEngine3d) return;
     this.guestEngine3d.triggerBoopDemo();
-    this.showGuestBubble('🤧 阿嚏！别点我鼻头~', 2200);
+    this.showGuestBubble(tx('🤧 阿嚏！别点我鼻头~'), 2200);
     if (!this.demoMode && this.room) {
       this.client.sendRelay({ t: 'v_boop' });
     }
@@ -5305,15 +5317,15 @@ export class DesktopVisitManager {
 
   private patGuestCat(): void {
     if (this.phase !== 'visiting' || !this.guestEngine3d) return;
-    const peerNick = this.room?.peer.nick ?? '好友';
+    const peerNick = this.room?.peer.nick ?? tx('好友');
     this.guestEngine3d.applyRemoteTap('body');
     catAudio.playSoftLand();
-    this.showGuestBubble(`👋 咦！${this.myNick} 拍了拍我`, 2400);
+    this.showGuestBubble(tx('👋 咦！{0} 拍了拍我', this.myNick), 2400);
     this.spawnHearts(true, 3);
     if (!this.demoMode && this.room) {
       this.client.sendRelay({ t: 'v_pat' });
     } else {
-      this.showHostBubble(`👋 你拍了拍 ${peerNick} 的小猫头`, 2000);
+      this.showHostBubble(tx('👋 你拍了拍 {0} 的小猫头', peerNick), 2000);
     }
   }
 
@@ -5326,11 +5338,11 @@ export class DesktopVisitManager {
     const meta = TREAT_FLAVOR_META[flavor];
     if (this.usesIndependentGuestWindow()) {
       this.emitGuestWindowFx({ kind: 'treat', flavor });
-      this.emitGuestWindowFx({ kind: 'bubble', text: `${meta.emoji} 啊呜~ ${meta.label}猫条真香！`, ms: 2800 });
+      this.emitGuestWindowFx({ kind: 'bubble', text: tx('{0} 啊呜~ {1}猫条真香！', meta.emoji, meta.label), ms: 2800 });
     } else {
       const { guestPct } = this.getCatCenterPcts();
       playTreatStickFx(this.layerEl, flavor, guestPct, this.guestEngine3d);
-      this.showGuestBubble(`${meta.emoji} 啊呜~ ${meta.label}猫条真香！`, 2800);
+      this.showGuestBubble(tx('{0} 啊呜~ {1}猫条真香！', meta.emoji, meta.label), 2800);
       this.spawnHearts(true, 5);
     }
     if (!this.demoMode) {
@@ -5353,7 +5365,7 @@ export class DesktopVisitManager {
         window.setTimeout(() => this.guestEngine3d?.onKeyUp(vk), 95);
       }
     });
-    this.showGuestBubble('🧶 哇红毛线球！我接住了！', 2400);
+    this.showGuestBubble(tx('🧶 哇红毛线球！我接住了！'), 2400);
     this.scheduleHitRectSync();
     if (broadcast && this.room && !this.demoMode) {
       this.client.sendRelay({ t: 'v_yarn', dir });
@@ -5373,7 +5385,7 @@ export class DesktopVisitManager {
     this.guestEngine3d?.setHeadphones(true);
     this.syncIndependentGuestWindow();
     this.focusPillEl.classList.remove('hidden');
-    this.showHostBubble('🍅 双猫 25 分钟专注开始！别摸鱼喔', 2800);
+    this.showHostBubble(tx('🍅 双猫 25 分钟专注开始！别摸鱼喔'), 2800);
     this.host.requestLayoutRefresh();
     this.scheduleHitRectSync();
 
@@ -5382,10 +5394,10 @@ export class DesktopVisitManager {
       const remSec = Math.max(0, Math.ceil((this.focusEndAtMs - Date.now()) / 1000));
       const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
       const ss = String(remSec % 60).padStart(2, '0');
-      this.focusTextEl.textContent = `🍅 ${mm}:${ss} · 双猫专注中`;
+      this.focusTextEl.textContent = tx('🍅 {0}:{1} · 双猫专注中', mm, ss);
       if (remSec <= 0) {
-        this.showHostBubble('🎉 25 分钟双猫专注达成！太棒啦！', 4000);
-        this.showGuestBubble('🎉 撒花庆祝！！一起喝口水~', 4000);
+        this.showHostBubble(tx('🎉 25 分钟双猫专注达成！太棒啦！'), 4000);
+        this.showGuestBubble(tx('🎉 撒花庆祝！！一起喝口水~'), 4000);
         this.spawnHearts(true, 6);
         this.spawnHearts(false, 6);
         catAudio.playAgentNotice('done');
@@ -5403,7 +5415,7 @@ export class DesktopVisitManager {
       if (this.demoMode) {
         if (idleSec >= 14 && Date.now() - this.lastSlackerWarnAt > 20_000) {
           this.lastSlackerWarnAt = Date.now();
-          this.showGuestBubble('👀 抓到你摸鱼啦！快回来敲键盘！', 3400);
+          this.showGuestBubble(tx('👀 抓到你摸鱼啦！快回来敲键盘！'), 3400);
           catAudio.playAgentNotice('waiting');
         }
       } else if (this.room) {
@@ -5473,7 +5485,7 @@ export class DesktopVisitManager {
       });
       this.lastPolaroidDataUrl = res.dataUrl;
       this.polaroidImgEl.src = res.dataUrl;
-      this.polaroidTipEl.textContent = res.copied ? '✓ 已复制到剪贴板' : '📸 点击保存 PNG';
+      this.polaroidTipEl.textContent = res.copied ? tx('✓ 已复制到剪贴板') : tx('📸 点击保存 PNG');
       this.polaroidToastEl.classList.remove('hidden');
       this.scheduleHitRectSync();
       if (this.polaroidHideTimer !== null) window.clearTimeout(this.polaroidHideTimer);
@@ -5482,7 +5494,7 @@ export class DesktopVisitManager {
         this.client.sendRelay({ t: 'v_snap' });
       }
     } catch {
-      this.showHostBubble('⚠️ 合影生成失败，请稍后重试', 2200);
+      this.showHostBubble(tx('⚠️ 合影生成失败，请稍后重试'), 2200);
     }
   }
 
@@ -5511,12 +5523,12 @@ export class DesktopVisitManager {
     if (this.room && !this.demoMode) {
       this.client.sendRelay({ t: 'v_note', text: txt, gift });
       this.lastOutgoingNoteRecordId = this.recordChatMessage('self', 'note', txt, gift);
-      this.showHostBubble(`${gift} 已把小纸条贴到 ${this.room.peer.nick} 桌面！`, 2600);
+      this.showHostBubble(tx('{0} 已把小纸条贴到 {1} 桌面！', gift, this.room.peer.nick), 2600);
     } else {
       this.lastOutgoingNoteRecordId = this.recordChatMessage('self', 'note', txt, gift);
       // Demo mode: pin immediately onto local desktop so user can see the sticky note live!
       this.pinStickyNote({
-        fromNick: this.room?.peer.nick ?? '大橘猫',
+        fromNick: this.room?.peer.nick ?? tx('大橘猫'),
         text: txt,
         gift,
         createdAt: Date.now(),
@@ -5546,7 +5558,7 @@ export class DesktopVisitManager {
       this.stickyNoteEl.classList.add('hidden');
       return;
     }
-    this.stickyFromEl.textContent = `${this.stickyNote.gift} ${this.stickyNote.fromNick} 留了张纸条`;
+    this.stickyFromEl.textContent = tx('{0} {1} 留了张纸条', this.stickyNote.gift, this.stickyNote.fromNick);
     this.stickyTextEl.textContent = this.stickyNote.text;
     this.stickyNoteEl.classList.remove('hidden');
   }
@@ -5616,21 +5628,21 @@ export class DesktopVisitManager {
           const uid = normalizeUidInput(cmd.targetUid);
           if (!UID_PATTERN.test(uid)) {
             this.clearOutgoingKnock();
-            this.lastNotice = '请输入正确的好友 UID（如 KC-7K9M3P2）';
+            this.lastNotice = tx('请输入正确的好友 UID（如 KC-7K9M3P2）');
             this.lastNoticeKind = 'error';
             this.broadcastState();
             return;
           }
           if (uid === this.myUid) {
             this.clearOutgoingKnock();
-            this.lastNotice = '不能敲自己的 UID，可以点下方「本地试看」体验！';
+            this.lastNotice = tx('不能敲自己的 UID，可以点下方「本地试看」体验！');
             this.lastNoticeKind = 'warn';
             this.broadcastState();
             return;
           }
           if (this.status !== 'online') {
             this.clearOutgoingKnock();
-            this.lastNotice = '中继还在连接中，请稍等 1 秒后再敲门';
+            this.lastNotice = tx('中继还在连接中，请稍等 1 秒后再敲门');
             this.lastNoticeKind = 'error';
             this.broadcastState();
             return;
@@ -5650,7 +5662,7 @@ export class DesktopVisitManager {
             targetNick: initialNick !== uid ? initialNick : undefined,
             sentAt: Date.now(),
           };
-          this.lastNotice = `正在敲 ${initialNick} 的门，等待服务器确认…`;
+          this.lastNotice = tx('正在敲 {0} 的门，等待服务器确认…', initialNick);
           this.lastNoticeKind = 'waiting';
           catAudio.playSoftLand();
           this.showOutgoingKnockBar();
@@ -5763,19 +5775,19 @@ export class DesktopVisitManager {
           this.ensureConnectedForInteraction();
           const targetUid = normalizeUidInput(cmd.targetUid);
           if (!UID_PATTERN.test(targetUid)) {
-            this.lastNotice = '请输入正确的好友 UID（如 KC-7K9M3P2）';
+            this.lastNotice = tx('请输入正确的好友 UID（如 KC-7K9M3P2）');
             this.lastNoticeKind = 'error';
             this.broadcastState();
             break;
           }
           if (targetUid === this.myUid) {
-            this.lastNotice = '不能加自己为好友哦~';
+            this.lastNotice = tx('不能加自己为好友哦~');
             this.lastNoticeKind = 'warn';
             this.broadcastState();
             break;
           }
           if (this.status !== 'online') {
-            this.lastNotice = '中继重连中，请稍候再发送好友申请…';
+            this.lastNotice = tx('中继重连中，请稍候再发送好友申请…');
             this.lastNoticeKind = 'warn';
             this.broadcastState();
             break;
@@ -5829,7 +5841,7 @@ export class DesktopVisitManager {
           void this.inviteCoopPluginSkill(cmd);
           break;
         case 'demo-knock':
-          this.startLocalDemoKnock(cmd.breed ?? 'orange-tabby', cmd.nick ?? '大橘猫');
+          this.startLocalDemoKnock(cmd.breed ?? 'orange-tabby', cmd.nick ?? tx('大橘猫'));
           break;
         case 'refresh-friends':
           this.ensureConnectedForInteraction();
@@ -5849,7 +5861,7 @@ export class DesktopVisitManager {
       }
   }
 
-  public startLocalDemoKnock(breed = 'orange-tabby', nick = '大橘猫'): void {
+  public startLocalDemoKnock(breed = 'orange-tabby', nick = tx('大橘猫')): void {
     this.stopDemoTimers();
     this.demoMode = true;
     this.peerAppearance = null;
@@ -5975,8 +5987,8 @@ export class DesktopVisitManager {
       ? (breed ?? this.pendingKnock?.fromBreed ?? 'orange-tabby')
       : (breed ?? this.room?.peer.breed ?? this.pendingKnock?.fromBreed ?? 'orange-tabby');
     const resolvedNick = isPeeking
-      ? (nick ?? this.pendingKnock?.fromNick ?? '好友猫')
-      : (nick ?? this.room?.peer.nick ?? this.pendingKnock?.fromNick ?? '好友猫');
+      ? (nick ?? this.pendingKnock?.fromNick ?? tx('好友猫'))
+      : (nick ?? this.room?.peer.nick ?? this.pendingKnock?.fromNick ?? tx('好友猫'));
     const matchedParts = isPeeking ? null : this.getMatchedPeerCustomParts3D();
     const partsSig = matchedParts
       ? `${Object.keys(matchedParts).sort().join(',')}:${Object.values(matchedParts).reduce(
@@ -6048,9 +6060,9 @@ export class DesktopVisitManager {
       this.pendingGameInvite = null;
       this.pendingPluginInvite = null;
       this.pendingFriendReqCard = null;
-      this.knockTitleEl.textContent = `🚪 ${knock.fromNick} 来敲门啦！`;
-      this.btnAcceptEl.textContent = '🐾 开门';
-      this.btnDeclineEl.textContent = '下次';
+      this.knockTitleEl.textContent = tx('🚪 {0} 来敲门啦！', knock.fromNick);
+      this.btnAcceptEl.textContent = tx('🐾 开门');
+      this.btnDeclineEl.textContent = tx('下次');
       this.knockCardEl.classList.remove('hidden');
       catAudio.playAgentNotice('done');
       this.host.requestLayoutRefresh();
@@ -6084,9 +6096,9 @@ export class DesktopVisitManager {
     // Frame 0: reveal knock card + play chime + expand headroom immediately (< 2ms, zero WebGL stall!)
     this.layerEl.dataset.phase = 'peeking';
     this.layerEl.classList.remove('hidden');
-    this.knockTitleEl.textContent = `🚪 ${knock.fromNick} 探头来敲门啦！`;
-    this.btnAcceptEl.textContent = '🐾 开门';
-    this.btnDeclineEl.textContent = '下次';
+    this.knockTitleEl.textContent = tx('🚪 {0} 探头来敲门啦！', knock.fromNick);
+    this.btnAcceptEl.textContent = tx('🐾 开门');
+    this.btnDeclineEl.textContent = tx('下次');
     this.knockCardEl.classList.remove('hidden');
     this.hitBoxEl.classList.remove('hidden');
     this.hoverPillEl.classList.add('hidden');
@@ -6262,9 +6274,9 @@ export class DesktopVisitManager {
     this.pendingPianoInvite = { ...invite, section };
     const lanesLabel = formatPianoLanesLabel(invite.lanes);
     const sectionLabel = formatPianoSectionLabel(section);
-    this.knockTitleEl.textContent = `🎹 ${invite.fromNick} · 邀请合奏《${invite.pieceTitle}》(${lanesLabel}·${sectionLabel})`;
-    this.btnAcceptEl.textContent = '🎹 接受开弹';
-    this.btnDeclineEl.textContent = '稍后';
+    this.knockTitleEl.textContent = tx('🎹 {0} · 邀请合奏《{1}》({2}·{3})', invite.fromNick, invite.pieceTitle, lanesLabel, sectionLabel);
+    this.btnAcceptEl.textContent = tx('🎹 接受开弹');
+    this.btnDeclineEl.textContent = tx('稍后');
     this.knockCardEl.classList.remove('hidden');
     this.syncMainPriorityOnTop();
     catAudio.playAgentNotice('done');
@@ -6331,14 +6343,14 @@ export class DesktopVisitManager {
   private showIncomingFriendRequestCard(req: VisitIncomingFriendRequest): void {
     // Do not interrupt an active knock, piano invite, game invite, or plugin invite card
     if (this.pendingKnock || this.pendingPianoInvite || this.pendingGameInvite || this.pendingPluginInvite) {
-      this.showHostBubble(`💌 ${req.fromNick} 申请加你为好友，可到联机面板查看`, 4200);
+      this.showHostBubble(tx('💌 {0} 申请加你为好友，可到联机面板查看', req.fromNick), 4200);
       return;
     }
     this.pendingFriendReqCard = req;
     const extra = this.incomingFriendRequests.length > 1 ? ` (+${this.incomingFriendRequests.length - 1})` : '';
-    this.knockTitleEl.textContent = `💌 ${req.fromNick} 申请加你为好友${extra}`;
-    this.btnAcceptEl.textContent = '✅ 接受';
-    this.btnDeclineEl.textContent = '拒绝';
+    this.knockTitleEl.textContent = tx('💌 {0} 申请加你为好友{1}', req.fromNick, extra);
+    this.btnAcceptEl.textContent = tx('✅ 接受');
+    this.btnDeclineEl.textContent = tx('拒绝');
     this.knockCardEl.classList.remove('hidden');
     this.syncMainPriorityOnTop();
     catAudio.playAgentNotice('done');
@@ -6416,10 +6428,10 @@ export class DesktopVisitManager {
     this.pendingGameInvite = invite;
     const isCafe = invite.game === 'cafe';
     this.knockTitleEl.textContent = isCafe
-      ? `☕ ${invite.fromNick} 邀请你一起开双猫咖啡厅！`
-      : `🎣 ${invite.fromNick} 邀请你一起出海双猫钓鱼！`;
-    this.btnAcceptEl.textContent = isCafe ? '☕ 接受开店' : '🎣 接受开钓';
-    this.btnDeclineEl.textContent = '稍后';
+      ? tx('☕ {0} 邀请你一起开双猫咖啡厅！', invite.fromNick)
+      : tx('🎣 {0} 邀请你一起出海双猫钓鱼！', invite.fromNick);
+    this.btnAcceptEl.textContent = isCafe ? tx('☕ 接受开店') : tx('🎣 接受开钓');
+    this.btnDeclineEl.textContent = tx('稍后');
     this.knockCardEl.classList.remove('hidden');
     this.syncMainPriorityOnTop();
     catAudio.playAgentNotice('done');
@@ -6449,11 +6461,11 @@ export class DesktopVisitManager {
 
   private inviteOrOpenCoopGame(game: VisitCoopGameId): void {
     if (!this.room) return;
-    const label = game === 'cafe' ? '双猫咖啡厅' : '双猫钓鱼';
+    const label = game === 'cafe' ? tx('双猫咖啡厅') : tx('双猫钓鱼');
     const emoji = game === 'cafe' ? '☕' : '🎣';
     if (this.demoMode) {
       this.clearOutgoingInvite(false);
-      this.showHostBubble(`${emoji} 双猫模式启动：${label}！`, 2400);
+      this.showHostBubble(tx('{0} 双猫模式启动：{1}！', emoji, label), 2400);
       this.launchCoopGameWindow(game);
       return;
     }
@@ -6465,7 +6477,7 @@ export class DesktopVisitManager {
       sentAt: Date.now(),
     });
     this.client.sendRelay({ t: 'v_game_invite', game });
-    this.lastNotice = `${emoji} 已向 ${peerName} 发出${label}邀请，等待对方点击接受…`;
+    this.lastNotice = tx('{0} 已向 {1} 发出{2}邀请，等待对方点击接受…', emoji, peerName, label);
     this.lastNoticeKind = 'waiting';
     this.broadcastState();
   }
@@ -6482,7 +6494,7 @@ export class DesktopVisitManager {
       this.client.sendRelay({ t: 'v_game_invite_reply', game: invite.game, accept: true });
     }
     const emoji = invite.game === 'cafe' ? '☕' : '🎣';
-    this.showHostBubble(`${emoji} 走起！正在进入双猫舞台…`, 2200);
+    this.showHostBubble(tx('{0} 走起！正在进入双猫舞台…', emoji), 2200);
     this.launchCoopGameWindow(invite.game);
     this.scheduleHitRectSync();
     this.broadcastState();
@@ -6541,19 +6553,19 @@ export class DesktopVisitManager {
     };
 
     if (installed) {
-      this.knockTitleEl.textContent = `🎮 ${this.pendingPluginInvite.fromNick} 邀请你一起玩《${skillName}》！`;
-      this.btnAcceptEl.textContent = '🎮 接受加入';
+      this.knockTitleEl.textContent = tx('🎮 {0} 邀请你一起玩《{1}》！', this.pendingPluginInvite.fromNick, skillName);
+      this.btnAcceptEl.textContent = tx('🎮 接受加入');
     } else if (canOneClickInstall) {
-      this.knockTitleEl.textContent = `🎮 ${this.pendingPluginInvite.fromNick} 邀请你一起玩《${skillName}》！（未安装）`;
-      this.btnAcceptEl.textContent = '✨ 一键安装并加入';
+      this.knockTitleEl.textContent = tx('🎮 {0} 邀请你一起玩《{1}》！（未安装）', this.pendingPluginInvite.fromNick, skillName);
+      this.btnAcceptEl.textContent = tx('✨ 一键安装并加入');
     } else if (isDev) {
-      this.knockTitleEl.textContent = `🛠️ ${this.pendingPluginInvite.fromNick} 邀请联机测试本地开发技能《${skillName}》`;
-      this.btnAcceptEl.textContent = '尝试打开';
+      this.knockTitleEl.textContent = tx('🛠️ {0} 邀请联机测试本地开发技能《{1}》', this.pendingPluginInvite.fromNick, skillName);
+      this.btnAcceptEl.textContent = tx('尝试打开');
     } else {
-      this.knockTitleEl.textContent = `🎮 ${this.pendingPluginInvite.fromNick} 邀请你玩《${skillName}》`;
-      this.btnAcceptEl.textContent = '去技能广场';
+      this.knockTitleEl.textContent = tx('🎮 {0} 邀请你玩《{1}》', this.pendingPluginInvite.fromNick, skillName);
+      this.btnAcceptEl.textContent = tx('去技能广场');
     }
-    this.btnDeclineEl.textContent = '稍后';
+    this.btnDeclineEl.textContent = tx('稍后');
     this.knockCardEl.classList.remove('hidden');
     this.syncMainPriorityOnTop();
     catAudio.playAgentNotice('done');
@@ -6573,29 +6585,29 @@ export class DesktopVisitManager {
     let targetId = invite.pluginId;
     if (!invite.installed) {
       if (invite.pluginId.startsWith('dev:')) {
-        this.showHostBubble(`🛠️ 请先加载同名本地开发技能目录 (${invite.pluginId}) 再接受邀请`, 4200);
+        this.showHostBubble(tx('🛠️ 请先加载同名本地开发技能目录 ({0}) 再接受邀请', invite.pluginId), 4200);
         this.scheduleHitRectSync();
         return;
       }
       if (!/^KCS-[A-Z0-9-]{3,24}$/.test(invite.skillCode)) {
         if (this.host.isTauri) {
           void invoke('skills_open_plaza_url', { cat: 'coop' }).catch(() => {});
-          this.showHostBubble(`🌐 已为你打开技能广场，可前往获取《${invite.skillName}》`, 3800);
+          this.showHostBubble(tx('🌐 已为你打开技能广场，可前往获取《{0}》', invite.skillName), 3800);
         } else {
-          this.showHostBubble(`⚠️ 未找到《${invite.skillName}》的官方技能码，无法自动安装`, 3800);
+          this.showHostBubble(tx('⚠️ 未找到《{0}》的官方技能码，无法自动安装', invite.skillName), 3800);
         }
         this.scheduleHitRectSync();
         return;
       }
       if (!this.host.isTauri) {
         this.showHostBubble(
-          `💻 网页预览端暂不支持下载技能包，请在 KuroCat 桌面端点击「一键安装并加入」(${invite.skillCode})`,
+          tx('💻 网页预览端暂不支持下载技能包，请在 KuroCat 桌面端点击「一键安装并加入」({0})', invite.skillCode),
           4800,
         );
         this.scheduleHitRectSync();
         return;
       }
-      this.showHostBubble(`⬇️ 正在安全安装《${invite.skillName}》(${invite.skillCode})…`, 5000);
+      this.showHostBubble(tx('⬇️ 正在安全安装《{0}》({1})…', invite.skillName, invite.skillCode), 5000);
       try {
         const res = await invoke<{ skill?: { id?: string } }>('skills_install', {
           code: invite.skillCode,
@@ -6604,7 +6616,7 @@ export class DesktopVisitManager {
           targetId = res.skill.id;
         }
       } catch (err) {
-        this.showHostBubble(`⚠️ 安装《${invite.skillName}》失败：${String(err || '')}`, 4600);
+        this.showHostBubble(tx('⚠️ 安装《{0}》失败：{1}', invite.skillName, String(err || '')), 4600);
         this.scheduleHitRectSync();
         return;
       }
@@ -6622,7 +6634,7 @@ export class DesktopVisitManager {
         await invoke('skills_open_window', { id: targetId });
       } catch (err) {
         this.autoJoinedPlugin = null;
-        this.showHostBubble(`⚠️ 打开《${invite.skillName}》失败：${String(err || '')}`, 4000);
+        this.showHostBubble(tx('⚠️ 打开《{0}》失败：{1}', invite.skillName, String(err || '')), 4000);
         this.scheduleHitRectSync();
         return;
       }
@@ -6630,7 +6642,7 @@ export class DesktopVisitManager {
     if (!this.demoMode && this.room) {
       this.client.sendRelay({ t: 'v_plugin_invite_reply', pluginId: targetId, accept: true });
     }
-    this.showHostBubble(`🎮 已加入《${invite.skillName}》联机！`, 2600);
+    this.showHostBubble(tx('🎮 已加入《{0}》联机！', invite.skillName), 2600);
     this.scheduleHitRectSync();
     this.broadcastState();
   }
@@ -6662,7 +6674,7 @@ export class DesktopVisitManager {
         version: info.version || '1.0.0',
         meta: {},
       });
-      this.lastNotice = `🎮 已向 ${peerName} 发出《${cleanTitle}》联机邀请，等待对方点击接受…`;
+      this.lastNotice = tx('🎮 已向 {0} 发出《{1}》联机邀请，等待对方点击接受…', peerName, cleanTitle);
       this.lastNoticeKind = 'waiting';
       this.broadcastState();
       return;
@@ -6672,7 +6684,7 @@ export class DesktopVisitManager {
       try {
         await invoke('skills_open_window', { id: info.pluginId });
       } catch (err) {
-        this.showHostBubble(`⚠️ 打开《${info.skillName}》失败：${String(err || '')}`, 3600);
+        this.showHostBubble(tx('⚠️ 打开《{0}》失败：{1}', info.skillName, String(err || '')), 3600);
       }
     }
   }
@@ -6715,9 +6727,9 @@ export class DesktopVisitManager {
         btn.className = 'vt-btn accent vt-coop-skill-btn';
         btn.title =
           liveRooms > 0
-            ? `邀请好友一起玩《${title}》· 当前 ${liveRooms} 房热玩中`
-            : `邀请好友一起玩《${title}》`;
-        btn.textContent = liveRooms > 0 ? `🎮 ${title.slice(0, 6)} · ${liveRooms}房` : `🎮 ${title.slice(0, 8)}`;
+            ? tx('邀请好友一起玩《{0}》· 当前 {1} 房热玩中', title, liveRooms)
+            : tx('邀请好友一起玩《{0}》', title);
+        btn.textContent = liveRooms > 0 ? tx('🎮 {0} · {1}房', title.slice(0, 6), liveRooms) : `🎮 ${title.slice(0, 8)}`;
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           this.toggleToyPopover(false);
@@ -6863,7 +6875,7 @@ export class DesktopVisitManager {
       }, 1800);
     }
 
-    this.showGuestBubble(`嗨 ${this.myNick}！我来串门啦 🐾`, 3200);
+    this.showGuestBubble(tx('嗨 {0}！我来串门啦 🐾', this.myNick), 3200);
     this.spawnHearts(true, 5);
     this.playPurrBurst('normal');
     this.loadChatHistoryForRoom(room, isDemo);
@@ -6891,7 +6903,7 @@ export class DesktopVisitManager {
         }, i * 115);
       }
       if (Math.random() < 0.36) {
-        const line = DEMO_BUBBLES[this.demoBubbleIdx % DEMO_BUBBLES.length];
+        const line = tx(DEMO_BUBBLES[this.demoBubbleIdx % DEMO_BUBBLES.length]);
         this.demoBubbleIdx += 1;
         this.showGuestBubble(line, 3000);
       }
@@ -7001,7 +7013,7 @@ export class DesktopVisitManager {
     this.syncHostHoverPillUI();
     const propMeta = VISIT_GUEST_PROP_META[this.peerGuestProp];
     this.showGuestBubble(
-      this.guestAside ? `${propMeta.emoji} 挪到旁边摆好${propMeta.label}陪你~` : '回来贴贴共用键盘 ✨',
+      this.guestAside ? tx('{0} 挪到旁边摆好{1}陪你~', propMeta.emoji, propMeta.label) : tx('回来贴贴共用键盘 ✨'),
       2400,
     );
     this.host.requestLayoutRefresh();
@@ -7050,7 +7062,7 @@ export class DesktopVisitManager {
     const peerName = this.getPeerDisplayName();
     this.setOutgoingInvite({
       kind: 'piano',
-      title: '弹琴',
+      title: tx('弹琴'),
       peerNick: peerName,
       songTitle: pieceTitle,
       sentAt: Date.now(),
@@ -7071,7 +7083,7 @@ export class DesktopVisitManager {
     const lanesLabel = formatPianoLanesLabel(lanes);
     const diffLabel = formatPianoDifficultyLabel(difficulty);
     const sectionLabel = formatPianoSectionLabel(section);
-    this.lastNotice = `🎹 已向 ${peerName} 发出《${pieceTitle}》(${lanesLabel}·${diffLabel}·${sectionLabel})合奏邀请，等待对方接受…`;
+    this.lastNotice = tx('🎹 已向 {0} 发出《{1}》({2}·{3}·{4})合奏邀请，等待对方接受…', peerName, pieceTitle, lanesLabel, diffLabel, sectionLabel);
     this.lastNoticeKind = 'waiting';
     this.broadcastState();
   }
@@ -7080,7 +7092,7 @@ export class DesktopVisitManager {
     if (this.phase !== 'visiting' || !this.guestEngine3d) return;
     this.guestEngine3d.applyRemotePet(kind, 0);
     this.playPurrBurst(kind === 'chin' ? 'chin' : 'normal', 1350);
-    this.showGuestBubble(kind === 'chin' ? '呼噜呼噜…挠下巴好舒服 💛' : '蹭蹭你的手心 ✨', 2400);
+    this.showGuestBubble(kind === 'chin' ? tx('呼噜呼噜…挠下巴好舒服 💛') : tx('蹭蹭你的手心 ✨'), 2400);
     this.spawnHearts(true, 5);
     if (!this.demoMode && this.room) {
       this.client.sendRelay({ t: 'v_pet', kind });
@@ -7092,8 +7104,8 @@ export class DesktopVisitManager {
     const autoVibe = room.autoStartVibe;
     if (autoVibe) {
       if (autoVibe === 'fishing' || autoVibe === 'cafe') {
-        const label = autoVibe === 'cafe' ? '☕ 双猫咖啡厅' : '🎣 双猫钓鱼';
-        this.showHostBubble(`🎉 双方同选 ${label}，直接开局！`, 2600);
+        const label = autoVibe === 'cafe' ? tx('☕ 双猫咖啡厅') : tx('🎣 双猫钓鱼');
+        this.showHostBubble(tx('🎉 双方同选 {0}，直接开局！', label), 2600);
         window.setTimeout(() => {
           if (this.room?.roomId === roomId) {
             this.launchCoopGameWindow(autoVibe);
@@ -7103,14 +7115,14 @@ export class DesktopVisitManager {
       }
       if (autoVibe === 'piano') {
         if (room.role === 'host') {
-          this.showHostBubble('🎹 双方同选 4K 音游！选首曲子立刻开弹~', 3200);
+          this.showHostBubble(tx('🎹 双方同选 4K 音游！选首曲子立刻开弹~'), 3200);
           window.setTimeout(() => {
             if (this.room?.roomId === roomId) {
               this.togglePianoInvitePopover(true);
             }
           }, 450);
         } else {
-          this.showHostBubble('🎹 双方同选 4K 音游！等待对方选曲，也可随时发起~', 3200);
+          this.showHostBubble(tx('🎹 双方同选 4K 音游！等待对方选曲，也可随时发起~'), 3200);
         }
         return;
       }
@@ -7133,7 +7145,7 @@ export class DesktopVisitManager {
           }
         }, 550);
       } else if (sug === 'piano') {
-        this.showHostBubble('🎹 匹配成功！选首曲子邀请对方一起 4K 弹琴吧~', 3200);
+        this.showHostBubble(tx('🎹 匹配成功！选首曲子邀请对方一起 4K 弹琴吧~'), 3200);
         window.setTimeout(() => {
           if (this.room?.roomId === roomId) {
             this.togglePianoInvitePopover(true);
@@ -7169,7 +7181,7 @@ export class DesktopVisitManager {
         hit.code ||
         hit.id;
       if (isAutoStart) {
-        this.showHostBubble(`🎉 双方同选「${title}」，直接开局！`, 2600);
+        this.showHostBubble(tx('🎉 双方同选「{0}」，直接开局！', title), 2600);
       }
       if (sendInvite) {
         await this.inviteCoopPluginSkill({
@@ -7190,7 +7202,7 @@ export class DesktopVisitManager {
   public startRandomMatch(vibe: VisitMatchVibe = 'any'): void {
     this.ensureConnectedForInteraction();
     if (this.status !== 'online') {
-      this.lastNotice = '串门服务尚未连线，请稍候…';
+      this.lastNotice = tx('串门服务尚未连线，请稍候…');
       this.lastNoticeKind = 'warn';
       this.broadcastState();
       return;
@@ -7220,7 +7232,7 @@ export class DesktopVisitManager {
     if (!this.room || this.demoMode) return;
     if (this.room.friendState === 'friends') return;
     if (this.room.friendReqUsed) {
-      this.lastNotice = '本局串门最多只能发送 1 次好友申请哦';
+      this.lastNotice = tx('本局串门最多只能发送 1 次好友申请哦');
       this.lastNoticeKind = 'warn';
       this.broadcastState();
       return;
@@ -7247,14 +7259,14 @@ export class DesktopVisitManager {
         (presetId ? VISIT_STRANGER_PRESETS.find((p) => p.id === presetId) : null) ??
         VISIT_STRANGER_PRESETS.find((p) => p.text === txt);
       if (!matchedPreset) {
-        this.lastNotice = '🔒 陌生人阶段仅支持预设短语，互加好友后立刻解锁自由聊天 ✨';
+        this.lastNotice = tx('🔒 陌生人阶段仅支持预设短语，互加好友后立刻解锁自由聊天 ✨');
         this.lastNoticeKind = 'warn';
-        this.showHostBubble('🔒 互加好友后即可自由打字聊~', 2600);
+        this.showHostBubble(tx('🔒 互加好友后即可自由打字聊~'), 2600);
         this.broadcastState();
         return;
       }
-      this.showHostBubble(`💬 ${matchedPreset.text}`, 3200);
-      this.lastOutgoingBubbleRecordId = this.recordChatMessage('self', 'bubble', matchedPreset.text);
+      this.showHostBubble(`💬 ${tx(matchedPreset.text)}`, 3200);
+      this.lastOutgoingBubbleRecordId = this.recordChatMessage('self', 'bubble', tx(matchedPreset.text));
       this.client.sendRelay({ t: 'v_bubble', presetId: matchedPreset.id, text: matchedPreset.text });
       return;
     }
@@ -7265,8 +7277,8 @@ export class DesktopVisitManager {
     } else if (this.demoMode) {
       window.setTimeout(() => {
         if (this.phase === 'visiting' && this.demoMode) {
-          this.showGuestBubble('收到啦喵！一起冲 🐾', 2600);
-          this.recordChatMessage('peer', 'bubble', '收到啦喵！一起冲 🐾');
+          this.showGuestBubble(tx('收到啦喵！一起冲 🐾'), 2600);
+          this.recordChatMessage('peer', 'bubble', tx('收到啦喵！一起冲 🐾'));
         }
       }, 650);
     }
@@ -7330,7 +7342,7 @@ export class DesktopVisitManager {
     }
     this.uidFriendReqSentRoomId = this.room.roomId;
     this.client.sendUidFriendRequest(peerUid, '一起联机玩得很开心呀~');
-    this.showHostBubble('⭐ 已向对方发送好友申请，等待同意…', 3000);
+    this.showHostBubble(tx('⭐ 已向对方发送好友申请，等待同意…'), 3000);
     this.syncCoopSocialDockUI();
   }
 
@@ -7372,7 +7384,7 @@ export class DesktopVisitManager {
     item.className = `vcsd-bubble ${who === 'peer' ? 'is-peer' : 'is-self'}`;
     const whoEl = document.createElement('span');
     whoEl.className = 'vcsd-bubble-who';
-    whoEl.textContent = who === 'peer' ? `${this.getPeerDisplayName()}：` : '我：';
+    whoEl.textContent = who === 'peer' ? `${this.getPeerDisplayName()}：` : tx('我：');
     const bodyEl = document.createElement('span');
     bodyEl.textContent = clean.replace(/^💬\s*/, '');
     item.append(whoEl, bodyEl);
@@ -7458,7 +7470,7 @@ export class DesktopVisitManager {
     this.coopFriendReqToastEl?.classList.toggle('hidden', !showIncomingToast);
     if (showIncomingToast && this.coopFriendReqTextEl) {
       const nick = room.incomingFriendReqNick || this.getPeerDisplayName();
-      this.coopFriendReqTextEl.textContent = `⭐ ${nick} 想和你互加好友`;
+      this.coopFriendReqTextEl.textContent = tx('⭐ {0} 想和你互加好友', nick);
     }
 
     // Sync compact inline Add Friend button inside topbar (left of volume) & inside stranger preset popover
@@ -7469,31 +7481,31 @@ export class DesktopVisitManager {
       if (showFriendBtn) {
         if (isAnon) {
           if (fState === 'received') {
-            this.btnCoopFriendEl.textContent = '⭐同意';
+            this.btnCoopFriendEl.textContent = tx('⭐同意');
             this.btnCoopFriendEl.disabled = false;
             this.btnCoopFriendEl.classList.add('is-received');
-            this.btnCoopFriendEl.title = '对方发来好友申请，点击同意并解锁自由聊天';
+            this.btnCoopFriendEl.title = tx('对方发来好友申请，点击同意并解锁自由聊天');
           } else if (fState === 'sent') {
             this.btnCoopFriendEl.textContent = '⏳';
             this.btnCoopFriendEl.disabled = true;
-            this.btnCoopFriendEl.title = '已发送好友申请，等待对方同意';
+            this.btnCoopFriendEl.title = tx('已发送好友申请，等待对方同意');
           } else if (fState === 'declined' || room.friendReqUsed) {
             this.btnCoopFriendEl.textContent = '✓';
             this.btnCoopFriendEl.disabled = true;
-            this.btnCoopFriendEl.title = '本局已使用过 1 次好友申请';
+            this.btnCoopFriendEl.title = tx('本局已使用过 1 次好友申请');
           } else {
             this.btnCoopFriendEl.textContent = '⭐';
             this.btnCoopFriendEl.disabled = false;
-            this.btnCoopFriendEl.title = '申请互加好友，解锁自由打字聊天';
+            this.btnCoopFriendEl.title = tx('申请互加好友，解锁自由打字聊天');
           }
         } else if (uidReqSent) {
           this.btnCoopFriendEl.textContent = '⏳';
           this.btnCoopFriendEl.disabled = true;
-          this.btnCoopFriendEl.title = '已发送好友申请，等待对方同意';
+          this.btnCoopFriendEl.title = tx('已发送好友申请，等待对方同意');
         } else {
           this.btnCoopFriendEl.textContent = '⭐';
           this.btnCoopFriendEl.disabled = false;
-          this.btnCoopFriendEl.title = '发送好友申请，方便下次一键敲门';
+          this.btnCoopFriendEl.title = tx('发送好友申请，方便下次一键敲门');
         }
       }
     }
@@ -7503,16 +7515,16 @@ export class DesktopVisitManager {
       this.btnCoopPopoverReqFriendEl.classList.toggle('hidden', !showPopFriend);
       if (showPopFriend) {
         if (fState === 'received') {
-          this.btnCoopPopoverReqFriendEl.textContent = '⭐ 同意互加好友（解锁自由聊）';
+          this.btnCoopPopoverReqFriendEl.textContent = tx('⭐ 同意互加好友（解锁自由聊）');
           this.btnCoopPopoverReqFriendEl.disabled = false;
         } else if (fState === 'sent') {
-          this.btnCoopPopoverReqFriendEl.textContent = '⏳ 好友申请已发送，等待同意…';
+          this.btnCoopPopoverReqFriendEl.textContent = tx('⏳ 好友申请已发送，等待同意…');
           this.btnCoopPopoverReqFriendEl.disabled = true;
         } else if (fState === 'declined' || room.friendReqUsed) {
-          this.btnCoopPopoverReqFriendEl.textContent = '本局已申请过好友（1/1）';
+          this.btnCoopPopoverReqFriendEl.textContent = tx('本局已申请过好友（1/1）');
           this.btnCoopPopoverReqFriendEl.disabled = true;
         } else {
-          this.btnCoopPopoverReqFriendEl.textContent = '⭐ 申请加好友（解锁自由聊）';
+          this.btnCoopPopoverReqFriendEl.textContent = tx('⭐ 申请加好友（解锁自由聊）');
           this.btnCoopPopoverReqFriendEl.disabled = false;
         }
       }
@@ -7852,7 +7864,7 @@ export class DesktopVisitManager {
     this.chatHistoryEnabled = next;
     this.renderChatHistoryViews(false);
     this.showHostBubble(
-      next ? '💾 已开启本机留存（仅存本机，服务端不存）' : '🫥 已切换阅后即焚（后续聊天不写入本机）',
+      next ? tx('💾 已开启本机留存（仅存本机，服务端不存）') : tx('🫥 已切换阅后即焚（后续聊天不写入本机）'),
       2400,
     );
   }
@@ -7865,7 +7877,7 @@ export class DesktopVisitManager {
       for (const btn of [this.btnChatClearEl, this.btnCoopChatClearEl]) {
         if (!btn) continue;
         btn.classList.add('is-confirm');
-        btn.textContent = '确认?';
+        btn.textContent = tx('确认?');
       }
       if (this.chatClearConfirmTimer !== null) window.clearTimeout(this.chatClearConfirmTimer);
       this.chatClearConfirmTimer = window.setTimeout(() => {
@@ -7886,12 +7898,12 @@ export class DesktopVisitManager {
     const isAnon = Boolean(this.room?.anonymous);
     const isDemo = this.demoMode;
     const metaText = isDemo
-      ? '🐾 演示仅本次可见'
+      ? tx('🐾 演示仅本次可见')
       : isAnon
-        ? '🎲 匿名仅本局 · 加好友留存'
+        ? tx('🎲 匿名仅本局 · 加好友留存')
         : this.chatHistoryEnabled
-          ? '🔒 仅存本机 · 服务端不存'
-          : '🫥 阅后即焚 · 不写硬盘';
+          ? tx('🔒 仅存本机 · 服务端不存')
+          : tx('🫥 阅后即焚 · 不写硬盘');
     const isEphemeral = isDemo || isAnon || !this.chatHistoryEnabled;
 
     for (const metaEl of [this.chatHistoryMetaEl, this.coopChatHistoryMetaEl]) {
@@ -7902,11 +7914,11 @@ export class DesktopVisitManager {
 
     for (const toggleBtn of [this.btnChatSaveToggleEl, this.btnCoopChatSaveToggleEl]) {
       if (!toggleBtn) continue;
-      toggleBtn.textContent = this.chatHistoryEnabled ? '💾 留存' : '🫥 不存';
+      toggleBtn.textContent = this.chatHistoryEnabled ? tx('💾 留存') : tx('🫥 不存');
       toggleBtn.classList.toggle('is-off', !this.chatHistoryEnabled);
       toggleBtn.title = this.chatHistoryEnabled
-        ? '当前会保存在本机（最多保留200条/30天，服务端从不留存）；点击切换为阅后即焚'
-        : '当前为阅后即焚模式（新消息仅本次会话可见，退出即清空）；点击恢复本机留存';
+        ? tx('当前会保存在本机（最多保留200条/30天，服务端从不留存）；点击切换为阅后即焚')
+        : tx('当前为阅后即焚模式（新消息仅本次会话可见，退出即清空）；点击恢复本机留存');
     }
 
     for (const clearBtn of [this.btnChatClearEl, this.btnCoopChatClearEl]) {
@@ -7928,10 +7940,10 @@ export class DesktopVisitManager {
         const empty = document.createElement('div');
         empty.className = 'vcp-history-empty';
         empty.textContent = isAnon
-          ? '本局匿名气泡会暂存在这里，离开自动清空'
+          ? tx('本局匿名气泡会暂存在这里，离开自动清空')
           : this.chatHistoryEnabled
-            ? '暂无聊天记录 · 发气泡或小纸条会保存在本机'
-            : '阅后即焚中 · 本次对话离开房间后自动清空';
+            ? tx('暂无聊天记录 · 发气泡或小纸条会保存在本机')
+            : tx('阅后即焚中 · 本次对话离开房间后自动清空');
         container.appendChild(empty);
         continue;
       }
@@ -7944,7 +7956,7 @@ export class DesktopVisitManager {
         const bubble = document.createElement('button');
         bubble.type = 'button';
         bubble.className = 'vcp-msg-bubble';
-        bubble.title = '点击复制此消息';
+        bubble.title = tx('点击复制此消息');
         const prefix = rec.kind === 'note' ? `${rec.gift || '📝'} ` : '';
         bubble.textContent = `${prefix}${rec.text}`;
         bubble.addEventListener('mousedown', (e) => e.preventDefault());
@@ -7954,7 +7966,7 @@ export class DesktopVisitManager {
             if (!ok) return;
             bubble.classList.add('is-copied');
             const prevMeta = meta.textContent;
-            meta.textContent = '✓ 已复制';
+            meta.textContent = tx('✓ 已复制');
             window.setTimeout(() => {
               bubble.classList.remove('is-copied');
               meta.textContent = prevMeta;
@@ -7964,7 +7976,7 @@ export class DesktopVisitManager {
 
         const meta = document.createElement('span');
         meta.className = 'vcp-msg-meta';
-        const who = rec.dir === 'self' ? '我' : (rec.senderNick || peerLabel);
+        const who = rec.dir === 'self' ? tx('我') : (rec.senderNick || peerLabel);
         const timeStr = formatVisitChatTime(rec.ts, nowMs);
         meta.textContent = timeStr ? `${who} · ${timeStr}` : who;
 
@@ -7980,7 +7992,7 @@ export class DesktopVisitManager {
 
   private handleRelayMessage(msg: Record<string, unknown>): void {
     const t = String(msg.t || '');
-    const peerNick = this.room?.peer.nick ?? '好友';
+    const peerNick = this.room?.peer.nick ?? tx('好友');
 
     if (t === 'v_skin') {
       const app = sanitizeIncomingAppearance(msg.appearance);
@@ -8151,7 +8163,7 @@ export class DesktopVisitManager {
       }
       this.playPurrBurst(kind === 'chin' ? 'chin' : 'normal', 1350);
       this.showHostBubble(
-        kind === 'chin' ? `💛 ${peerNick} 挠了挠你的下巴！` : `💛 ${peerNick} 摸了摸你的猫猫头！`,
+        kind === 'chin' ? tx('💛 {0} 挠了挠你的下巴！', peerNick) : tx('💛 {0} 摸了摸你的猫猫头！', peerNick),
         2800,
       );
       this.spawnHearts(false, 5);
@@ -8165,7 +8177,7 @@ export class DesktopVisitManager {
         this.host.getHostEngine2D?.()?.applyRemoteTap('body');
       }
       catAudio.playSoftLand();
-      this.showHostBubble(`👋 ${peerNick} 拍了拍你的小猫头！`, 2500);
+      this.showHostBubble(tx('👋 {0} 拍了拍你的小猫头！', peerNick), 2500);
       this.spawnHearts(false, 3);
       return;
     }
@@ -8179,7 +8191,7 @@ export class DesktopVisitManager {
         this.spawnHearts(false, 2);
       }
       this.showHostBubble(
-        msg.escalated ? `💢 ${peerNick} 扯你尾巴触发老吴啦！！` : `😾 ${peerNick} 戳了你的尾巴！`,
+        msg.escalated ? tx('💢 {0} 扯你尾巴触发老吴啦！！', peerNick) : tx('😾 {0} 戳了你的尾巴！', peerNick),
         2600,
       );
       return;
@@ -8193,7 +8205,7 @@ export class DesktopVisitManager {
         catAudio.playSoftLand();
         this.spawnHearts(false, 2);
       }
-      this.showHostBubble(`🤧 ${peerNick} 点了你的鼻头！`, 2400);
+      this.showHostBubble(tx('🤧 {0} 点了你的鼻头！', peerNick), 2400);
       return;
     }
     if (t === 'v_treat') {
@@ -8202,7 +8214,7 @@ export class DesktopVisitManager {
       const { hostPct } = this.getCatCenterPcts();
       const targetEngine = this.host.getHostEngine3D() ?? this.host.getHostEngine2D?.() ?? null;
       playTreatStickFx(this.layerEl, f, hostPct, targetEngine);
-      this.showHostBubble(`${meta.emoji} ${peerNick} 隔空投喂了${meta.label}猫条！`, 3000);
+      this.showHostBubble(tx('{0} {1} 隔空投喂了{2}猫条！', meta.emoji, peerNick, meta.label), 3000);
       this.spawnHearts(false, 5);
       return;
     }
@@ -8223,7 +8235,7 @@ export class DesktopVisitManager {
     }
     if (t === 'v_focus_stop') {
       this.stopFocusPomodoro(false);
-      this.showHostBubble(`🍅 ${peerNick} 结束了双猫专注`, 2200);
+      this.showHostBubble(tx('🍅 {0} 结束了双猫专注', peerNick), 2200);
       return;
     }
     if (t === 'v_focus_hb') {
@@ -8231,7 +8243,7 @@ export class DesktopVisitManager {
         const peerIdle = Number(msg.idleSec ?? 0);
         if (peerIdle >= 120 && Date.now() - this.lastSlackerWarnAt > 45_000) {
           this.lastSlackerWarnAt = Date.now();
-          this.showGuestBubble(`👀 抓到 ${peerNick} 摸鱼超过 2 分钟啦！`, 3600);
+          this.showGuestBubble(tx('👀 抓到 {0} 摸鱼超过 2 分钟啦！', peerNick), 3600);
           catAudio.playAgentNotice('waiting');
         }
       }
@@ -8239,7 +8251,7 @@ export class DesktopVisitManager {
     }
     if (t === 'v_snap') {
       this.triggerShutterFlash();
-      this.showHostBubble(`📸 ${peerNick} 拍下了一张双猫拍立得合影！`, 2800);
+      this.showHostBubble(tx('📸 {0} 拍下了一张双猫拍立得合影！', peerNick), 2800);
       return;
     }
     if (t === 'v_note') {
@@ -8252,19 +8264,19 @@ export class DesktopVisitManager {
       return;
     }
     if (t === 'v_note_moderated') {
-      const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, 36) : '喵喵喵~';
+      const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, 36) : tx('喵喵喵~');
       const muted = Boolean(msg.muted);
       this.syncModeratedChatRecord('note', text);
       this.lastNotice = muted
-        ? '🐾 触发敏感词过多，自由聊天暂时冷却中~'
-        : `🐾 便签已自动转为「${text}」`;
+        ? tx('🐾 触发敏感词过多，自由聊天暂时冷却中~')
+        : tx('🐾 便签已自动转为「{0}」', text);
       this.lastNoticeKind = 'warn';
       this.showHostBubble(`🐾 ${text}`, 3200);
       this.broadcastState();
       return;
     }
     if (t === 'v_bubble_moderated') {
-      const txt = String(msg.text || '喵喵喵~').trim().slice(0, 32);
+      const txt = String(msg.text || tx('喵喵喵~')).trim().slice(0, 32);
       const level = String(msg.level || 'l2');
       const muted = Boolean(msg.muted);
       if (txt) {
@@ -8272,18 +8284,19 @@ export class DesktopVisitManager {
         this.showHostBubble(`💬 ${txt}`, 3600);
       }
       if (muted) {
-        this.lastNotice = '🐾 触发敏感词过多，自由聊天暂时冷却中~';
+        this.lastNotice = tx('🐾 触发敏感词过多，自由聊天暂时冷却中~');
         this.lastNoticeKind = 'warn';
         this.broadcastState();
       } else if (level === 'l1') {
-        this.lastNotice = '🐾 含敏感内容，已自动转为「喵喵喵~」';
+        this.lastNotice = tx('🐾 含敏感内容，已自动转为「喵喵喵~」');
         this.lastNoticeKind = 'warn';
         this.broadcastState();
       }
       return;
     }
     if (t === 'v_bubble' || t === 'p_bubble') {
-      const txt = String(msg.text || '').trim().slice(0, 32);
+      // Preset phrases arrive as source text; free chat has no translation and stays as typed.
+      const txt = tx(String(msg.text || '').trim().slice(0, 32));
       if (txt) {
         this.showGuestBubble(`💬 ${txt}`, 4800);
         this.recordChatMessage('peer', 'bubble', txt);
@@ -8304,7 +8317,7 @@ export class DesktopVisitManager {
       const pieceTitle =
         typeof msg.pieceTitle === 'string' && msg.pieceTitle.trim()
           ? msg.pieceTitle.trim()
-          : (builtinMeta?.title ?? '4K 钢琴合弹');
+          : (builtinMeta?.title ?? tx('4K 钢琴合弹'));
       const lanesRaw = Number(msg.lanes ?? 4);
       const lanes: 2 | 4 | 6 = lanesRaw === 2 || lanesRaw === 6 ? lanesRaw : 4;
       const diffRaw = String(msg.difficulty ?? 'easy');
@@ -8329,9 +8342,9 @@ export class DesktopVisitManager {
         document.body.classList.remove('visit-knock-priority');
         this.knockCardEl.classList.add('hidden');
         this.syncMainPriorityOnTop();
-        this.lastNotice = `🎹 ${peerName} 取消了弹琴邀请`;
+        this.lastNotice = tx('🎹 {0} 取消了弹琴邀请', peerName);
         this.lastNoticeKind = 'info';
-        this.showHostBubble(`🎹 ${peerName} 取消了弹琴邀请`, 3000);
+        this.showHostBubble(tx('🎹 {0} 取消了弹琴邀请', peerName), 3000);
         this.host.requestLayoutRefresh();
         this.onStageLayoutUpdated();
         this.broadcastState();
@@ -8350,14 +8363,14 @@ export class DesktopVisitManager {
           this.lastOutgoingPianoInviteTitle ||
           '';
         const declineMsg = declinedTitle
-          ? `😅 ${displayPeer} 婉拒了《${declinedTitle}》合奏邀请`
-          : `😅 ${displayPeer} 婉拒了钢琴合奏邀请`;
+          ? tx('😅 {0} 婉拒了《{1}》合奏邀请', displayPeer, declinedTitle)
+          : tx('😅 {0} 婉拒了钢琴合奏邀请', displayPeer);
         this.lastNotice = declineMsg;
         this.lastNoticeKind = 'warn';
         catAudio.playAgentNotice('waiting');
         this.showHostBubble(declineMsg, 4600);
         if (this.usesIndependentGuestWindow()) {
-          this.emitGuestWindowFx({ kind: 'bubble', text: '😅 稍后再一起合奏喵~', ms: 3200 });
+          this.emitGuestWindowFx({ kind: 'bubble', text: tx('😅 稍后再一起合奏喵~'), ms: 3200 });
         }
         this.broadcastState();
         return;
@@ -8386,7 +8399,7 @@ export class DesktopVisitManager {
         this.host.onReceivedTransientCustomPiece(reSyncPiece);
         sendCustomPieceInChunks((p) => this.client.sendRelay(p), reSyncPiece);
       }
-      this.showHostBubble(`🎉 ${displayPeer} 接受邀请！马上同步开弹 🎹`, 2200);
+      this.showHostBubble(tx('🎉 {0} 接受邀请！马上同步开弹 🎹', displayPeer), 2200);
       this.host.onRequestOpenPianoCoop({
         peer: this.room.peer,
         role: this.room.role,
@@ -8418,9 +8431,9 @@ export class DesktopVisitManager {
         document.body.classList.remove('visit-knock-priority');
         this.knockCardEl.classList.add('hidden');
         this.syncMainPriorityOnTop();
-        this.lastNotice = `${emoji} ${peerName} 取消了邀请`;
+        this.lastNotice = tx('{0} {1} 取消了邀请', emoji, peerName);
         this.lastNoticeKind = 'info';
-        this.showHostBubble(`${emoji} ${peerName} 取消了邀请`, 3000);
+        this.showHostBubble(tx('{0} {1} 取消了邀请', emoji, peerName), 3000);
         this.host.requestLayoutRefresh();
         this.onStageLayoutUpdated();
         this.broadcastState();
@@ -8431,25 +8444,25 @@ export class DesktopVisitManager {
       if (!this.room) return;
       const displayPeer = this.getPeerDisplayName();
       const game: VisitCoopGameId = msg.game === 'cafe' ? 'cafe' : 'fishing';
-      const label = game === 'cafe' ? '双猫咖啡厅' : '双猫钓鱼';
+      const label = game === 'cafe' ? tx('双猫咖啡厅') : tx('双猫钓鱼');
       const emoji = game === 'cafe' ? '☕' : '🎣';
       if (!msg.accept) {
         if (this.outgoingInvite?.kind === game) {
           this.clearOutgoingInvite(false);
         }
-        const declineMsg = `😅 ${displayPeer} 婉拒了${label}邀请`;
+        const declineMsg = tx('😅 {0} 婉拒了{1}邀请', displayPeer, label);
         this.lastNotice = declineMsg;
         this.lastNoticeKind = 'warn';
         catAudio.playAgentNotice('waiting');
         this.showHostBubble(declineMsg, 4600);
         if (this.usesIndependentGuestWindow()) {
-          this.emitGuestWindowFx({ kind: 'bubble', text: `😅 稍后再一起玩${label}喵~`, ms: 3200 });
+          this.emitGuestWindowFx({ kind: 'bubble', text: tx('😅 稍后再一起玩{0}喵~', label), ms: 3200 });
         }
         this.broadcastState();
         return;
       }
       this.clearOutgoingInvite(false);
-      this.showHostBubble(`🎉 ${displayPeer} 接受邀请！马上开启${emoji} ${label}`, 2400);
+      this.showHostBubble(tx('🎉 {0} 接受邀请！马上开启{1} {2}', displayPeer, emoji, label), 2400);
       this.launchCoopGameWindow(game);
       return;
     }
@@ -8460,7 +8473,7 @@ export class DesktopVisitManager {
       this.host.onRemoteCoopMessage?.(msg);
       if (t === 'v_fish_exit' || t === 'v_cafe_exit') {
         const exitedGame: VisitCoopGameId = t === 'v_cafe_exit' ? 'cafe' : 'fishing';
-        const label = exitedGame === 'cafe' ? '双猫咖啡厅' : '双猫钓鱼';
+        const label = exitedGame === 'cafe' ? tx('双猫咖啡厅') : tx('双猫钓鱼');
         if (this.pendingGameInvite?.game === exitedGame) {
           this.pendingGameInvite = null;
           document.body.classList.remove('visit-knock-priority');
@@ -8475,7 +8488,7 @@ export class DesktopVisitManager {
             this.coopRemoteExitFailsafeTimer = null;
             if (this.host.getActiveCoopGame?.() === exitedGame) {
               this.host.onCloseCoopGame?.(true);
-              this.showHostBubble(`👋 ${this.getPeerDisplayName()} 已退出${label}回到桌面`, 2600);
+              this.showHostBubble(tx('👋 {0} 已退出{1}回到桌面', this.getPeerDisplayName(), label), 2600);
             }
           }, 1250);
         }
@@ -8493,7 +8506,7 @@ export class DesktopVisitManager {
           this.outgoingInvite?.kind === 'plugin' && (!pid || this.outgoingInvite.pluginId === pid)
             ? this.outgoingInvite
             : null;
-        const title = matchingOutgoing?.title?.trim() || pid || '联机技能';
+        const title = matchingOutgoing?.title?.trim() || pid || tx('联机技能');
         if (!pid || this.outgoingPluginInvite?.id === pid) {
           this.outgoingPluginInvite = null;
         }
@@ -8504,7 +8517,7 @@ export class DesktopVisitManager {
         if (accept) {
           if (pid && this.host.isTauri) {
             this.autoJoinedPlugin = { id: pid, at: Date.now() };
-            const acceptMsg = `🎉 ${displayPeer} 接受了《${title}》，正在打开联机窗口…`;
+            const acceptMsg = tx('🎉 {0} 接受了《{1}》，正在打开联机窗口…', displayPeer, title);
             this.lastNotice = acceptMsg;
             this.lastNoticeKind = 'ok';
             this.showHostBubble(acceptMsg, 2600);
@@ -8513,11 +8526,11 @@ export class DesktopVisitManager {
               if (this.autoJoinedPlugin?.id === pid) {
                 this.autoJoinedPlugin = null;
               }
-              this.showHostBubble(`⚠️ 打开《${title}》失败：${String(err || '')}`, 3600);
+              this.showHostBubble(tx('⚠️ 打开《{0}》失败：{1}', title, String(err || '')), 3600);
             });
           }
         } else {
-          const declineMsg = `😅 ${displayPeer} 暂时婉拒了《${title}》邀请`;
+          const declineMsg = tx('😅 {0} 暂时婉拒了《{1}》邀请', displayPeer, title);
           this.lastNotice = declineMsg;
           this.lastNoticeKind = 'warn';
           catAudio.playAgentNotice('waiting');
@@ -8534,7 +8547,7 @@ export class DesktopVisitManager {
           document.body.classList.remove('visit-knock-priority');
           this.knockCardEl.classList.add('hidden');
           this.syncMainPriorityOnTop();
-          this.showHostBubble(`🎮 ${peerName} 取消了《${name}》邀请`, 2800);
+          this.showHostBubble(tx('🎮 {0} 取消了《{1}》邀请', peerName, name), 2800);
           this.host.requestLayoutRefresh();
           this.onStageLayoutUpdated();
           this.broadcastState();
@@ -8969,9 +8982,9 @@ export class DesktopVisitManager {
       if (!this.outgoingKnock || this.outgoingKnock.targetUid !== targetUid) return;
       const who = targetNick || this.outgoingKnock.targetNick || targetUid;
       this.clearOutgoingKnock();
-      this.lastNotice = `⌛ ${who} 暂时没有回应（可能正在忙），可点右侧再敲一次`;
+      this.lastNotice = tx('⌛ {0} 暂时没有回应（可能正在忙），可点右侧再敲一次', who);
       this.lastNoticeKind = 'warn';
-      this.showHostBubble(`⌛ ${who} 暂时没开门，稍后再敲~`, 3400);
+      this.showHostBubble(tx('⌛ {0} 暂时没开门，稍后再敲~', who), 3400);
       this.syncConnectionLifecycle();
       this.broadcastState();
     }, 22_000);

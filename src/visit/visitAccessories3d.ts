@@ -16,6 +16,7 @@ import {
   type PlazaAdoptPackage,
 } from '../wardrobeTypes';
 import type { VisitCatAppearance } from './visitTypes';
+import { tx } from '../sourceText';
 
 const PART_IDS_3D: readonly CatPart2DId[] = [
   'ears',
@@ -554,7 +555,7 @@ export class VisitAppearance3DController {
 
     eng.setCatSkin(initialDisplaySkin);
     eng.setCollar(hideCollarStrap ? 'none' : (app.collar ?? opts.fallbackCollar ?? 'none'));
-    const fallbackName = (opts.fallbackNick || app.skin.name || '小猫').slice(0, 8);
+    const fallbackName = (opts.fallbackNick || app.skin.name || tx('小猫')).slice(0, 8);
     if (hideNameTag) {
       eng.setNameTag({ enabled: false, name: '' });
     } else {

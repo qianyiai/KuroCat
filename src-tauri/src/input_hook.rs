@@ -5529,73 +5529,123 @@ pub mod macos_hook {
 
     pub fn show_macos_diagnostics_dialog() {
         std::thread::spawn(|| {
+            let ko = crate::i18n::effective_locale(&crate::config::load_settings().language) == "ko-KR";
+            let pick = |zh: &'static str, korean: &'static str| if ko { korean } else { zh };
+            let received = |count: String| {
+                if ko {
+                    format!("작동 중 (키 입력 {}회 수신)", count)
+                } else {
+                    format!("运行中（已收 {} 次按键）", count)
+                }
+            };
             let st = get_macos_input_status();
             let ax_txt = if st.accessibility {
-                "已授权"
+                pick("已授权", "허용됨")
             } else {
-                "未生效"
+                pick("未生效", "적용 안 됨")
             };
             let listen_txt = if st.input_monitoring {
-                "已授权"
+                pick("已授权", "허용됨")
             } else {
-                "未生效"
+                pick("未生效", "적용 안 됨")
             };
             let tap_txt = if st.tap_active && st.tap_has_keyboard {
-                format!("运行中（已收 {} 次按键）", st.tap_key_events)
+                received(st.tap_key_events.to_string())
             } else if st.tap_active {
-                "仅鼠标（缺少键盘权限）".to_string()
+                pick("仅鼠标（缺少键盘权限）", "마우스만 (키보드 권한 없음)").to_string()
             } else {
-                "未运行".to_string()
+                pick("未运行", "실행 안 됨").to_string()
             };
             let hid_txt = if st.hid_active {
-                format!(
-                    "运行中（已识别 {} 台键盘，已收 {} 次按键）",
-                    st.hid_device_count, st.hid_key_events
-                )
+                if ko {
+                    format!(
+                        "작동 중 (키보드 {}대 인식, 키 입력 {}회 수신)",
+                        st.hid_device_count, st.hid_key_events
+                    )
+                } else {
+                    format!(
+                        "运行中（已识别 {} 台键盘，已收 {} 次按键）",
+                        st.hid_device_count, st.hid_key_events
+                    )
+                }
             } else {
-                "未运行（需输入监控权限）".to_string()
+                pick("未运行（需输入监控权限）", "실행 안 됨 (입력 모니터링 권한 필요)").to_string()
             };
             let appkit_txt = if st.appkit_active {
-                format!("运行中（已收 {} 次按键）", st.appkit_key_events)
+                received(st.appkit_key_events.to_string())
             } else {
-                "未运行（需辅助功能权限）".to_string()
+                pick("未运行（需辅助功能权限）", "실행 안 됨 (손쉬운 사용 권한 필요)").to_string()
             };
             let secure_txt = if st.secure_input_enabled {
                 match detect_secure_input_owner() {
+                    Some(owner) if ko => format!("잠김 ({}에서 사용 중)", owner),
                     Some(owner) => format!("已锁定（被 {} 占用）", owner),
-                    None => "已锁定（其他应用开启了安全键盘输入）".to_string(),
+                    None => pick(
+                        "已锁定（其他应用开启了安全键盘输入）",
+                        "잠김 (다른 앱이 보안 키보드 입력을 켬)",
+                    )
+                    .to_string(),
                 }
             } else {
-                "未锁定（正常）".to_string()
+                pick("未锁定（正常）", "잠기지 않음 (정상)").to_string()
             };
             let tip = if !st.accessibility || !st.input_monitoring {
-                "若系统设置里开关亮着但这里显示「未生效」，说明更新版本后系统权限缓存过期：请直接点击托盘「重置旧权限并重新授权」，或在系统设置中先点「-」删除旧 KuroCat 再点「+」重新添加，然后完全退出并重开 KuroCat。"
+                pick(
+                    "若系统设置里开关亮着但这里显示「未生效」，说明更新版本后系统权限缓存过期：请直接点击托盘「重置旧权限并重新授权」，或在系统设置中先点「-」删除旧 KuroCat 再点「+」重新添加，然后完全退出并重开 KuroCat。",
+                    "시스템 설정에서 스위치가 켜져 있는데 여기에 '적용 안 됨'으로 나오면, 버전 업데이트 뒤 시스템 권한 캐시가 만료된 것입니다. 메뉴 막대에서 이전 권한 초기화 및 재인증 메뉴를 누르거나, 시스템 설정에서 '-'로 기존 KuroCat을 지우고 '+'로 다시 추가한 뒤 KuroCat을 완전히 종료하고 다시 여세요.",
+                )
             } else if st.secure_input_enabled {
-                "检测到系统当前处于「安全键盘输入」锁定状态，macOS 会临时拦截所有全局键盘监听（常见于终端菜单开启了「安全键盘输入」、密码管理器或网银控件）。关闭对应应用或取消勾选后即可立即恢复。"
+                pick(
+                    "检测到系统当前处于「安全键盘输入」锁定状态，macOS 会临时拦截所有全局键盘监听（常见于终端菜单开启了「安全键盘输入」、密码管理器或网银控件）。关闭对应应用或取消勾选后即可立即恢复。",
+                    "지금 macOS가 '보안 키보드 입력' 잠금 상태라 모든 전역 키보드 감지를 잠시 막고 있습니다. 터미널 메뉴의 '보안 키보드 입력', 비밀번호 관리자, 인터넷 뱅킹 프로그램 때문인 경우가 많습니다. 해당 앱을 닫거나 옵션을 끄면 바로 돌아옵니다.",
+                )
             } else if st.key_events_received == 0 {
-                "权限均已生效！请先随便敲几下键盘测试；若刚刚才打开权限或使用外置蓝牙键盘/Karabiner 仍无响应，请先完全退出 KuroCat（托盘「退出」）再重新打开，以刷新 macOS 15/26 进程级输入监控令牌。"
+                pick(
+                    "权限均已生效！请先随便敲几下键盘测试；若刚刚才打开权限或使用外置蓝牙键盘/Karabiner 仍无响应，请先完全退出 KuroCat（托盘「退出」）再重新打开，以刷新 macOS 15/26 进程级输入监控令牌。",
+                    "권한이 모두 적용됐습니다! 먼저 키보드를 몇 번 눌러 보세요. 방금 권한을 켰거나 외장 블루투스 키보드 / Karabiner를 쓰는데도 반응이 없으면, KuroCat을 완전히 종료(메뉴 막대의 '종료')한 뒤 다시 열어 macOS 15/26의 앱별 입력 모니터링 권한을 새로 고치세요.",
+                )
             } else {
-                "键盘监听工作正常！"
+                pick(
+                    "键盘监听工作正常！",
+                    "키보드 감지가 정상 작동 중입니다!",
+                )
             };
 
-            let msg = format!(
-                "辅助功能权限：{}\n输入监控权限：{}\nCGEventTap 通道：{}\nIOHIDManager 通道：{}\nAppKit 备用通道：{}\n安全键盘输入状态：{}\n累计全局按键：{} 次\n\n{}",
-                ax_txt,
-                listen_txt,
-                tap_txt,
-                hid_txt,
-                appkit_txt,
-                secure_txt,
-                st.key_events_received,
-                tip
-            );
+            let msg = if ko {
+                format!(
+                    "손쉬운 사용 권한: {}\n입력 모니터링 권한: {}\nCGEventTap 채널: {}\nIOHIDManager 채널: {}\nAppKit 예비 채널: {}\n보안 키보드 입력 상태: {}\n누적 전역 키 입력: {}회\n\n{}",
+                    ax_txt,
+                    listen_txt,
+                    tap_txt,
+                    hid_txt,
+                    appkit_txt,
+                    secure_txt,
+                    st.key_events_received,
+                    tip
+                )
+            } else {
+                format!(
+                    "辅助功能权限：{}\n输入监控权限：{}\nCGEventTap 通道：{}\nIOHIDManager 通道：{}\nAppKit 备用通道：{}\n安全键盘输入状态：{}\n累计全局按键：{} 次\n\n{}",
+                    ax_txt,
+                    listen_txt,
+                    tap_txt,
+                    hid_txt,
+                    appkit_txt,
+                    secure_txt,
+                    st.key_events_received,
+                    tip
+                )
+            };
             let escaped = msg
                 .replace('\\', "\\\\")
                 .replace('"', "\\\"")
                 .replace('\n', "\\n");
             let script = format!(
-                "display dialog \"{}\" with title \"KuroCat 键盘监听诊断\" buttons {{\"确定\"}} default button \"确定\"",
-                escaped
+                "display dialog \"{}\" with title \"{}\" buttons {{\"{}\"}} default button \"{}\"",
+                escaped,
+                pick("KuroCat 键盘监听诊断", "KuroCat 키보드 감지 진단"),
+                pick("确定", "확인"),
+                pick("确定", "확인")
             );
             let _ = std::process::Command::new("osascript")
                 .args(["-e", &script])

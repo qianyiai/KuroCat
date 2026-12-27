@@ -70,6 +70,7 @@ import {
 import { KnittingProps3D, WearableSantaHat3D } from './knitting3d';
 import { ScarfKnittingProps3D, WearableChristmasScarf3D } from './christmasScarf3d';
 import type { CrownArtVariant } from './fishing2dCrown';
+import { tx } from './sourceText';
 
 export type CollarColorId = 'none' | 'red' | 'blue' | 'pink' | 'green';
 
@@ -2533,7 +2534,7 @@ export class KuroCatEngine3D {
     renderStyle: '3d',
     skin: {
       id: 'black',
-      name: '小黑猫',
+      get name() { return tx('小黑猫'); },
       furColor: '#141314',
       eyeColorTop: '#d4f044',
     },
@@ -8557,46 +8558,46 @@ export class KuroCatEngine3D {
     const previewActive = this.peekPreviewEdge !== 'none';
     const scruffActive = !previewActive && (this.isDragging || this.elapsed < this.scruffDemoUntil || this.scruffAmt > 0.35);
     const mood = this.privacyMode
-      ? '隐私防偷窥 🙈'
+      ? tx('隐私防偷窥 🙈')
       : previewActive
         ? this.peekVisualEdge === 'left'
-          ? '松手贴左边偷看 👀'
-          : '松手贴右边偷看 👀'
+          ? tx('松手贴左边偷看 👀')
+          : tx('松手贴右边偷看 👀')
         : this.dizzyAmt > 0.15
-          ? '被晃晕啦 😵‍💫'
+          ? tx('被晃晕啦 😵‍💫')
           : scruffActive
-            ? '被拎起后颈皮 🫳'
+            ? tx('被拎起后颈皮 🫳')
           : this.peekAmt > 0.45
           ? this.peekVisualEdge === 'left'
-            ? '左侧贴边偷看 👀'
-            : '右侧贴边偷看 👀'
+            ? tx('左侧贴边偷看 👀')
+            : tx('右侧贴边偷看 👀')
           : this.boopAmt > 0.15
-            ? '戳鼻头斗鸡眼 🤧'
+            ? tx('戳鼻头斗鸡眼 🤧')
             : this.isCross
-              ? '生气飞机耳 💢'
+              ? tx('生气飞机耳 💢')
               : this.tailGlanceAmt > 0.25
-                ? '被戳尾巴警惕 ⚡'
+                ? tx('被戳尾巴警惕 ⚡')
                 : this.chinAmt > 0.25
-                  ? '挠下巴超享受 💛'
+                  ? tx('挠下巴超享受 💛')
                   : this.sleepAmt > 0.5
-                    ? '打瞌睡 Zzz'
+                    ? tx('打瞌睡 Zzz')
                     : this.idleAct?.kind === 'doze'
-                      ? '点头钓鱼犯困 😵‍💫'
+                      ? tx('点头钓鱼犯困 😵‍💫')
                       : this.idleAct?.kind === 'yawn'
-                        ? '打哈欠 🥱'
+                        ? tx('打哈欠 🥱')
                         : this.idleAct?.kind === 'stretch'
-                          ? '伸大懒腰 🐱'
+                          ? tx('伸大懒腰 🐱')
                           : this.idleAct?.kind === 'groom'
-                            ? '舔爪洗脸 🐾'
+                            ? tx('舔爪洗脸 🐾')
                             : this.idleAct?.kind === 'knead'
-                              ? '键盘踩奶 🍞'
+                              ? tx('键盘踩奶 🍞')
                               : this.elapsed < this.curiousUntil
-                                ? '好奇大圆瞳 ✨'
+                                ? tx('好奇大圆瞳 ✨')
                                 : this.petting
-                                  ? '被摸头呼噜中 💛'
+                                  ? tx('被摸头呼噜中 💛')
                                   : this.desk.isGamepadActive() && (this.gpInputLive || this.elapsed - this.lastGamepadInput < 3.5)
-                                    ? '手柄开黑中 🎮'
-                                    : '平静待机 3D 🐾';
+                                    ? tx('手柄开黑中 🎮')
+                                    : tx('平静待机 3D 🐾');
     return {
       mood,
       activeIdle: this.idleAct?.kind ?? null,

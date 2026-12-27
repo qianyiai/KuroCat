@@ -19,6 +19,7 @@ import type {
   Sprite2DSpec,
 } from './wardrobeTypes';
 import type { CatSkinConfig } from './catSkins';
+import { tx } from './sourceText';
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   let bin = '';
@@ -395,7 +396,7 @@ export function normalizeAdoptPackage(raw: unknown, plazaBaseUrl = DEFAULT_PLAZA
   if (!skin || typeof skin !== 'object' || !skin.furColor) return null;
   const meta = (obj.meta && typeof obj.meta === 'object' ? obj.meta : {}) as Record<string, unknown>;
   const shortCode = String(obj.shortCode || meta.shortCode || 'KC-CUSTOM').trim().toUpperCase();
-  const title = String(obj.title || meta.title || skin.name || '导入小猫').trim().slice(0, 32);
+  const title = String(obj.title || meta.title || skin.name || tx('导入小猫')).trim().slice(0, 32);
   const id = String(obj.id || meta.id || skin.id || `plaza-${shortCode.toLowerCase()}`).trim();
   const accessories = (obj.accessories && typeof obj.accessories === 'object'
     ? obj.accessories
@@ -522,7 +523,7 @@ export function normalizeAdoptPackage(raw: unknown, plazaBaseUrl = DEFAULT_PLAZA
     shortCode,
     id,
     title,
-    author: String(obj.author || meta.author || '社区创作者').trim().slice(0, 24),
+    author: String(obj.author || meta.author || tx('社区创作者')).trim().slice(0, 24),
     description: String(obj.description || meta.description || '').trim().slice(0, 160),
     dimensions: dimensions.length > 0 ? dimensions : ['3d', '2d'],
     preferredMode,
@@ -604,7 +605,7 @@ export async function resolveAdoptCode(
   options?: ResolveAdoptCodeOptions,
 ): Promise<{ ok: true; pkg: PlazaAdoptPackage; source: 'offline' | 'plaza' | 'seed' } | { ok: false; error: string }> {
   const text = rawInput.trim();
-  if (!text) return { ok: false, error: '请先粘贴导出码或领养码' };
+  if (!text) return { ok: false, error: tx('请先粘贴导出码或领养码') };
 
   const offline = await decodeOfflineAdoptCode(text);
   if (offline) {
@@ -670,7 +671,7 @@ export async function resolveAdoptCode(
 
   return {
     ok: false,
-    error: `未找到导出码「${code.slice(0, 18)}」。请确认导出码拼写无误，或检查网络连接（${base}）。`,
+    error: tx('未找到导出码「{0}」。请确认导出码拼写无误，或检查网络连接（{1}）。', code.slice(0, 18), base),
   };
 }
 
@@ -743,7 +744,7 @@ const STANDALONE_ACCESSORY_CATALOG: Record<string, StandaloneAccessoryPayload> =
   'KCA-WITCH': {
     slot: 'headTop',
     accessoryId: 'witch-hat',
-    name: '星夜小巫师帽',
+    get name() { return tx('星夜小巫师帽'); },
     color: '#2d214a',
     accent: '#f5c842',
     dimensions: ['3d', '2d'],
@@ -751,7 +752,7 @@ const STANDALONE_ACCESSORY_CATALOG: Record<string, StandaloneAccessoryPayload> =
   'KCA-BERET': {
     slot: 'headTop',
     accessoryId: 'beret',
-    name: '法式奶油贝雷帽',
+    get name() { return tx('法式奶油贝雷帽'); },
     color: '#c44552',
     accent: '#f5d27a',
     dimensions: ['3d', '2d'],
@@ -759,7 +760,7 @@ const STANDALONE_ACCESSORY_CATALOG: Record<string, StandaloneAccessoryPayload> =
   'KCA-SPROUT': {
     slot: 'headTop',
     accessoryId: 'sprout',
-    name: '幸运小发芽',
+    get name() { return tx('幸运小发芽'); },
     color: '#66cc52',
     accent: '#b4f06c',
     dimensions: ['3d', '2d'],
@@ -767,7 +768,7 @@ const STANDALONE_ACCESSORY_CATALOG: Record<string, StandaloneAccessoryPayload> =
   'KCA-HALO': {
     slot: 'headTop',
     accessoryId: 'halo',
-    name: '浮空天使光环',
+    get name() { return tx('浮空天使光环'); },
     color: '#ffe066',
     accent: '#fff6c2',
     dimensions: ['3d'],
@@ -775,7 +776,7 @@ const STANDALONE_ACCESSORY_CATALOG: Record<string, StandaloneAccessoryPayload> =
   'KCA-STRAW': {
     slot: 'headTop',
     accessoryId: 'straw-hat',
-    name: '夏日海风草帽',
+    get name() { return tx('夏日海风草帽'); },
     color: '#e9c87b',
     accent: '#d9483b',
     dimensions: ['3d', '2d'],
@@ -783,7 +784,7 @@ const STANDALONE_ACCESSORY_CATALOG: Record<string, StandaloneAccessoryPayload> =
   'KCA-FISH': {
     slot: 'headTop',
     accessoryId: 'fish-clip',
-    name: '招财小鱼发卡',
+    get name() { return tx('招财小鱼发卡'); },
     color: '#48b8e8',
     accent: '#ffe27a',
     dimensions: ['2d'],
@@ -791,7 +792,7 @@ const STANDALONE_ACCESSORY_CATALOG: Record<string, StandaloneAccessoryPayload> =
   'KCA-CHEF': {
     slot: 'headTop',
     accessoryId: 'chef-hat',
-    name: '小主厨高帽',
+    get name() { return tx('小主厨高帽'); },
     color: '#f8f9fc',
     accent: '#e2e6f0',
     dimensions: ['3d', '2d'],
@@ -799,7 +800,7 @@ const STANDALONE_ACCESSORY_CATALOG: Record<string, StandaloneAccessoryPayload> =
   'KCA-BUCKET': {
     slot: 'headTop',
     accessoryId: 'bucket-hat',
-    name: '软萌奶酪渔夫帽',
+    get name() { return tx('软萌奶酪渔夫帽'); },
     color: '#f0d89c',
     accent: '#c45b47',
     dimensions: ['3d', '2d'],
@@ -807,7 +808,7 @@ const STANDALONE_ACCESSORY_CATALOG: Record<string, StandaloneAccessoryPayload> =
   'KCA-SHADES': {
     slot: 'face',
     accessoryId: 'pixel-shades',
-    name: '大佬像素黑超墨镜',
+    get name() { return tx('大佬像素黑超墨镜'); },
     color: '#111218',
     accent: '#ffffff',
     dimensions: ['3d', '2d'],
@@ -815,7 +816,7 @@ const STANDALONE_ACCESSORY_CATALOG: Record<string, StandaloneAccessoryPayload> =
   'KCA-GLASSES': {
     slot: 'face',
     accessoryId: 'round-glasses',
-    name: '学霸金丝圆框眼镜',
+    get name() { return tx('学霸金丝圆框眼镜'); },
     color: '#e6be5a',
     accent: '#9fdcff',
     dimensions: ['3d', '2d'],
@@ -823,7 +824,7 @@ const STANDALONE_ACCESSORY_CATALOG: Record<string, StandaloneAccessoryPayload> =
   'KCA-BLUSH': {
     slot: 'face',
     accessoryId: 'heart-blush',
-    name: '星光爱心腮红贴',
+    get name() { return tx('星光爱心腮红贴'); },
     color: '#ff7fa8',
     accent: '#ffe27a',
     dimensions: ['2d'],
@@ -831,7 +832,7 @@ const STANDALONE_ACCESSORY_CATALOG: Record<string, StandaloneAccessoryPayload> =
   'KCA-BOWTIE': {
     slot: 'neck',
     accessoryId: 'red-bowtie',
-    name: '绅士丝绒蝴蝶领结',
+    get name() { return tx('绅士丝绒蝴蝶领结'); },
     color: '#d93b48',
     accent: '#f5c842',
     dimensions: ['3d', '2d'],
@@ -866,10 +867,10 @@ export function resolveAccessoryCode(
       const slot = parsed.slot;
       const accessoryId = (parsed.accessoryId || parsed.id || '').trim();
       if (slot !== 'headTop' && slot !== 'face' && slot !== 'neck' && slot !== 'headset') {
-        return { ok: false, error: '饰品码槽位无效' };
+        return { ok: false, error: tx('饰品码槽位无效') };
       }
       if (!accessoryId) {
-        return { ok: false, error: '饰品码缺少饰品 ID' };
+        return { ok: false, error: tx('饰品码缺少饰品 ID') };
       }
       const baseMeta = STANDALONE_ACCESSORY_BY_ID[accessoryId];
       const dims = Array.isArray(parsed.dimensions)
@@ -888,7 +889,7 @@ export function resolveAccessoryCode(
         },
       };
     } catch {
-      return { ok: false, error: 'KCA1 饰品码解析失败，请确认已完整复制' };
+      return { ok: false, error: tx('KCA1 饰品码解析失败，请确认已完整复制') };
     }
   }
 
@@ -901,7 +902,7 @@ export function resolveAccessoryCode(
     if (byId) return { ok: true, payload: { ...byId, dimensions: [...byId.dimensions] } };
     return {
       ok: false,
-      error: `未识别的饰品码「${upper.slice(0, 18)}」，请在皮肤广场饰品库复制最新饰品码`,
+      error: tx('未识别的饰品码「{0}」，请在皮肤广场饰品库复制最新饰品码', upper.slice(0, 18)),
     };
   }
 
@@ -1113,11 +1114,11 @@ export async function resolveAccessoryCodeAsync(
   if (sawNetworkError) {
     return {
       ok: false,
-      error: `无法连接皮肤广场拉取饰品「${upper.slice(0, 18)}」，请检查网络后重试`,
+      error: tx('无法连接皮肤广场拉取饰品「{0}」，请检查网络后重试', upper.slice(0, 18)),
     };
   }
   return {
     ok: false,
-    error: `未找到饰品码「${upper.slice(0, 18)}」，请确认已在皮肤广场饰品库复制最新饰品码`,
+    error: tx('未找到饰品码「{0}」，请确认已在皮肤广场饰品库复制最新饰品码', upper.slice(0, 18)),
   };
 }

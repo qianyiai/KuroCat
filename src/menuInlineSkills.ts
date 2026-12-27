@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
 import { getActiveLocale, onLocaleChange, t } from './i18n';
+import { tx, txMsg } from './sourceText';
 import { CAT_PIANO_SKILL_ID, getCatPianoTileSubText } from './piano/catPianoSkillMeta';
 import {
   isSkillPinnedToDock,
@@ -301,7 +302,7 @@ function getVisitSoloLockSubText(): string {
   const loc = getActiveLocale();
   if (loc === 'zh-TW') return '聯機中 · 請用「✨ 互動」雙人同玩';
   if (loc.toLowerCase().startsWith('zh')) return '联机中 · 请用「✨ 互动」双人同玩';
-  return 'In Visit · Use Co-op';
+  return tx('In Visit · Use Co-op');
 }
 
 function getVisitSoloLockNoticeText(): string {
@@ -312,7 +313,7 @@ function getVisitSoloLockNoticeText(): string {
   if (loc.toLowerCase().startsWith('zh')) {
     return '🐾 串门联机中暂不可进入单人玩法，请点击小猫下方「✨ 互动」发起双人同玩~';
   }
-  return '🐾 Solo games are paused during a visit. Tap "✨ Interact" under your cat for Co-op!';
+  return tx('🐾 Solo games are paused during a visit. Tap "✨ Interact" under your cat for Co-op!');
 }
 
 export function notifyInlineSkillsCafeState(): void {
@@ -584,7 +585,7 @@ function renderSkillsList(force = false): void {
   const isZhLocale = getActiveLocale().toLowerCase().startsWith('zh');
   const hasCoopUpdate = coopSkills.some((s) => Boolean(skillUpdatesMap.get(s.id)?.hasUpdate));
   if (coopLabelEl) {
-    coopLabelEl.textContent = isZhLocale ? '🎮 联机技能' : '🎮 Co-op Skills';
+    coopLabelEl.textContent = isZhLocale ? '🎮 联机技能' : tx('🎮 Co-op Skills');
   }
   if (coopCountEl) {
     coopCountEl.textContent = String(coopSkills.length);
@@ -599,27 +600,27 @@ function renderSkillsList(force = false): void {
     coopAccordionBtn.title = coopExpandedNow
       ? isZhLocale
         ? '收起已安装的联机技能列表'
-        : 'Collapse installed co-op skills'
+        : tx('Collapse installed co-op skills')
       : visitMultiplayerActive
         ? isZhLocale
           ? '展开向当前串门猫友发起同玩邀请'
-          : 'Expand to invite your visitor'
+          : tx('Expand to invite your visitor')
         : isZhLocale
           ? '展开单人练手、盲盒显示设置与技能管理'
-          : 'Expand for solo practice, blind-box toggle & management';
+          : tx('Expand for solo practice, blind-box toggle & management');
   }
   if (coopAccordionCueEl) {
     coopAccordionCueEl.textContent = coopExpandedNow
       ? isZhLocale
         ? '收起'
-        : 'Hide'
+        : tx('Hide')
       : visitMultiplayerActive
         ? isZhLocale
           ? '邀请同玩'
-          : 'Invite'
+          : tx('Invite')
         : isZhLocale
           ? '练手 / 管理'
-          : 'Manage';
+          : tx('Manage');
   }
   if (coopSectionEl) {
     coopSectionEl.classList.toggle('hidden', coopSkills.length === 0);
@@ -757,10 +758,10 @@ function renderSkillsList(force = false): void {
       dockMeta.className = 'inline-skill-drawer-meta';
       const dockLabel = document.createElement('span');
       dockLabel.className = 'setting-label';
-      dockLabel.textContent = zh ? '贴猫铭牌常驻' : 'Pin Skill Dock';
+      dockLabel.textContent = zh ? '贴猫铭牌常驻' : tx('Pin Skill Dock');
       const dockHint = document.createElement('span');
       dockHint.className = 'inline-skill-code-tag';
-      dockHint.textContent = zh ? '可直接按住拖动改位置，自动防遮挡' : 'Drag dock directly · auto-avoids bubbles';
+      dockHint.textContent = zh ? '可直接按住拖动改位置，自动防遮挡' : tx('Drag dock directly · auto-avoids bubbles');
       dockMeta.append(dockLabel, dockHint);
 
       const dockToggleBtn = document.createElement('button');
@@ -768,7 +769,7 @@ function renderSkillsList(force = false): void {
       dockToggleBtn.className = 'inline-switch-btn inline-skill-toggle' + (pinned ? ' is-on' : '');
       dockToggleBtn.setAttribute('role', 'switch');
       dockToggleBtn.setAttribute('aria-checked', pinned ? 'true' : 'false');
-      dockToggleBtn.title = zh ? '常驻实时状态铭牌（支持拖动改位置）' : 'Show live Skill Dock (draggable)';
+      dockToggleBtn.title = zh ? '常驻实时状态铭牌（支持拖动改位置）' : tx('Show live Skill Dock (draggable)');
       dockToggleBtn.innerHTML =
         '<span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>';
       dockToggleBtn.addEventListener('click', (ev) => {
@@ -796,8 +797,8 @@ function renderSkillsList(force = false): void {
             ? '铭牌位置（自定义）'
             : '铭牌默认位置'
           : curPlace.mode === 'custom'
-            ? 'Dock Pos (Custom)'
-            : 'Dock Position';
+            ? tx('Dock Pos (Custom)')
+            : tx('Dock Position');
 
         const pills = document.createElement('div');
         pills.className = 'kb-pills';
@@ -814,7 +815,7 @@ function renderSkillsList(force = false): void {
         const btnBottom = document.createElement('button');
         btnBottom.type = 'button';
         btnBottom.className = 'kb-pill' + (curPlace.mode === 'bottom' ? ' active' : '');
-        btnBottom.textContent = zh ? '下方' : 'Bottom';
+        btnBottom.textContent = zh ? '下方' : tx('Bottom');
         btnBottom.addEventListener('click', (ev) => {
           ev.stopPropagation();
           applyPos({ mode: 'bottom', rx: 0.5, ry: 0.94 });
@@ -823,7 +824,7 @@ function renderSkillsList(force = false): void {
         const btnTop = document.createElement('button');
         btnTop.type = 'button';
         btnTop.className = 'kb-pill' + (curPlace.mode === 'top' ? ' active' : '');
-        btnTop.textContent = zh ? '上方' : 'Top';
+        btnTop.textContent = zh ? '上方' : tx('Top');
         btnTop.addEventListener('click', (ev) => {
           ev.stopPropagation();
           applyPos({ mode: 'top', rx: 0.5, ry: 0.12 });
@@ -847,15 +848,15 @@ function renderSkillsList(force = false): void {
       bbMeta.className = 'inline-skill-drawer-meta';
       const bbLabel = document.createElement('span');
       bbLabel.className = 'setting-label';
-      bbLabel.textContent = zh ? '📌 显示在盲盒' : '📌 Show in Blind-Box';
+      bbLabel.textContent = zh ? '📌 显示在盲盒' : tx('📌 Show in Blind-Box');
       const bbHint = document.createElement('span');
       bbHint.className = 'inline-skill-code-tag';
       if (!skill.enabled) {
-        bbHint.textContent = zh ? '启用后自动出现在上方盲盒匹配' : 'Enable skill to show in Match';
+        bbHint.textContent = zh ? '启用后自动出现在上方盲盒匹配' : tx('Enable skill to show in Match');
       } else if (shownInBlindbox) {
-        bbHint.textContent = zh ? '已放入上方盲盒面板，支持一键匹配' : 'Shown in Blind-Box match grid';
+        bbHint.textContent = zh ? '已放入上方盲盒面板，支持一键匹配' : tx('Shown in Blind-Box match grid');
       } else {
-        bbHint.textContent = zh ? '已隐藏 · 仍可单人练手或邀好友玩' : 'Hidden · Solo & Friends still work';
+        bbHint.textContent = zh ? '已隐藏 · 仍可单人练手或邀好友玩' : tx('Hidden · Solo & Friends still work');
       }
       bbMeta.append(bbLabel, bbHint);
 
@@ -869,8 +870,8 @@ function renderSkillsList(force = false): void {
           ? '从上方盲盒匹配面板隐藏'
           : '显示在上方盲盒匹配面板'
         : shownInBlindbox
-          ? 'Hide from Blind-Box match grid'
-          : 'Show in Blind-Box match grid';
+          ? tx('Hide from Blind-Box match grid')
+          : tx('Show in Blind-Box match grid');
       bbToggleBtn.innerHTML =
         '<span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>';
       bbToggleBtn.addEventListener('click', (ev) => {
@@ -891,7 +892,7 @@ function renderSkillsList(force = false): void {
           orderLabel.className = 'setting-label';
           orderLabel.textContent = zh
             ? `盲盒顺序 · 第 ${slotIdx + 1}/${pinnedPublicCoopSkills.length} 位`
-            : `Match Slot · #${slotIdx + 1}/${pinnedPublicCoopSkills.length}`;
+            : tx('Match Slot · #{0}/{1}', slotIdx + 1, pinnedPublicCoopSkills.length);
 
           const orderBtns = document.createElement('div');
           orderBtns.className = 'visit-coop-order-btns';
@@ -899,7 +900,7 @@ function renderSkillsList(force = false): void {
           const upBtn = document.createElement('button');
           upBtn.type = 'button';
           upBtn.className = 'visit-coop-order-btn';
-          upBtn.textContent = zh ? '↑ 前移' : '↑ Up';
+          upBtn.textContent = zh ? '↑ 前移' : tx('↑ Up');
           upBtn.disabled = slotIdx === 0;
           upBtn.addEventListener('click', (ev) => {
             ev.stopPropagation();
@@ -910,7 +911,7 @@ function renderSkillsList(force = false): void {
           const downBtn = document.createElement('button');
           downBtn.type = 'button';
           downBtn.className = 'visit-coop-order-btn';
-          downBtn.textContent = zh ? '↓ 后移' : '↓ Down';
+          downBtn.textContent = zh ? '↓ 后移' : tx('↓ Down');
           downBtn.disabled = slotIdx >= pinnedPublicCoopSkills.length - 1;
           downBtn.addEventListener('click', (ev) => {
             ev.stopPropagation();
@@ -938,10 +939,10 @@ function renderSkillsList(force = false): void {
       ? visitMultiplayerActive && skill.enabled
         ? drawerZh
           ? '邀请同玩'
-          : 'Invite'
+          : tx('Invite')
         : drawerZh
           ? '单人练手'
-          : 'Solo'
+          : tx('Solo')
       : t('menu.skill_open_btn');
     openBtn.innerHTML =
       `<span>${openLabel}</span>` +
@@ -960,7 +961,7 @@ function renderSkillsList(force = false): void {
     delBtn.type = 'button';
     delBtn.className = 'inline-skill-drawer-del-btn' + (isConfirming ? ' is-confirm' : '');
     delBtn.title = t('menu.skill_uninstall_title');
-    const confirmLabel = getActiveLocale().toLowerCase().startsWith('zh') ? '确认删除?' : 'Confirm?';
+    const confirmLabel = getActiveLocale().toLowerCase().startsWith('zh') ? '确认删除?' : tx('Confirm?');
     delBtn.innerHTML = isConfirming
       ? `<span>${confirmLabel}</span>`
       : `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg><span>${t('menu.skill_uninstall_title')}</span>`;
@@ -1009,10 +1010,10 @@ function renderSkillsList(force = false): void {
       dualBtn.type = 'button';
       dualBtn.className = 'inline-skill-drawer-open-btn';
       const zh = getActiveLocale().toLowerCase().startsWith('zh');
-      dualBtn.textContent = zh ? '双开测试' : 'Dual Test';
+      dualBtn.textContent = zh ? '双开测试' : tx('Dual Test');
       dualBtn.title = zh
         ? '同进程双开 Host + Guest 窗口模拟联机'
-        : 'Open Host + Guest dual loopback windows';
+        : tx('Open Host + Guest dual loopback windows');
       dualBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
         if (!host?.isTauri()) return;
@@ -1118,7 +1119,7 @@ function renderSkillsList(force = false): void {
         mainBtn.title = visitLockedNow
           ? getVisitSoloLockNoticeText()
           : isCoopGrid && visitMultiplayerActive
-            ? '点击向当前串门好友发出联机邀请'
+            ? tx('点击向当前串门好友发出联机邀请')
             : isCatCafe
               ? cafeActiveNow
                 ? t('menu.skill_cafe_exit_title')
@@ -1147,11 +1148,11 @@ function renderSkillsList(force = false): void {
           isCatCafe && cafeActiveNow
             ? getActiveLocale().toLowerCase().startsWith('zh')
               ? '退出咖啡厅'
-              : 'Exit Café'
+              : tx('Exit Café')
             : isCatPiano && pianoActiveNow
               ? getActiveLocale().toLowerCase().startsWith('zh')
                 ? '退出钢琴厅'
-                : 'Exit Piano'
+                : tx('Exit Piano')
               : pickLocalizedText(skill.name, skill.code);
 
         const subEl = document.createElement('span');
@@ -1161,18 +1162,18 @@ function renderSkillsList(force = false): void {
           const cups = host?.getCafeTodayCups?.() ?? 0;
           const isZh = getActiveLocale().toLowerCase().startsWith('zh');
           if (nonCatBlocked) {
-            subEl.textContent = isZh ? '暂不支持当前角色' : 'Character unsupported';
+            subEl.textContent = isZh ? '暂不支持当前角色' : tx('Character unsupported');
           } else if (!skill.enabled) {
             subEl.textContent = t('menu.skill_sub_paused');
           } else if (cafeActiveNow) {
-            subEl.textContent = isZh ? `营业中 · 今日 ${cups} 杯` : `Brewing · ${cups} cups`;
+            subEl.textContent = isZh ? `营业中 · 今日 ${cups} 杯` : tx('Brewing · {0} cups', cups);
           } else if (visitLockedNow) {
             subEl.textContent = getVisitSoloLockSubText();
             subEl.title = getVisitSoloLockNoticeText();
           } else if (cups > 0) {
-            subEl.textContent = isZh ? `今日 ${cups} 杯 · 进吧台` : `${cups} cups · Open`;
+            subEl.textContent = isZh ? `今日 ${cups} 杯 · 进吧台` : tx('{0} cups · Open', cups);
           } else {
-            subEl.textContent = isZh ? '3D 手冲拉花吧台' : '3D Barista Counter';
+            subEl.textContent = isZh ? '3D 手冲拉花吧台' : tx('3D Barista Counter');
           }
         } else if (isCatPiano) {
           const loc = getActiveLocale();
@@ -1200,33 +1201,33 @@ function renderSkillsList(force = false): void {
           const zh = getActiveLocale().toLowerCase().startsWith('zh');
           if (skill.id.startsWith('dev:')) {
             subEl.textContent = isCoopGrid && visitMultiplayerActive
-              ? (zh ? '🛠️ 串门中 · 点此邀请' : '🛠️ Click to Invite')
-              : (zh ? '🛠️ DEV 本地调试' : '🛠️ DEV Local');
+              ? (zh ? '🛠️ 串门中 · 点此邀请' : tx('🛠️ Click to Invite'))
+              : (zh ? '🛠️ DEV 本地调试' : tx('🛠️ DEV Local'));
           } else if (isCoopGrid) {
             const liveRooms = coopLiveRoomsById[skill.id] || 0;
             if (liveRooms > 0) {
               if (visitMultiplayerActive) {
                 subEl.textContent = zh
                   ? `🟢 ${liveRooms} 房热玩 · 点此邀请`
-                  : `🟢 ${liveRooms} live · Invite`;
+                  : tx('🟢 {0} live · Invite', liveRooms);
               } else if (isCoopSkillShownInBlindbox(skill.id)) {
                 subEl.textContent = zh
                   ? `🟢 ${liveRooms} 房热玩 · 盲盒已钉`
-                  : `🟢 ${liveRooms} live · Match`;
+                  : tx('🟢 {0} live · Match', liveRooms);
               } else {
                 subEl.textContent = zh
                   ? `🟢 ${liveRooms} 房热玩 · 点此练手`
-                  : `🟢 ${liveRooms} live · Solo`;
+                  : tx('🟢 {0} live · Solo', liveRooms);
               }
             } else if (visitMultiplayerActive) {
-              subEl.textContent = zh ? '🎮 串门中 · 点此邀请' : '🎮 Click to Invite';
+              subEl.textContent = zh ? '🎮 串门中 · 点此邀请' : tx('🎮 Click to Invite');
             } else if (isCoopSkillShownInBlindbox(skill.id)) {
-              subEl.textContent = zh ? '📌 已在盲盒 · 点此练手' : '📌 In Blind-Box · Solo';
+              subEl.textContent = zh ? '📌 已在盲盒 · 点此练手' : tx('📌 In Blind-Box · Solo');
             } else {
-              subEl.textContent = zh ? '未放盲盒 · 点此练手' : 'Hidden in Match · Solo';
+              subEl.textContent = zh ? '未放盲盒 · 点此练手' : tx('Hidden in Match · Solo');
             }
           } else if (skill.permissions.includes('pet.stage') || skill.permissions.includes('pet.pose')) {
-            subEl.textContent = zh ? '🎮 桌面互动玩具' : '🎮 Desktop Toy';
+            subEl.textContent = zh ? '🎮 桌面互动玩具' : tx('🎮 Desktop Toy');
           } else {
             subEl.textContent = t('menu.skill_sub_active');
           }
@@ -1302,7 +1303,7 @@ export async function checkInlineSkillUpdates(force = false, silent = false): Pr
     }
   } catch (err) {
     if (!silent) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = txMsg(err instanceof Error ? err.message : String(err));
       setStatus(msg || t('menu.skill_check_failed'), 'err', 3200);
     }
   } finally {
@@ -1329,7 +1330,7 @@ async function updateSingleSkill(skillId: string): Promise<void> {
       2600,
     );
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = txMsg(err instanceof Error ? err.message : String(err));
     setStatus(t('menu.skill_update_failed', { err: msg }), 'err', 3600);
   } finally {
     updatingSkillIds.delete(skillId);
@@ -1364,7 +1365,7 @@ async function updateAllCompatibleSkills(): Promise<void> {
       setStatus(t('menu.skill_check_uptodate'), 'info', 2200);
     }
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = txMsg(err instanceof Error ? err.message : String(err));
     setStatus(t('menu.skill_update_failed', { err: msg }), 'err', 3600);
   } finally {
     updatingAll = false;
@@ -1441,7 +1442,7 @@ export async function installSkillCodeFromInput(
       if (codeInputEl) codeInputEl.value = '';
       if (coopCodeInputEl) coopCodeInputEl.value = '';
       const skillName = pickLocalizedText(meta?.name, meta?.id || code);
-      setStatus(`🛠️ 已加载本地开发技能：${skillName} (${meta.id})`, 'ok', 2800, isCoop ? 'coop' : 'interact');
+      setStatus(tx('🛠️ 已加载本地开发技能：{0} ({1})', skillName, meta.id), 'ok', 2800, isCoop ? 'coop' : 'interact');
       void invoke('skills_open_window', { id: meta.id }).catch(() => {});
       return;
     }
@@ -1485,7 +1486,7 @@ export async function installSkillCodeFromInput(
       host?.onLayoutChanged?.();
     }, 1800);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = txMsg(err instanceof Error ? err.message : String(err));
     setStatus(msg || t('menu.skill_install_failed'), 'err', 0, source);
   } finally {
     installing = false;

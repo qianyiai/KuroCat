@@ -1,3 +1,4 @@
+import { tx } from './sourceText.ts';
 export interface CatSpot {
   part: 'head' | 'body' | 'leftArm' | 'rightArm';
   x: number;
@@ -448,7 +449,7 @@ export function supportsAnyPlazaAccessories(breedId: string | null | undefined):
 export const DEFAULT_BUILTIN_CATS: CatSkinConfig[] = [
   {
     id: 'black',
-    name: '小黑猫',
+    get name() { return tx('小黑猫'); },
     emoji: '🐈‍⬛',
     builtin: true,
     furColor: '#141314',
@@ -458,7 +459,7 @@ export const DEFAULT_BUILTIN_CATS: CatSkinConfig[] = [
   },
   {
     id: 'ragdoll',
-    name: '布偶猫',
+    get name() { return tx('布偶猫'); },
     emoji: '🐱',
     builtin: true,
     furColor: '#fbf9f3',
@@ -478,7 +479,7 @@ export const DEFAULT_BUILTIN_CATS: CatSkinConfig[] = [
   },
   {
     id: 'dafeiyu',
-    name: '大肥鱼',
+    get name() { return tx('大肥鱼'); },
     emoji: '🐳',
     builtin: true,
     furColor: '#2957a4',
@@ -488,7 +489,7 @@ export const DEFAULT_BUILTIN_CATS: CatSkinConfig[] = [
   },
   {
     id: 'naiwa',
-    name: '奶蛙',
+    get name() { return tx('奶蛙'); },
     emoji: '',
     builtin: true,
     furColor: '#f8df49',

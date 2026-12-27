@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CafeDrinkSpec, CafeLatteArtStyle } from './catCafeTypes';
 import { getActiveLocale } from './i18n';
+import { tx } from './sourceText';
 
 /**
  * Renders one of the 5 signature KuroCat Café latte art patterns onto a square 2D canvas.
@@ -321,14 +322,14 @@ export interface LatteColorSwatch {
 }
 
 export const LATTE_COLOR_PALETTE: readonly LatteColorSwatch[] = [
-  { hex: '#fff8ee', label: '奶泡白', enLabel: 'Milk Foam' },
-  { hex: '#4e2a17', label: '浓缩可可', enLabel: 'Espresso Cocoa' },
-  { hex: '#6fa653', label: '抹茶绿', enLabel: 'Matcha Green' },
-  { hex: '#f497b6', label: '草莓粉', enLabel: 'Berry Pink' },
-  { hex: '#d9822b', label: '焦糖橘', enLabel: 'Caramel Orange' },
-  { hex: '#7db5ec', label: '蝶豆蓝', enLabel: 'Butterfly Pea Blue' },
-  { hex: '#f7d969', label: '柠檬黄', enLabel: 'Lemon Yellow' },
-  { hex: '#f5c451', label: '金桂金', enLabel: 'Osmanthus Gold' },
+  { hex: '#fff8ee', get label() { return tx('奶泡白'); }, enLabel: 'Milk Foam' },
+  { hex: '#4e2a17', get label() { return tx('浓缩可可'); }, enLabel: 'Espresso Cocoa' },
+  { hex: '#6fa653', get label() { return tx('抹茶绿'); }, enLabel: 'Matcha Green' },
+  { hex: '#f497b6', get label() { return tx('草莓粉'); }, enLabel: 'Berry Pink' },
+  { hex: '#d9822b', get label() { return tx('焦糖橘'); }, enLabel: 'Caramel Orange' },
+  { hex: '#7db5ec', get label() { return tx('蝶豆蓝'); }, enLabel: 'Butterfly Pea Blue' },
+  { hex: '#f7d969', get label() { return tx('柠檬黄'); }, enLabel: 'Lemon Yellow' },
+  { hex: '#f5c451', get label() { return tx('金桂金'); }, enLabel: 'Osmanthus Gold' },
 ];
 
 const DEFAULT_FOAM_COLOR = '#fff8ee';
@@ -518,7 +519,7 @@ export class LatteArtStudioOverlay {
   private undoneRemoteStrokeIds = new Set<string>();
 
   // Co-op real-time sync state
-  private peerName = '搭档';
+  private peerName = tx('搭档');
   private localReady = false;
   private peerReady = false;
   private commitTimer: number | null = null;
@@ -1016,10 +1017,10 @@ export class LatteArtStudioOverlay {
     this.undoBtn.title = hasLocal
       ? zh
         ? `撤销自己上一笔（${shortcut}）`
-        : `Undo your last stroke (${shortcut})`
+        : tx('Undo your last stroke ({0})', shortcut)
       : zh
         ? '暂无可撤销的本地笔画'
-        : 'No local strokes to undo';
+        : tx('No local strokes to undo');
   }
 
   private buildDom(): void {
@@ -1307,15 +1308,15 @@ export class LatteArtStudioOverlay {
     if (this.open && this.currentDrink) {
       const zh = getActiveLocale().toLowerCase().startsWith('zh');
       const drink = this.currentDrink;
-      const prefix = this.isCoopEnabled() ? (zh ? '🎨 双人同画 · ' : '🎨 Co-op · ') : '🎨 ';
+      const prefix = this.isCoopEnabled() ? (zh ? '🎨 双人同画 · ' : tx('🎨 Co-op · ')) : '🎨 ';
       this.titleEl.textContent = zh
         ? `${prefix}${drink.emoji} ${drink.zhName} · ${drink.latteArtZh || '自由拉花'}`
-        : `${prefix}${drink.emoji} ${drink.enName} · ${drink.latteArtEn || 'Free Art'}`;
+        : `${prefix}${drink.emoji} ${drink.enName} · ${drink.latteArtEn || tx('Free Art')}`;
       if (!this.isCoopEnabled()) {
         const shortcut = LatteArtStudioOverlay.getUndoShortcutLabel();
         this.hintEl.textContent = zh
           ? `可选色倒奶泡 / 雕花，${shortcut} 撤销上一笔，画完点「出杯」印到 3D 杯子！`
-          : `Pick colors for foam/cocoa art, ${shortcut} to undo, then click Serve to print it onto the 3D mug!`;
+          : tx('Pick colors for foam/cocoa art, {0} to undo, then click Serve to print it onto the 3D mug!', shortcut);
       }
       this.syncReadyUi();
     }
@@ -1325,14 +1326,14 @@ export class LatteArtStudioOverlay {
     const zh = getActiveLocale().toLowerCase().startsWith('zh');
     const makeBtnLabel = (ico: string, text: string) =>
       `<span class="kc-latte-btn-ico" aria-hidden="true">${ico}</span><span class="kc-latte-btn-txt">${text}</span>`;
-    this.closeBtnEl.title = zh ? '返回吧台' : 'Back to counter';
-    this.foamBtn.innerHTML = makeBtnLabel('🥛', zh ? '奶泡' : 'Foam');
-    this.cocoaBtn.innerHTML = makeBtnLabel('🍫', zh ? '雕花' : 'Cocoa');
-    this.autoBtn.innerHTML = makeBtnLabel('✨', zh ? '帮我拉' : 'Auto');
-    this.autoBtn.title = zh ? '一键示范拉出招牌图案' : 'Stamp signature latte art';
-    this.undoBtn.innerHTML = makeBtnLabel('↩', zh ? '撤销' : 'Undo');
-    this.clearBtn.innerHTML = makeBtnLabel('🧹', zh ? '重来' : 'Clear');
-    this.doneBtn.innerHTML = makeBtnLabel('✅', zh ? '出杯' : 'Serve');
+    this.closeBtnEl.title = zh ? '返回吧台' : tx('Back to counter');
+    this.foamBtn.innerHTML = makeBtnLabel('🥛', zh ? '奶泡' : tx('Foam'));
+    this.cocoaBtn.innerHTML = makeBtnLabel('🍫', zh ? '雕花' : tx('Cocoa'));
+    this.autoBtn.innerHTML = makeBtnLabel('✨', zh ? '帮我拉' : tx('Auto'));
+    this.autoBtn.title = zh ? '一键示范拉出招牌图案' : tx('Stamp signature latte art');
+    this.undoBtn.innerHTML = makeBtnLabel('↩', zh ? '撤销' : tx('Undo'));
+    this.clearBtn.innerHTML = makeBtnLabel('🧹', zh ? '重来' : tx('Clear'));
+    this.doneBtn.innerHTML = makeBtnLabel('✅', zh ? '出杯' : tx('Serve'));
     for (const swatch of LATTE_COLOR_PALETTE) {
       const btn = this.swatchBtns.get(swatch.hex.toLowerCase());
       if (!btn) continue;
@@ -1349,7 +1350,7 @@ export class LatteArtStudioOverlay {
     this.coopBarEl.style.display = isCoop ? 'flex' : 'none';
     if (!isCoop) {
       this.doneBtn.classList.remove('is-waiting', 'is-peer-ready', 'is-both-ready');
-      this.doneBtn.innerHTML = `<span class="kc-latte-btn-ico" aria-hidden="true">✅</span><span class="kc-latte-btn-txt">${zh ? '出杯' : 'Serve'}</span>`;
+      this.doneBtn.innerHTML = `<span class="kc-latte-btn-ico" aria-hidden="true">✅</span><span class="kc-latte-btn-txt">${zh ? '出杯' : tx('Serve')}</span>`;
       return;
     }
 
@@ -1359,8 +1360,8 @@ export class LatteArtStudioOverlay {
         ? '你 · ✅ 已出杯'
         : '你 · 🎨 正在画'
       : this.localReady
-        ? 'You · ✅ Ready'
-        : 'You · 🎨 Drawing';
+        ? tx('You · ✅ Ready')
+        : tx('You · 🎨 Drawing');
     this.localReadyBadgeEl.classList.toggle('is-ready', this.localReady);
 
     const shortPeer = this.peerName.slice(0, 6);
@@ -1369,8 +1370,8 @@ export class LatteArtStudioOverlay {
         ? `${shortPeer} · ✅ 已出杯`
         : `${shortPeer} · 🎨 正在画`
       : this.peerReady
-        ? `${shortPeer} · ✅ Ready`
-        : `${shortPeer} · 🎨 Drawing`;
+        ? tx('{0} · ✅ Ready', shortPeer)
+        : tx('{0} · 🎨 Drawing', shortPeer);
     this.peerReadyBadgeEl.classList.toggle('is-ready', this.peerReady);
 
     this.readyCountBadgeEl.textContent = `${readyCount}/2`;
@@ -1379,28 +1380,28 @@ export class LatteArtStudioOverlay {
     this.doneBtn.classList.remove('is-waiting', 'is-peer-ready', 'is-both-ready');
     if (this.localReady && this.peerReady) {
       this.doneBtn.classList.add('is-both-ready');
-      this.doneBtn.innerHTML = `<span class="kc-latte-btn-ico" aria-hidden="true">🎉</span><span class="kc-latte-btn-txt">${zh ? '一起出杯!' : 'Serve!'}</span>`;
+      this.doneBtn.innerHTML = `<span class="kc-latte-btn-ico" aria-hidden="true">🎉</span><span class="kc-latte-btn-txt">${zh ? '一起出杯!' : tx('Serve!')}</span>`;
       this.hintEl.textContent = zh
         ? '🎉 双方都点出杯啦！正在把共同拉花印到 3D 咖啡杯…'
-        : '🎉 Both ready! Printing your co-op latte art onto the 3D mug…';
+        : tx('🎉 Both ready! Printing your co-op latte art onto the 3D mug…');
     } else if (this.localReady) {
       this.doneBtn.classList.add('is-waiting');
-      this.doneBtn.innerHTML = `<span class="kc-latte-btn-ico" aria-hidden="true">⏳</span><span class="kc-latte-btn-txt">${zh ? '等对方 1/2' : 'Waiting 1/2'}</span>`;
+      this.doneBtn.innerHTML = `<span class="kc-latte-btn-ico" aria-hidden="true">⏳</span><span class="kc-latte-btn-txt">${zh ? '等对方 1/2' : tx('Waiting 1/2')}</span>`;
       this.hintEl.textContent = zh
         ? `已确认出杯！等 ${shortPeer} 也点「出杯」就一起端上桌（再点可取消）`
-        : `Ready! Waiting for ${shortPeer} to click Serve (click again to cancel)`;
+        : tx('Ready! Waiting for {0} to click Serve (click again to cancel)', shortPeer);
     } else if (this.peerReady) {
       this.doneBtn.classList.add('is-peer-ready');
-      this.doneBtn.innerHTML = `<span class="kc-latte-btn-ico" aria-hidden="true">✅</span><span class="kc-latte-btn-txt">${zh ? '点我出杯!' : 'Serve Now!'}</span>`;
+      this.doneBtn.innerHTML = `<span class="kc-latte-btn-ico" aria-hidden="true">✅</span><span class="kc-latte-btn-txt">${zh ? '点我出杯!' : tx('Serve Now!')}</span>`;
       this.hintEl.textContent = zh
         ? `✨ ${shortPeer} 已经画好点出杯啦！你画完点「点我出杯」一起上杯~`
-        : `✨ ${shortPeer} is ready! Click Serve Now when you finish~`;
+        : tx('✨ {0} is ready! Click Serve Now when you finish~', shortPeer);
     } else {
       const shortcut = LatteArtStudioOverlay.getUndoShortcutLabel();
-      this.doneBtn.innerHTML = `<span class="kc-latte-btn-ico" aria-hidden="true">✅</span><span class="kc-latte-btn-txt">${zh ? '出杯' : 'Serve'}</span>`;
+      this.doneBtn.innerHTML = `<span class="kc-latte-btn-ico" aria-hidden="true">✅</span><span class="kc-latte-btn-txt">${zh ? '出杯' : tx('Serve')}</span>`;
       this.hintEl.textContent = zh
         ? `双方可同时选色倒奶泡 / 雕花（${shortcut} 撤销自己笔画） · 都点「出杯」一起上桌！`
-        : `Pick colors to draw foam/cocoa together (${shortcut} undoes your strokes) · Both click Serve!`;
+        : tx('Pick colors to draw foam/cocoa together ({0} undoes your strokes) · Both click Serve!', shortcut);
     }
   }
 
@@ -1452,15 +1453,15 @@ export class LatteArtStudioOverlay {
     window.addEventListener('keydown', this.onWindowKeyDown);
 
     const zh = getActiveLocale().toLowerCase().startsWith('zh');
-    const prefix = this.isCoopEnabled() ? (zh ? '🎨 双人同画 · ' : '🎨 Co-op · ') : '🎨 ';
+    const prefix = this.isCoopEnabled() ? (zh ? '🎨 双人同画 · ' : tx('🎨 Co-op · ')) : '🎨 ';
     this.titleEl.textContent = zh
       ? `${prefix}${drink.emoji} ${drink.zhName} · ${drink.latteArtZh || '自由拉花'}`
-      : `${prefix}${drink.emoji} ${drink.enName} · ${drink.latteArtEn || 'Free Art'}`;
+      : `${prefix}${drink.emoji} ${drink.enName} · ${drink.latteArtEn || tx('Free Art')}`;
     if (!this.isCoopEnabled()) {
       const shortcut = LatteArtStudioOverlay.getUndoShortcutLabel();
       this.hintEl.textContent = zh
         ? `可选色倒奶泡 / 雕花，${shortcut} 撤销上一笔，画完点「出杯」印到 3D 杯子！`
-        : `Pick colors for foam/cocoa art, ${shortcut} to undo, then click Serve to print it onto the 3D mug!`;
+        : tx('Pick colors for foam/cocoa art, {0} to undo, then click Serve to print it onto the 3D mug!', shortcut);
     }
     this.syncReadyUi();
     void this.paletteBarEl;

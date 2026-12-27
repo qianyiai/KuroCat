@@ -18,6 +18,7 @@ import {
   type CustomStickerConfig,
   type ProceduralShape,
 } from './wardrobeTypes';
+import { tx } from './sourceText.ts';
 
 function traceRoundRectPath(
   ctx: CanvasRenderingContext2D,
@@ -68,39 +69,39 @@ export const ACCESSORY_CATALOG: AccessoryCatalogItem[] = [
   {
     id: 'witch-hat',
     slot: 'headTop',
-    name: '星夜小巫师帽',
-    author: '星夜造物局',
-    description: '微弯尖顶宽檐巫师帽 + 金色星带扣，支持自定义帽身与星带配色。',
+    get name() { return tx('星夜小巫师帽'); },
+    get author() { return tx('星夜造物局'); },
+    get description() { return tx('微弯尖顶宽檐巫师帽 + 金色星带扣，支持自定义帽身与星带配色。'); },
     defaultColor: '#2d214a',
     defaultAccent: '#f5c842',
     recolorable: true,
-    tags: ['帽子', '魔法', '3D立体'],
+    get tags() { return [tx('帽子'), tx('魔法'), tx('3D立体')]; },
     adopts: 3420,
     emoji: '🧙',
   },
   {
     id: 'beret',
     slot: 'headTop',
-    name: '法式奶油贝雷帽',
-    author: '橘座画猫师',
-    description: '斜戴软糯画家贝雷帽，配小啾啾与金色星星徽章，文艺范十足。',
+    get name() { return tx('法式奶油贝雷帽'); },
+    get author() { return tx('橘座画猫师'); },
+    get description() { return tx('斜戴软糯画家贝雷帽，配小啾啾与金色星星徽章，文艺范十足。'); },
     defaultColor: '#c44552',
     defaultAccent: '#f5d27a',
     recolorable: true,
-    tags: ['帽子', '文艺', '日常'],
+    get tags() { return [tx('帽子'), tx('文艺'), tx('日常')]; },
     adopts: 2980,
     emoji: '🎨',
   },
   {
     id: 'sprout',
     slot: 'headTop',
-    name: '幸运小发芽',
-    author: '谦一官方工坊',
-    description: '双片立体嫩绿小叶子，随呼吸与敲键盘轻柔弹性晃动，元气拉满！',
+    get name() { return tx('幸运小发芽'); },
+    get author() { return tx('谦一官方工坊'); },
+    get description() { return tx('双片立体嫩绿小叶子，随呼吸与敲键盘轻柔弹性晃动，元气拉满！'); },
     defaultColor: '#66cc52',
     defaultAccent: '#b4f06c',
     recolorable: true,
-    tags: ['头饰', '动态', '可爱'],
+    get tags() { return [tx('头饰'), tx('动态'), tx('可爱')]; },
     adopts: 4120,
     emoji: '🌱',
   },
@@ -108,26 +109,26 @@ export const ACCESSORY_CATALOG: AccessoryCatalogItem[] = [
     id: 'halo',
     slot: 'headTop',
     dimensions: ['3d'],
-    name: '浮空天使光环',
-    author: '星夜造物局',
-    description: '柔和悬浮在双耳上方的发光金色光环，带缓慢呼吸悬浮动效。',
+    get name() { return tx('浮空天使光环'); },
+    get author() { return tx('星夜造物局'); },
+    get description() { return tx('柔和悬浮在双耳上方的发光金色光环，带缓慢呼吸悬浮动效。'); },
     defaultColor: '#ffe066',
     defaultAccent: '#fff6c2',
     recolorable: true,
-    tags: ['光环', '动态', '天使'],
+    get tags() { return [tx('光环'), tx('动态'), tx('天使')]; },
     adopts: 3150,
     emoji: '😇',
   },
   {
     id: 'straw-hat',
     slot: 'headTop',
-    name: '夏日海风草帽',
-    author: '橘座画猫师',
-    description: '经典宽檐太阳草帽配红色丝带蝴蝶结，海岛度假氛围瞬间拉满。',
+    get name() { return tx('夏日海风草帽'); },
+    get author() { return tx('橘座画猫师'); },
+    get description() { return tx('经典宽檐太阳草帽配红色丝带蝴蝶结，海岛度假氛围瞬间拉满。'); },
     defaultColor: '#e9c87b',
     defaultAccent: '#d9483b',
     recolorable: true,
-    tags: ['草帽', '夏日', '百搭'],
+    get tags() { return [tx('草帽'), tx('夏日'), tx('百搭')]; },
     adopts: 3680,
     emoji: '👒',
   },
@@ -135,39 +136,39 @@ export const ACCESSORY_CATALOG: AccessoryCatalogItem[] = [
     id: 'fish-clip',
     slot: 'headTop',
     dimensions: ['2d'],
-    name: '招财小鱼发卡',
-    author: '阿狸铲屎官',
-    description: '斜别在右耳旁的立体蓝金小鱼干发夹，不遮耳朵细节又超俏皮。',
+    get name() { return tx('招财小鱼发卡'); },
+    get author() { return tx('阿狸铲屎官'); },
+    get description() { return tx('斜别在右耳旁的立体蓝金小鱼干发夹，不遮耳朵细节又超俏皮。'); },
     defaultColor: '#48b8e8',
     defaultAccent: '#ffe27a',
     recolorable: true,
-    tags: ['发卡', '小鱼', '百搭'],
+    get tags() { return [tx('发卡'), tx('小鱼'), tx('百搭')]; },
     adopts: 2190,
     emoji: '🐟',
   },
   {
     id: 'chef-hat',
     slot: 'headTop',
-    name: '小主厨高帽',
-    author: '灶台小猫',
-    description: '蓬松云朵褶皱大厨高帽，搭配暹罗猫或橘猫简直是后厨干饭王。',
+    get name() { return tx('小主厨高帽'); },
+    get author() { return tx('灶台小猫'); },
+    get description() { return tx('蓬松云朵褶皱大厨高帽，搭配暹罗猫或橘猫简直是后厨干饭王。'); },
     defaultColor: '#f8f9fc',
     defaultAccent: '#e2e6f0',
     recolorable: true,
-    tags: ['帽子', '趣味', '整活'],
+    get tags() { return [tx('帽子'), tx('趣味'), tx('整活')]; },
     adopts: 1840,
     emoji: '👨‍🍳',
   },
   {
     id: 'bucket-hat',
     slot: 'headTop',
-    name: '软萌奶酪渔夫帽',
-    author: '奶油泡芙',
-    description: '斜檐针织渔夫帽 + 撞色装饰边，低调又显脸圆。',
+    get name() { return tx('软萌奶酪渔夫帽'); },
+    get author() { return tx('奶油泡芙'); },
+    get description() { return tx('斜檐针织渔夫帽 + 撞色装饰边，低调又显脸圆。'); },
     defaultColor: '#f0d89c',
     defaultAccent: '#c45b47',
     recolorable: true,
-    tags: ['帽子', '日常', '温暖'],
+    get tags() { return [tx('帽子'), tx('日常'), tx('温暖')]; },
     adopts: 1920,
     emoji: '🧢',
   },
@@ -176,26 +177,26 @@ export const ACCESSORY_CATALOG: AccessoryCatalogItem[] = [
   {
     id: 'pixel-shades',
     slot: 'face',
-    name: '大佬像素黑超墨镜',
-    author: '摸鱼研究院',
-    description: '经典 Deal With It 阶梯像素墨镜 + 斜向白高光，一秒化身键盘酷哥。',
+    get name() { return tx('大佬像素黑超墨镜'); },
+    get author() { return tx('摸鱼研究院'); },
+    get description() { return tx('经典 Deal With It 阶梯像素墨镜 + 斜向白高光，一秒化身键盘酷哥。'); },
     defaultColor: '#111218',
     defaultAccent: '#ffffff',
     recolorable: false,
-    tags: ['墨镜', '像素', '整活'],
+    get tags() { return [tx('墨镜'), tx('像素'), tx('整活')]; },
     adopts: 5490,
     emoji: '🕶️',
   },
   {
     id: 'round-glasses',
     slot: 'face',
-    name: '学霸金丝圆框眼镜',
-    author: '橘座画猫师',
-    description: '纤细金丝圆框 + 半透反光镜片，程序员和论文党必备知性气质。',
+    get name() { return tx('学霸金丝圆框眼镜'); },
+    get author() { return tx('橘座画猫师'); },
+    get description() { return tx('纤细金丝圆框 + 半透反光镜片，程序员和论文党必备知性气质。'); },
     defaultColor: '#e6be5a',
     defaultAccent: '#9fdcff',
     recolorable: false,
-    tags: ['眼镜', '文艺', '知性'],
+    get tags() { return [tx('眼镜'), tx('文艺'), tx('知性')]; },
     adopts: 3890,
     emoji: '👓',
   },
@@ -203,13 +204,13 @@ export const ACCESSORY_CATALOG: AccessoryCatalogItem[] = [
     id: 'heart-blush',
     slot: 'face',
     dimensions: ['2d'],
-    name: '星光爱心腮红贴',
-    author: '星夜造物局',
-    description: '双颊点缀可爱小桃心与星星贴纸，甜度超标。',
+    get name() { return tx('星光爱心腮红贴'); },
+    get author() { return tx('星夜造物局'); },
+    get description() { return tx('双颊点缀可爱小桃心与星星贴纸，甜度超标。'); },
     defaultColor: '#ff7fa8',
     defaultAccent: '#ffe27a',
     recolorable: false,
-    tags: ['脸贴', '甜美', '腮红'],
+    get tags() { return [tx('脸贴'), tx('甜美'), tx('腮红')]; },
     adopts: 2310,
     emoji: '💖',
   },
@@ -218,13 +219,13 @@ export const ACCESSORY_CATALOG: AccessoryCatalogItem[] = [
   {
     id: 'red-bowtie',
     slot: 'neck',
-    name: '绅士丝绒蝴蝶领结',
-    author: '星夜造物局',
-    description: '立体双翼蝴蝶结配金属中心扣，自由换色适配各种毛色。',
+    get name() { return tx('绅士丝绒蝴蝶领结'); },
+    get author() { return tx('星夜造物局'); },
+    get description() { return tx('立体双翼蝴蝶结配金属中心扣，自由换色适配各种毛色。'); },
     defaultColor: '#d93b48',
     defaultAccent: '#f5c842',
     recolorable: true,
-    tags: ['领结', '优雅', '百搭'],
+    get tags() { return [tx('领结'), tx('优雅'), tx('百搭')]; },
     adopts: 3260,
     emoji: '🎀',
   },
@@ -2103,11 +2104,11 @@ export function renderAccessoryThumbSvg(item: AccessoryCatalogItem): string {
 /** Validate magic bytes (PNG/JPEG/WebP only — strictly rejects SVG!) and re-encode via Canvas */
 export async function validateRasterImageFile(file: File): Promise<void> {
   if (file.size > 5 * 1024 * 1024) {
-    throw new Error('图片大小不能超过 5 MB');
+    throw new Error(tx('图片大小不能超过 5 MB'));
   }
   const lower = (file.name || '').toLowerCase();
   if (lower.endsWith('.svg') || file.type === 'image/svg+xml') {
-    throw new Error('出于安全限制，不支持上传 SVG，请使用 PNG / WebP / JPG');
+    throw new Error(tx('出于安全限制，不支持上传 SVG，请使用 PNG / WebP / JPG'));
   }
   const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const isPng =
@@ -2128,7 +2129,7 @@ export async function validateRasterImageFile(file: File): Promise<void> {
     header[10] === 0x42 &&
     header[11] === 0x50;
   if (!isPng && !isJpeg && !isWebp) {
-    throw new Error('仅支持 PNG / WebP / JPEG 图片格式');
+    throw new Error(tx('仅支持 PNG / WebP / JPEG 图片格式'));
   }
 }
 
@@ -2137,10 +2138,10 @@ export async function processUploadedSticker(file: File, removeWhite: boolean): 
   await validateRasterImageFile(file);
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('读取图片失败'));
+    reader.onerror = () => reject(new Error(tx('读取图片失败')));
     reader.onload = () => {
       const img = new Image();
-      img.onerror = () => reject(new Error('无法解析该图片'));
+      img.onerror = () => reject(new Error(tx('无法解析该图片')));
       img.onload = () => {
         const maxSide = 384;
         const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
@@ -2150,7 +2151,7 @@ export async function processUploadedSticker(file: File, removeWhite: boolean): 
         c.width = w;
         c.height = h;
         const ctx = c.getContext('2d');
-        if (!ctx) return reject(new Error('Canvas 初始化失败'));
+        if (!ctx) return reject(new Error(tx('Canvas 初始化失败')));
         ctx.drawImage(img, 0, 0, w, h);
         if (removeWhite) {
           const data = ctx.getImageData(0, 0, w, h);

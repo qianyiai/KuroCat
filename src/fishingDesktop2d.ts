@@ -8,6 +8,7 @@ import { isNonCatBreedId } from './catSkins';
 import { drawGoldenCrown2D } from './fishing2dCrown';
 import kurocatSailIconUrl from './assets/kurocat-sail-icon.webp';
 import { getActiveLocale, onLocaleChange, t } from './i18n';
+import { tx } from './sourceText';
 
 function traceRoundRectPath(
   ctx: CanvasRenderingContext2D,
@@ -4471,7 +4472,7 @@ export class DesktopFishingController2D implements DesktopFishingLike {
     this.topAquariumBtnEl.style.display = '';
     this.topAquariumBtnEl.classList.toggle('active', pill.enabled);
     const label = t('fishing.bar_aquarium');
-    const safeLabel = label === 'fishing.bar_aquarium' ? '鱼缸' : label;
+    const safeLabel = label === 'fishing.bar_aquarium' ? tx('鱼缸') : label;
     this.topAquariumBtnEl.textContent =
       pill.count > 0 ? `🐠 ${safeLabel} ${pill.count}` : `🐠 ${safeLabel}`;
   }

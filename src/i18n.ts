@@ -1,4 +1,5 @@
 import enUS from '../locales/en-US.json';
+import { lookupSource, setSourceCatalog } from './sourceText';
 
 export type ShippedLocale =
   | 'zh-CN'
@@ -46,6 +47,15 @@ const LOCALE_LOADERS: Partial<
   'ar-EG': () => import('../locales/ar-EG.json'),
 };
 
+/** Catalogs for text without a key in `locales/<locale>.json`; see `sourceText.ts`. */
+const SOURCE_LOADERS: Partial<
+  Record<ShippedLocale, () => Promise<{ default: Record<string, string> }>>
+> = {
+  'ko-KR': () => import('../locales/source/ko-KR.json'),
+};
+
+const SOURCE_CATALOGS: Partial<Record<ShippedLocale, Record<string, string>>> = {};
+
 const FLAT_CATALOGS: Partial<Record<ShippedLocale, Record<string, string>>> = {
   'en-US': {},
 };
@@ -82,6 +92,7 @@ function pruneInactiveCatalogs(keep: ShippedLocale): void {
   for (const key of Object.keys(FLAT_CATALOGS) as ShippedLocale[]) {
     if (key !== 'en-US' && key !== keep) {
       delete FLAT_CATALOGS[key];
+      delete SOURCE_CATALOGS[key];
     }
   }
 }
@@ -109,13 +120,15 @@ export function ensureLocaleLoaded(locale: ShippedLocale): Promise<void> {
   if (existing) return existing;
   const loader = LOCALE_LOADERS[locale];
   if (!loader) return Promise.resolve();
-  const promise = loader()
-    .then((mod) => {
+  const promise = Promise.all([loader(), SOURCE_LOADERS[locale]?.().catch(() => undefined)])
+    .then(([mod, source]) => {
       const flat: Record<string, string> = {};
       flatten('', (mod.default ?? mod) as Record<string, unknown>, flat);
       FLAT_CATALOGS[locale] = flat;
+      if (source) SOURCE_CATALOGS[locale] = source.default ?? source;
       pruneInactiveCatalogs(activeLocale);
       if (activeLocale === locale) {
+        setSourceCatalog(SOURCE_CATALOGS[locale]);
         for (const cb of localeLoadedListeners) {
           try {
             cb(locale);
@@ -198,6 +211,7 @@ export function setActiveLocale(setting?: string | null, backendResolved?: strin
   } else {
     activeLocale = norm;
   }
+  setSourceCatalog(SOURCE_CATALOGS[activeLocale]);
   if (typeof document !== 'undefined') {
     document.documentElement.lang = activeLocale;
   }
@@ -232,6 +246,54 @@ export function t(key: string, vars?: Record<string, string | number>): string {
     out = out.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
   }
   return out;
+}
+
+const translatedText = new WeakMap<Text, { source: string; output: string }>();
+const translatedAttrs = new WeakMap<Element, Record<string, { source: string; output: string }>>();
+const SOURCE_ATTRS: ReadonlyArray<readonly [attr: string, keyAttr: string]> = [
+  ['title', 'data-i18n-title'],
+  ['placeholder', 'data-i18n-placeholder'],
+  ['aria-label', 'data-i18n-aria'],
+  ['alt', 'data-i18n-alt'],
+];
+
+/** Translate static markup that carries no `data-i18n` key, and restore it on a locale change. */
+function applySourceTranslations(root: Document | HTMLElement): void {
+  const scope = root instanceof Document ? root.documentElement : root;
+  if (!scope) return;
+  const translate = (current: string, previous?: { source: string; output: string }) => {
+    const source = previous && previous.output === current ? previous.source : current;
+    const trimmed = source.trim();
+    const target = trimmed ? lookupSource(trimmed.replace(/\s+/g, ' ')) : undefined;
+    return { source, output: target ? source.replace(trimmed, () => target) : source };
+  };
+
+  const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    const parent = node.parentElement;
+    if (!parent || parent.closest('[data-i18n], script, style, textarea')) continue;
+    const next = translate(node.data, translatedText.get(node));
+    if (next.output !== node.data) node.data = next.output;
+    if (next.output !== next.source) translatedText.set(node, next);
+    else translatedText.delete(node);
+  }
+
+  const selector = SOURCE_ATTRS.map(([attr]) => `[${attr}]`).join(',');
+  for (const el of [scope, ...Array.from(scope.querySelectorAll(selector))]) {
+    for (const [attr, keyAttr] of SOURCE_ATTRS) {
+      const current = el.getAttribute(attr);
+      if (!current || el.hasAttribute(keyAttr)) continue;
+      const known = translatedAttrs.get(el) ?? {};
+      const next = translate(current, known[attr]);
+      if (next.output !== current) el.setAttribute(attr, next.output);
+      if (next.output !== next.source) {
+        known[attr] = next;
+        translatedAttrs.set(el, known);
+      } else {
+        delete known[attr];
+      }
+    }
+  }
 }
 
 export function localizeBreedName(id: string, fallbackName: string, builtin?: boolean): string {
@@ -281,4 +343,5 @@ export function applyDomTranslations(root: Document | HTMLElement = document): v
     if (!rawKey) return;
     el.setAttribute('aria-label', t(resolveKey(rawKey)));
   });
+  applySourceTranslations(root);
 }

@@ -1,3 +1,4 @@
+import { tx } from '../sourceText';
 /**
  * Unified GPU-composited Loading + 3·2·1·GO! Countdown Overlay
  * Shared across ALL co-op desktop games (🎣 Dual Fishing, ☕ Dual Cat Cafe, 🎹 Dual Piano Co-op).
@@ -57,9 +58,9 @@ const GAME_META: Record<
 > = {
   fishing: {
     icon: '⛵',
-    defaultTitle: '双猫大帆船',
-    defaultSub: '正在展开海面与双猫钓竿…',
-    defaultGo: '🎣 出海！',
+    get defaultTitle() { return tx('双猫大帆船'); },
+    get defaultSub() { return tx('正在展开海面与双猫钓竿…'); },
+    get defaultGo() { return tx('🎣 出海！'); },
     accentA: '#38bdf8',
     accentB: '#34d399',
     glow: 'rgba(56, 189, 248, 0.34)',
@@ -67,9 +68,9 @@ const GAME_META: Record<
   },
   cafe: {
     icon: '☕',
-    defaultTitle: '双猫咖啡吧台',
-    defaultSub: '正在预热浓缩机与双人拉花台…',
-    defaultGo: '☕ 开张！',
+    get defaultTitle() { return tx('双猫咖啡吧台'); },
+    get defaultSub() { return tx('正在预热浓缩机与双人拉花台…'); },
+    get defaultGo() { return tx('☕ 开张！'); },
     accentA: '#fbbf24',
     accentB: '#fb923c',
     glow: 'rgba(251, 191, 36, 0.34)',
@@ -77,9 +78,9 @@ const GAME_META: Record<
   },
   piano: {
     icon: '🎹',
-    defaultTitle: '双猫钢琴合奏',
-    defaultSub: '正在调音三角钢琴与同步乐谱…',
-    defaultGo: '🎹 开弹！',
+    get defaultTitle() { return tx('双猫钢琴合奏'); },
+    get defaultSub() { return tx('正在调音三角钢琴与同步乐谱…'); },
+    get defaultGo() { return tx('🎹 开弹！'); },
     accentA: '#facc15',
     accentB: '#a78bfa',
     glow: 'rgba(196, 181, 253, 0.36)',
@@ -780,7 +781,7 @@ class CoopTransitionOverlayController {
     const cancelBtn = document.createElement('button');
     cancelBtn.type = 'button';
     cancelBtn.className = 'kc-cto-cancel is-empty';
-    cancelBtn.title = '取消加载';
+    cancelBtn.title = tx('取消加载');
     cancelBtn.textContent = '✕';
     cancelBtn.addEventListener('click', (ev) => {
       ev.stopPropagation();

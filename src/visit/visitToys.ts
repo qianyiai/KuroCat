@@ -1,5 +1,6 @@
 import { catAudio } from '../audio';
 import { drawRoundRect } from '../roundRectCompat';
+import { tx } from '../sourceText';
 
 export type VisitTreatFlavor = 'chicken' | 'salmon' | 'lobster';
 
@@ -13,9 +14,9 @@ export interface StickyNoteRecord {
 const STICKY_NOTE_STORAGE_KEY = 'kurocat_visit_sticky_note_v1';
 
 export const TREAT_FLAVOR_META: Record<VisitTreatFlavor, { label: string; emoji: string; color: string }> = {
-  chicken: { label: '鲜鸡肉', emoji: '🍗', color: '#fde68a' },
-  salmon: { label: '三文鱼', emoji: '🍣', color: '#fda4af' },
-  lobster: { label: '小龙虾', emoji: '🦞', color: '#fb923c' },
+  chicken: { get label() { return tx('鲜鸡肉'); }, emoji: '🍗', color: '#fde68a' },
+  salmon: { get label() { return tx('三文鱼'); }, emoji: '🍣', color: '#fda4af' },
+  lobster: { get label() { return tx('小龙虾'); }, emoji: '🦞', color: '#fb923c' },
 };
 
 export function loadPersistedStickyNote(): StickyNoteRecord | null {
@@ -25,7 +26,7 @@ export function loadPersistedStickyNote(): StickyNoteRecord | null {
     const obj = JSON.parse(raw) as Partial<StickyNoteRecord>;
     if (typeof obj.text !== 'string' || !obj.text.trim()) return null;
     return {
-      fromNick: typeof obj.fromNick === 'string' && obj.fromNick ? obj.fromNick.slice(0, 16) : '好友',
+      fromNick: typeof obj.fromNick === 'string' && obj.fromNick ? obj.fromNick.slice(0, 16) : tx('好友'),
       text: obj.text.slice(0, 36),
       gift: typeof obj.gift === 'string' ? obj.gift.slice(0, 8) : '📝',
       createdAt: typeof obj.createdAt === 'number' ? obj.createdAt : Date.now(),
@@ -55,7 +56,7 @@ export function playTreatStickFx(
   const el = document.createElement('div');
   el.className = 'visit-treat-fx';
   el.style.left = `${targetLeftPct}%`;
-  el.innerHTML = `<span class="vtf-stick" style="border-color:${meta.color}">${meta.emoji} ${meta.label}猫条</span>`;
+  el.innerHTML = tx('<span class="vtf-stick" style="border-color:{0}">{1} {2}猫条</span>', meta.color, meta.emoji, meta.label);
   container.appendChild(el);
 
   targetEngine?.applyRemotePet('chin', 0);
@@ -307,7 +308,7 @@ export async function buildDualCatPolaroid(opts: DualPolaroidOptions): Promise<{
   ctx.fillStyle = '#fde68a';
   ctx.font = '700 13px "Microsoft YaHei UI", "PingFang SC", sans-serif';
   ctx.textBaseline = 'middle';
-  ctx.fillText(opts.isPianoScene ? '🎹 3D 钢琴合弹' : '🐾 桌面双猫串门', pad + 26, pad + 28);
+  ctx.fillText(opts.isPianoScene ? tx('🎹 3D 钢琴合弹') : tx('🐾 桌面双猫串门'), pad + 26, pad + 28);
   ctx.restore();
 
   // 4. Polaroid handwritten-style caption footer
@@ -326,7 +327,7 @@ export async function buildDualCatPolaroid(opts: DualPolaroidOptions): Promise<{
   ctx.textAlign = 'right';
   ctx.fillStyle = '#c2933b';
   ctx.font = '700 16px "Microsoft YaHei UI", "PingFang SC", sans-serif';
-  ctx.fillText('✨ 双猫纪念拍立得', W - pad - 6, pad + photoH + 102);
+  ctx.fillText(tx('✨ 双猫纪念拍立得'), W - pad - 6, pad + photoH + 102);
 
   const dataUrl = canvas.toDataURL('image/png');
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));

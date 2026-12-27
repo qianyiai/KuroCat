@@ -7,6 +7,7 @@ import {
 } from './pianoAudio';
 import { resolvePianoLocale } from './pianoPieceI18n';
 import { pt } from './pianoUiI18n';
+import { tx } from '../sourceText';
 
 // =============================================================================
 // KuroCat Standalone Concert Grand Auto-Arranger ("kurocat-piano-v2")
@@ -453,14 +454,14 @@ export function compileChordMelodyScoreV2(input: KcScoreV2Json): CompiledV2Resul
     throw new Error(
       isZhLoc
         ? 'kurocat-piano-v2 曲谱至少需要 1 个有效小节（bars 数组为空）。'
-        : 'kurocat-piano-v2 score requires at least 1 valid bar ("bars" is empty).',
+        : tx('kurocat-piano-v2 score requires at least 1 valid bar ("bars" is empty).'),
     );
   }
   if (input.bars.length > 320) {
     throw new Error(
       isZhLoc
         ? '小节数量超出上限（最多 320 小节）。'
-        : 'Too many bars (maximum 320 bars).',
+        : tx('Too many bars (maximum 320 bars).'),
     );
   }
 
@@ -604,7 +605,7 @@ export function compileChordMelodyScoreV2(input: KcScoreV2Json): CompiledV2Resul
     }
 
     if (melBeat > beatsPerBar + 0.35) {
-      warnings.push(`第 ${bi + 1} 小节旋律总拍数 (${melBeat.toFixed(2)}) 略超 ${timeSig} (${beatsPerBar} 拍)，已自动向后顺延。`);
+      warnings.push(tx('第 {0} 小节旋律总拍数 ({1}) 略超 {2} ({3} 拍)，已自动向后顺延。', bi + 1, melBeat.toFixed(2), timeSig, beatsPerBar));
       cursorSec += melBeat * beatSec;
     } else {
       cursorSec += barDurSec;
@@ -643,7 +644,7 @@ export function compileChordMelodyScoreV2(input: KcScoreV2Json): CompiledV2Resul
     throw new Error(
       isZhLoc
         ? '未解析出任何有效音符，请检查 bars 中的 chord 或 mel 字段。'
-        : 'No valid notes parsed; check "chord" and "mel" fields in "bars".',
+        : tx('No valid notes parsed; check "chord" and "mel" fields in "bars".'),
     );
   }
 

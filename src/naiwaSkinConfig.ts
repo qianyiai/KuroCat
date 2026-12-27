@@ -1,4 +1,5 @@
 import type { CatSkinConfig } from './catSkins';
+import { tx } from './sourceText';
 
 /**
  * Built-in skin preset for Naiwa (奶蛙 — 原创去奶龙化抽象大肚黄蛙 · 合规安全内置版).
@@ -11,7 +12,7 @@ import type { CatSkinConfig } from './catSkins';
  */
 export const NAIWA_SKIN_CONFIG: CatSkinConfig = {
   id: 'naiwa',
-  name: '奶蛙',
+  get name() { return tx('奶蛙'); },
   emoji: '',
   builtin: true,
   furColor: '#f8df49',

@@ -1,10 +1,11 @@
 import type { CatSkinConfig } from './catSkins';
 import { NAIWA_SKIN_CONFIG } from './naiwaSkinConfig';
+import { tx } from './sourceText';
 
 export const BUILTIN_WEB_CATS: CatSkinConfig[] = [
   {
     id: 'black',
-    name: '小黑猫',
+    get name() { return tx('小黑猫'); },
     emoji: '🐈‍⬛',
     builtin: true,
     furColor: '#141314',
@@ -29,7 +30,7 @@ export const BUILTIN_WEB_CATS: CatSkinConfig[] = [
   },
   {
     id: 'ragdoll',
-    name: '布偶猫',
+    get name() { return tx('布偶猫'); },
     emoji: '🐱',
     builtin: true,
     furColor: '#f6f0e6',
@@ -72,7 +73,7 @@ export const BUILTIN_WEB_CATS: CatSkinConfig[] = [
   },
   {
     id: 'orange-tabby',
-    name: '大橘猫',
+    get name() { return tx('大橘猫'); },
     emoji: '🍊',
     builtin: true,
     furColor: '#f2a452',
@@ -107,7 +108,7 @@ export const BUILTIN_WEB_CATS: CatSkinConfig[] = [
   },
   {
     id: 'calico',
-    name: '三花猫',
+    get name() { return tx('三花猫'); },
     emoji: '🌸',
     builtin: true,
     furColor: '#fcfaf5',
@@ -140,7 +141,7 @@ export const BUILTIN_WEB_CATS: CatSkinConfig[] = [
   },
   {
     id: 'tuxedo',
-    name: '奶牛猫',
+    get name() { return tx('奶牛猫'); },
     emoji: '🐄',
     builtin: true,
     furColor: '#1d1f24',
@@ -174,7 +175,7 @@ export const BUILTIN_WEB_CATS: CatSkinConfig[] = [
   },
   {
     id: 'siamese',
-    name: '暹罗猫',
+    get name() { return tx('暹罗猫'); },
     emoji: '🤎',
     builtin: true,
     furColor: '#f3eadb',
@@ -211,7 +212,7 @@ export const BUILTIN_WEB_CATS: CatSkinConfig[] = [
   },
   {
     id: 'dafeiyu',
-    name: '大肥鱼',
+    get name() { return tx('大肥鱼'); },
     emoji: '🐳',
     builtin: true,
     furColor: '#2957a4',

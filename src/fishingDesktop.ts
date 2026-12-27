@@ -5,6 +5,7 @@ import type { Character3DAdapter, Character3DFishingState } from './customCharac
 import { TaperTube3D, clamp, mix, smoothstep } from './keyboard3d';
 import { TREAT_FLAVORS } from './treatTypes';
 import { getActiveLocale, onLocaleChange, t } from './i18n';
+import { tx } from './sourceText';
 
 function traceRoundRectPath(
   ctx: CanvasRenderingContext2D,
@@ -4113,7 +4114,7 @@ export class DesktopFishingController {
             ? '🐚 已戴上羈絆貝殼皇冠！'
             : loc.toLowerCase().startsWith('zh')
               ? '🐚 已戴上羁绊贝壳皇冠！'
-              : '🐚 Pearl Shell Crown equipped!';
+              : tx('🐚 Pearl Shell Crown equipped!');
         this.addFloatLabel(
           this.headTopWorld.clone().add(new THREE.Vector3(0, 0.12, 0)),
           wornLabel,
@@ -6762,15 +6763,15 @@ export class DesktopFishingController {
     this.topAquariumBtnEl.style.display = '';
     this.topAquariumBtnEl.classList.toggle('active', pill.enabled);
     const label = t('fishing.bar_aquarium');
-    const safeLabel = label === 'fishing.bar_aquarium' ? '鱼缸' : label;
+    const safeLabel = label === 'fishing.bar_aquarium' ? tx('鱼缸') : label;
     this.topAquariumBtnEl.textContent =
       pill.count > 0 ? `🐠 ${safeLabel} ${pill.count}` : `🐠 ${safeLabel}`;
     this.topAquariumBtnEl.title = pill.enabled
       ? (t('fishing.bar_aquarium_hide_title') === 'fishing.bar_aquarium_hide_title'
-        ? '点击收起桌面鱼缸'
+        ? tx('点击收起桌面鱼缸')
         : t('fishing.bar_aquarium_hide_title'))
       : (t('fishing.bar_aquarium_show_title') === 'fishing.bar_aquarium_show_title'
-        ? '点击打开桌面鱼缸'
+        ? tx('点击打开桌面鱼缸')
         : t('fishing.bar_aquarium_show_title'));
   }
 

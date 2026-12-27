@@ -1,5 +1,6 @@
 import type { ClassicalPianoPerformance, ClassicalPiece, ScoreNote } from './pianoAudio';
 import { pt } from './pianoUiI18n';
+import { tx } from '../sourceText';
 
 // =============================================================================
 // KuroCat Piano — Starlight Rhythm Engine (4K · 2K Staff Scroll · 6K Highway)
@@ -1403,7 +1404,7 @@ export class PianoRhythmEngine {
       }
     }
     if (lane >= 0 && lane < this.laneCount) {
-      this.setJudgeFeedback('MISS', `${this.coop?.partnerNick ?? '好友'} 漏键`);
+      this.setJudgeFeedback('MISS', tx('{0} 漏键', this.coop?.partnerNick ?? tx('好友')));
     }
   }
 
@@ -1428,7 +1429,7 @@ export class PianoRhythmEngine {
       note.state = 'missed';
       this.laneFlash[lane] = 0;
       if (fromRemote) {
-        this.setJudgeFeedback('MISS', `${this.coop?.partnerNick ?? '好友'} 提前松手`);
+        this.setJudgeFeedback('MISS', tx('{0} 提前松手', this.coop?.partnerNick ?? tx('好友')));
       }
     }
   }
@@ -1542,7 +1543,7 @@ export class PianoRhythmEngine {
     if (!speculative) {
       this.setJudgeFeedback(
         kind,
-        isLongHold ? `${this.coop?.partnerNick ?? '好友'} 长按` : `${this.coop?.partnerNick ?? '好友'} 合击`,
+        isLongHold ? tx('{0} 长按', this.coop?.partnerNick ?? tx('好友')) : tx('{0} 合击', this.coop?.partnerNick ?? tx('好友')),
       );
     }
   }
@@ -3087,11 +3088,11 @@ export class PianoRhythmEngine {
 
       const mySideText = compactTag2k
         ? isHost
-          ? '⭐ 你·左'
-          : '⭐ 你·右'
+          ? tx('⭐ 你·左')
+          : tx('⭐ 你·右')
         : isHost
-          ? '⭐ 你在左侧'
-          : '⭐ 你在右侧';
+          ? tx('⭐ 你在左侧')
+          : tx('⭐ 你在右侧');
       draw2kSideBadge(isHost, mySideText, true, isHost);
       if (d.dockW >= 164) {
         const partnerSideText = compactTag2k
@@ -3105,17 +3106,17 @@ export class PianoRhythmEngine {
         const pulse = 0.90 + 0.10 * Math.sin(nowMs * 0.008);
         const keyHint =
           this.keymap === 'qwer'
-            ? '蓝球 Q/W  ·  金球 E/R'
+            ? tx('蓝球 Q/W  ·  金球 E/R')
             : this.keymap === 'wasd'
-              ? '蓝球 A/S (←↓)  ·  金球 W/D (↑→)'
-              : '蓝球 D/F  ·  金球 J/K';
+              ? tx('蓝球 A/S (←↓)  ·  金球 W/D (↑→)')
+              : tx('蓝球 D/F  ·  金球 J/K');
         const line1 = compactTag2k
           ? isHost
-            ? '👈 左侧 · 2K合奏'
-            : '👉 右侧 · 2K合奏'
+            ? tx('👈 左侧 · 2K合奏')
+            : tx('👉 右侧 · 2K合奏')
           : isHost
-            ? '👈 你在左侧 · 2K同谱合奏'
-            : '👉 你在右侧 · 2K同谱合奏';
+            ? tx('👈 你在左侧 · 2K同谱合奏')
+            : tx('👉 你在右侧 · 2K同谱合奏');
         const f1 = clamp(11.5 * hudScale2k, 8.5, 11.5);
         const f2 = clamp(10.5 * hudScale2k, 8, 10.5);
         ctx.save();
@@ -3855,18 +3856,18 @@ export class PianoRhythmEngine {
           : '';
       const leftLabel = isHost
         ? compactTag
-          ? `⭐ 你·${leftKeys.join('')}`
-          : `⭐ 你（左侧）· ${leftKeys.join(' ')}`
+          ? tx('⭐ 你·{0}', leftKeys.join(''))
+          : tx('⭐ 你（左侧）· {0}', leftKeys.join(' '))
         : compactTag
           ? `${shortNick}${partnerStats}`
-          : `🐾 ${partnerNick}（左侧）${partnerStats}`;
+          : tx('🐾 {0}（左侧）{1}', partnerNick, partnerStats);
       const rightLabel = isHost
         ? compactTag
           ? `${shortNick}${partnerStats}`
-          : `🐾 ${partnerNick}（右侧）${partnerStats}`
+          : tx('🐾 {0}（右侧）{1}', partnerNick, partnerStats)
         : compactTag
-          ? `⭐ 你·${rightKeys.join('')}`
-          : `⭐ 你（右侧）· ${rightKeys.join(' ')}`;
+          ? tx('⭐ 你·{0}', rightKeys.join(''))
+          : tx('⭐ 你（右侧）· {0}', rightKeys.join(' '));
       const tagY = Math.max(highwaySafeHudTop + Math.ceil(6 * hudScale), g.yTop - Math.round(13 * hudScale));
 
       const drawSplitTag = (
@@ -3959,7 +3960,7 @@ export class PianoRhythmEngine {
       drawSplitTag('left', leftLabel, isHost, true);
       drawSplitTag('right', rightLabel, !isHost, false);
       if (this.coopWaitingSync && this.paused && !this.finished) {
-        drawSplitTag('center', '🎹 正在与好友同步起拍…', true, false);
+        drawSplitTag('center', tx('🎹 正在与好友同步起拍…'), true, false);
       }
 
       // Opening Spotlight Banner centered over YOUR half of the highway (fades out over songTime 2.6..3.4)
@@ -3971,11 +3972,11 @@ export class PianoRhythmEngine {
         const spotText =
           !g.portrait && g.w < 260
             ? isHost
-              ? `⬇ 左侧 · 按 ${myKeys.join('')}`
-              : `⬇ 右侧 · 按 ${myKeys.join('')}`
+              ? tx('⬇ 左侧 · 按 {0}', myKeys.join(''))
+              : tx('⬇ 右侧 · 按 {0}', myKeys.join(''))
             : isHost
-              ? `⬇ 你在左侧 · 按 ${myKeys.join(' ')}`
-              : `⬇ 你在右侧 · 按 ${myKeys.join(' ')}`;
+              ? tx('⬇ 你在左侧 · 按 {0}', myKeys.join(' '))
+              : tx('⬇ 你在右侧 · 按 {0}', myKeys.join(' '));
         const spotFontPx = g.portrait ? 14 : clamp(12.5 * hudScale, 8.5, 13);
         ctx.save();
         ctx.globalAlpha = clamp(fadeOut * pulse, 0, 1);
@@ -4023,8 +4024,8 @@ export class PianoRhythmEngine {
           ? pt('hudTapBlueGold')
           : isCoopSplit && this.coop
             ? this.coop.role === 'host'
-              ? `左侧 · ${leftStr}`
-              : `右侧 · ${rightStr}`
+              ? tx('左侧 · {0}', leftStr)
+              : tx('右侧 · {0}', rightStr)
             : `${leftStr}  |  ${rightStr}`;
         const f1 = clamp(11 * hudScale, 8.5, 11);
         const f2 = clamp(10.5 * hudScale, 8, 10.5);

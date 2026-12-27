@@ -1,5 +1,6 @@
 import type { DuoChoreoPose, KuroCatEngine3D } from '../catEngine3d';
 import { DuoSlapAudio } from './duoSlapAudio';
+import { tx } from '../sourceText';
 
 export type DuoSocialPhase =
   | 'idle'
@@ -213,10 +214,10 @@ export class DuoSocialController {
         this.groomLickPhase = 0;
         this.lastLickCycle = -1;
         this.bridge.clearBubbles();
-        this.showGroomerBubble('再帮下面的你顺顺毛~ 💗', 2300, 'sweet');
+        this.showGroomerBubble(tx('再帮下面的你顺顺毛~ 💗'), 2300, 'sweet');
         window.setTimeout(() => {
           if (this.phase === 'grooming' && this.activeMode === 'stacked') {
-            this.showRecipientBubble('呼噜噜…下面的我舔不到上面呢 💛', 2300, 'sweet');
+            this.showRecipientBubble(tx('呼噜噜…下面的我舔不到上面呢 💛'), 2300, 'sweet');
           }
         }, 560);
         this.bridge.onPhaseChange?.('grooming');
@@ -436,11 +437,11 @@ export class DuoSocialController {
         // Preserve natural stack z-order (bottom cat's face stays clean in front, top cat's chin & tongue sit cleanly right on its crown!)
         this.bridge.hostWinEl.classList.remove('is-duo-front', 'is-duo-back');
         this.bridge.guestWinEl.classList.remove('is-duo-front', 'is-duo-back');
-        this.showGroomerBubble('低头凑近头顶…', 1100, 'sweet');
+        this.showGroomerBubble(tx('低头凑近头顶…'), 1100, 'sweet');
       } else {
         this.setWindowOrder(this.activeGroomerIsHost);
         this.showGroomerBubble(
-          this.isReciprocalTurn ? '轮到我帮你回舔啦~ 💗' : '悄悄凑过去舔舔~',
+          this.isReciprocalTurn ? tx('轮到我帮你回舔啦~ 💗') : tx('悄悄凑过去舔舔~'),
           1300,
           'sweet',
         );
@@ -450,23 +451,23 @@ export class DuoSocialController {
       this.lastLickCycle = -1;
       this.sweetFinishFired = false;
       if (this.activeMode === 'stacked') {
-        this.showGroomerBubble('低头舔舔你的头顶~ 💗', 2500, 'sweet');
+        this.showGroomerBubble(tx('低头舔舔你的头顶~ 💗'), 2500, 'sweet');
         window.setTimeout(() => {
           if (this.phase === 'grooming' && this.activeMode === 'stacked') {
-            this.showRecipientBubble('头顶被舔得好舒服…呼噜噜 💛', 2400, 'sweet');
+            this.showRecipientBubble(tx('头顶被舔得好舒服…呼噜噜 💛'), 2400, 'sweet');
           }
         }, 620);
       } else {
         this.setWindowOrder(this.activeGroomerIsHost);
         this.showGroomerBubble(
-          this.isReciprocalTurn ? '我也给你舔舔耳朵~ 💗' : '舔舔耳朵~ 💗',
+          this.isReciprocalTurn ? tx('我也给你舔舔耳朵~ 💗') : tx('舔舔耳朵~ 💗'),
           2500,
           'sweet',
         );
         window.setTimeout(() => {
           if (this.phase === 'grooming' && this.activeMode === 'side-by-side') {
             this.showRecipientBubble(
-              this.isReciprocalTurn ? '嘿嘿互舔最幸福啦~ 💛' : '呼噜噜…好舒服呀',
+              this.isReciprocalTurn ? tx('嘿嘿互舔最幸福啦~ 💛') : tx('呼噜噜…好舒服呀'),
               2300,
               'sweet',
             );
@@ -475,7 +476,7 @@ export class DuoSocialController {
       }
     } else if (next === 'sweet_finish') {
       this.showRecipientBubble(
-        this.activeMode === 'stacked' ? '头顶毛毛顺滑啦~ ✨' : '谢谢蹭蹭~ ✨',
+        this.activeMode === 'stacked' ? tx('头顶毛毛顺滑啦~ ✨') : tx('谢谢蹭蹭~ ✨'),
         1600,
         'sweet',
       );
@@ -492,10 +493,10 @@ export class DuoSocialController {
       this.bridge.hostEngine.kickDuoImpulse(-0.52, -0.28, hostDir * 0.14, -hostDir * 0.22);
       this.bridge.guestEngine.kickDuoImpulse(-0.52, -0.28, -hostDir * 0.14, hostDir * 0.22);
 
-      this.showRecipientBubble('嘶！你舔秃我了！💢', 1500, 'angry');
+      this.showRecipientBubble(tx('嘶！你舔秃我了！💢'), 1500, 'angry');
       window.setTimeout(() => {
         if (this.phase === 'snap' || this.phase === 'slap_fight') {
-          this.showGroomerBubble('哈？！明明你先歪头的！', 1650, 'angry');
+          this.showGroomerBubble(tx('哈？！明明你先歪头的！'), 1650, 'angry');
         }
       }, 220);
 
@@ -519,9 +520,9 @@ export class DuoSocialController {
       leftEng.triggerGroomDemo(-1);
       this.audio.playInnocentDing(-0.42);
       if (geo.hostIsLeft) {
-        this.bridge.showHostBubble('今天爪子真干净 ✨', 2600, 'innocent');
+        this.bridge.showHostBubble(tx('今天爪子真干净 ✨'), 2600, 'innocent');
       } else {
-        this.bridge.showGuestBubble('今天爪子真干净 ✨', 2600, 'innocent');
+        this.bridge.showGuestBubble(tx('今天爪子真干净 ✨'), 2600, 'innocent');
       }
       this.audio.setStereoPurr(0.16, 0.16, 0.4);
     }
@@ -1150,7 +1151,7 @@ export class DuoSocialController {
           const jy = (Math.random() - 0.5) * 26;
           const col = SLAP_COLORS[strikeIndex % SLAP_COLORS.length];
           this.spawnImpactBurst(geo.midX + jx, geo.midY + jy, col);
-          const word = SLAP_WORDS[strikeIndex % SLAP_WORDS.length];
+          const word = tx(SLAP_WORDS[strikeIndex % SLAP_WORDS.length]);
           this.spawnComicPop(geo.midX + jx, geo.midY + jy - 6, word, col, 21 + (strikeIndex % 3) * 3, 0.48);
         }
 
@@ -1195,9 +1196,9 @@ export class DuoSocialController {
           rightEng.triggerGroomDemo(1);
           this.audio.playInnocentDing(0.42);
           if (geo.hostIsLeft) {
-            this.bridge.showGuestBubble('嗯，今天天气不错 🎵', 2600, 'innocent');
+            this.bridge.showGuestBubble(tx('嗯，今天天气不错 🎵'), 2600, 'innocent');
           } else {
-            this.bridge.showHostBubble('嗯，今天天气不错 🎵', 2600, 'innocent');
+            this.bridge.showHostBubble(tx('嗯，今天天气不错 🎵'), 2600, 'innocent');
           }
         }
         if (this.phaseTime >= 3.5) {

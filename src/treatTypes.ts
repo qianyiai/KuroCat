@@ -1,3 +1,4 @@
+import { tx } from './sourceText';
 export type TreatFlavor = 'tuna' | 'chicken' | 'salmon' | 'bonito' | 'lobster';
 
 export type TreatPhase =
@@ -41,8 +42,8 @@ export interface TreatStatusSnapshot {
 export const TREAT_FLAVORS: Record<TreatFlavor, TreatFlavorSpec> = {
   tuna: {
     id: 'tuna',
-    name: '金枪鱼猫条',
-    shortName: '金枪鱼',
+    get name() { return tx('金枪鱼猫条'); },
+    get shortName() { return tx('金枪鱼'); },
     labelEn: 'MAGURO',
     icon: '🐟',
     pouchBase: '#f5efe4',
@@ -56,8 +57,8 @@ export const TREAT_FLAVORS: Record<TreatFlavor, TreatFlavorSpec> = {
   },
   chicken: {
     id: 'chicken',
-    name: '鲜鸡肉猫条',
-    shortName: '鲜鸡肉',
+    get name() { return tx('鲜鸡肉猫条'); },
+    get shortName() { return tx('鲜鸡肉'); },
     labelEn: 'SASAMI',
     icon: '🍗',
     pouchBase: '#f7f2e7',
@@ -71,8 +72,8 @@ export const TREAT_FLAVORS: Record<TreatFlavor, TreatFlavorSpec> = {
   },
   salmon: {
     id: 'salmon',
-    name: '三文鱼猫条',
-    shortName: '三文鱼',
+    get name() { return tx('三文鱼猫条'); },
+    get shortName() { return tx('三文鱼'); },
     labelEn: 'SALMON',
     icon: '🍣',
     pouchBase: '#f6efe9',
@@ -86,8 +87,8 @@ export const TREAT_FLAVORS: Record<TreatFlavor, TreatFlavorSpec> = {
   },
   bonito: {
     id: 'bonito',
-    name: '海盐鲣鱼猫条',
-    shortName: '海盐鲣鱼',
+    get name() { return tx('海盐鲣鱼猫条'); },
+    get shortName() { return tx('海盐鲣鱼'); },
     labelEn: 'KATSUO',
     icon: '🌊',
     pouchBase: '#f1f2ee',
@@ -101,8 +102,8 @@ export const TREAT_FLAVORS: Record<TreatFlavor, TreatFlavorSpec> = {
   },
   lobster: {
     id: 'lobster',
-    name: '鲜龙虾猫条',
-    shortName: '鲜龙虾',
+    get name() { return tx('鲜龙虾猫条'); },
+    get shortName() { return tx('鲜龙虾'); },
     labelEn: 'LOBSTER',
     icon: '🦞',
     pouchBase: '#fff5ec',

@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getActiveLocale, onLocaleChange } from './i18n';
+import { tx } from './sourceText';
 import type { InstalledSkillMeta } from './menuInlineSkills';
 import { SKILL_HUD_CHANNEL_NAME, type SkillHudBroadcastMessage } from './overheadStack';
 import { CAT_PIANO_DOCK_ICON_SVG, CAT_PIANO_SKILL_ID } from './piano/catPianoSkillMeta';
@@ -717,16 +718,16 @@ export class SkillDockController {
           ? `今日打字战绩 · ${keysText} 键 / ${clicksText} 点击 · 已下班 ${this.daily.clockOutAt}（点击打开）`
           : `今日打字战绩 · ${keysText} 键 / ${clicksText} 点击（点击打开战绩卡）`
         : clockedOut
-          ? `Daily Typing Report · ${keysText} keys / ${clicksText} clicks · Clocked out ${this.daily.clockOutAt}`
-          : `Daily Typing Report · ${keysText} keys / ${clicksText} clicks (Click to open)`;
+          ? tx('Daily Typing Report · {0} keys / {1} clicks · Clocked out {2}', keysText, clicksText, this.daily.clockOutAt)
+          : tx('Daily Typing Report · {0} keys / {1} clicks (Click to open)', keysText, clicksText);
 
       chips.push({
         id: DAILY_STATS_SKILL_ID,
         accent: clockedOut ? 'lime' : 'violet',
         iconSvg: ICON_DAILY_STATS_SVG,
         valueText: keysText,
-        unitText: zh ? '键' : 'keys',
-        badgeText: clockedOut ? (zh ? '已下班' : 'Off') : undefined,
+        unitText: zh ? '键' : tx('keys'),
+        badgeText: clockedOut ? (zh ? '已下班' : tx('Off')) : undefined,
         tooltip,
         onClick: () => this.openSkill(DAILY_STATS_SKILL_ID),
       });
@@ -739,10 +740,10 @@ export class SkillDockController {
         accent: 'amber',
         iconSvg: ICON_CAFE_SVG,
         valueText: cupsText,
-        unitText: zh ? '杯' : 'cups',
+        unitText: zh ? '杯' : tx('cups'),
         tooltip: zh
           ? `猫猫咖啡厅 · 今日已冲泡 ${cupsText} 杯（点击开张）`
-          : `Cat Café · ${cupsText} cups brewed today (Click to open)`,
+          : tx('Cat Café · {0} cups brewed today (Click to open)', cupsText),
         onClick: () => this.openSkill(CAT_CAFE_SKILL_ID),
       });
     }
@@ -752,10 +753,10 @@ export class SkillDockController {
         id: CAT_PIANO_SKILL_ID,
         accent: 'amber',
         iconSvg: CAT_PIANO_DOCK_ICON_SVG,
-        valueText: zh ? '钢琴厅' : 'Piano',
+        valueText: zh ? '钢琴厅' : tx('Piano'),
         tooltip: zh
           ? '猫猫钢琴厅 · 点击展开 3D 三角钢琴舞台'
-          : 'Cat Concert Piano · Click to open 3D Grand Piano',
+          : tx('Cat Concert Piano · Click to open 3D Grand Piano'),
         onClick: () => this.openSkill(CAT_PIANO_SKILL_ID),
       });
     }
@@ -830,8 +831,8 @@ export class SkillDockController {
         ? `今日打字战绩 · ${keysText} 键 / ${clicksText} 点击 · 已下班 ${this.daily.clockOutAt}（点击打开）`
         : `今日打字战绩 · ${keysText} 键 / ${clicksText} 点击（点击打开战绩卡）`
       : clockedOut
-        ? `Daily Typing Report · ${keysText} keys / ${clicksText} clicks · Clocked out ${this.daily.clockOutAt}`
-        : `Daily Typing Report · ${keysText} keys / ${clicksText} clicks (Click to open)`;
+        ? tx('Daily Typing Report · {0} keys / {1} clicks · Clocked out {2}', keysText, clicksText, this.daily.clockOutAt)
+        : tx('Daily Typing Report · {0} keys / {1} clicks (Click to open)', keysText, clicksText);
 
     if (pulse) {
       this.dailyChipEl.classList.add('is-ticking');

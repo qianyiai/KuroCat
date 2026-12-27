@@ -14,6 +14,7 @@ import {
   type VisitPeerProfile,
   type VisitRoomState,
 } from './visitTypes';
+import { tx } from '../sourceText';
 
 function parseVisitMatchVibe(raw: unknown): VisitMatchVibe {
   const s = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
@@ -588,7 +589,7 @@ export class KuroVisitClient {
     if (t === 'incoming_knock') {
       this.cb.onIncomingKnock?.({
         fromUid: String(msg.fromUid || ''),
-        fromNick: String(msg.fromNick || '好友'),
+        fromNick: String(msg.fromNick || tx('好友')),
         fromBreed: String(msg.fromBreed || 'orange-tabby'),
         mode: msg.mode === 'piano' ? 'piano' : 'desk',
         fromAppearance: (msg.fromAppearance as VisitIncomingKnock['fromAppearance']) ?? null,
@@ -597,12 +598,12 @@ export class KuroVisitClient {
     }
 
     if (t === 'knock_sent') {
-      this.cb.onKnockSent?.(String(msg.targetUid || ''), String(msg.targetNick || '好友'));
+      this.cb.onKnockSent?.(String(msg.targetUid || ''), String(msg.targetNick || tx('好友')));
       return;
     }
 
     if (t === 'knock_declined') {
-      this.cb.onKnockDeclined?.(String(msg.targetUid || ''), String(msg.targetNick || '好友'));
+      this.cb.onKnockDeclined?.(String(msg.targetUid || ''), String(msg.targetNick || tx('好友')));
       return;
     }
 
@@ -659,7 +660,7 @@ export class KuroVisitClient {
 
     if (t === 'friend_req_received') {
       this.cb.onFriendReqReceived?.(
-        String(msg.fromNick || '陌生搭子'),
+        String(msg.fromNick || tx('陌生搭子')),
         String(msg.fromBreed || 'orange-tabby'),
       );
       return;
@@ -677,7 +678,7 @@ export class KuroVisitClient {
 
     if (t === 'friend_exchanged') {
       const peerUid = normalizeUidInput(String(msg.peerUid || ''));
-      const peerNick = String(msg.peerNick || '好友');
+      const peerNick = String(msg.peerNick || tx('好友'));
       const peerBreed = String(msg.peerBreed || 'orange-tabby');
       const freeChatUnlocked = msg.freeChatUnlocked !== false;
       if (this.room) {
@@ -729,7 +730,7 @@ export class KuroVisitClient {
         friendReqUsed: false,
         peer: {
           uid: String(peerRaw.uid || ''),
-          nick: String(peerRaw.nick || '好友'),
+          nick: String(peerRaw.nick || tx('好友')),
           breed: String(peerRaw.breed || 'orange-tabby'),
         },
       };
@@ -743,7 +744,7 @@ export class KuroVisitClient {
       const peerRaw = (msg.peer || {}) as Record<string, unknown>;
       const peer: VisitPeerProfile = {
         uid: String(peerRaw.uid || ''),
-        nick: String(peerRaw.nick || '好友'),
+        nick: String(peerRaw.nick || tx('好友')),
         breed: String(peerRaw.breed || 'orange-tabby'),
       };
       if (this.room) {
@@ -757,7 +758,7 @@ export class KuroVisitClient {
       this.room = null;
       this.cb.onPeerLeft?.(
         String(msg.uid || ''),
-        String(msg.nick || '好友'),
+        String(msg.nick || tx('好友')),
         String(msg.reason || 'left'),
       );
       return;
@@ -792,7 +793,7 @@ export class KuroVisitClient {
         parsed.push({
           reqId: String(o.reqId || ''),
           fromUid,
-          fromNick: String(o.fromNick || '猫友'),
+          fromNick: String(o.fromNick || tx('猫友')),
           fromBreed: String(o.fromBreed || 'black'),
           note: String(o.note || ''),
           createdAt: Number(o.createdAt || Date.now()),
@@ -809,7 +810,7 @@ export class KuroVisitClient {
         this.cb.onUidFriendIncoming?.({
           reqId: String(o.reqId || ''),
           fromUid,
-          fromNick: String(o.fromNick || '猫友'),
+          fromNick: String(o.fromNick || tx('猫友')),
           fromBreed: String(o.fromBreed || 'black'),
           note: String(o.note || ''),
           createdAt: Number(o.createdAt || Date.now()),
@@ -830,7 +831,7 @@ export class KuroVisitClient {
     if (t === 'uid_friend_accepted') {
       this.cb.onUidFriendAccepted?.({
         peerUid: normalizeUidInput(String(msg.peerUid || '')),
-        peerNick: String(msg.peerNick || '猫友'),
+        peerNick: String(msg.peerNick || tx('猫友')),
         peerBreed: String(msg.peerBreed || 'black'),
       });
       return;
@@ -874,7 +875,7 @@ export class KuroVisitClient {
     }
 
     if (t === 'error') {
-      this.cb.onError?.(String(msg.code || 'ERR'), String(msg.msg || '连接异常'));
+      this.cb.onError?.(String(msg.code || 'ERR'), String(msg.msg || tx('连接异常')));
       return;
     }
 

@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { getActiveLocale, onLocaleChange, t } from './i18n';
+import { tx, txMsg } from './sourceText';
 import { openSkillImportWithCode } from './menuInlineSkills';
 import {
   isNonCatBreedId,
@@ -37,18 +38,18 @@ interface AccessoryDefaultMeta {
 }
 
 const ACCESSORY_DEFAULTS: Record<string, AccessoryDefaultMeta> = {
-  'witch-hat': { name: '星夜小巫师帽', recolorable: true, defaultColor: '#2d214a', defaultAccent: '#f5c842' },
-  beret: { name: '法式奶油贝雷帽', recolorable: true, defaultColor: '#c44552', defaultAccent: '#f5d27a' },
-  sprout: { name: '幸运小发芽', recolorable: true, defaultColor: '#66cc52', defaultAccent: '#b4f06c' },
-  halo: { name: '浮空天使光环', recolorable: true, defaultColor: '#ffe066', defaultAccent: '#fff6c2' },
-  'straw-hat': { name: '夏日海风草帽', recolorable: true, defaultColor: '#e9c87b', defaultAccent: '#d9483b' },
-  'fish-clip': { name: '招财小鱼发卡', recolorable: true, defaultColor: '#48b8e8', defaultAccent: '#ffe27a' },
-  'chef-hat': { name: '小主厨高帽', recolorable: true, defaultColor: '#f8f9fc', defaultAccent: '#e2e6f0' },
-  'bucket-hat': { name: '软萌奶酪渔夫帽', recolorable: true, defaultColor: '#f0d89c', defaultAccent: '#c45b47' },
-  'pixel-shades': { name: '大佬像素黑超墨镜', recolorable: false, defaultColor: '#111218', defaultAccent: '#ffffff' },
-  'round-glasses': { name: '学霸金丝圆框眼镜', recolorable: false, defaultColor: '#e6be5a', defaultAccent: '#9fdcff' },
-  'heart-blush': { name: '星光爱心腮红贴', recolorable: false, defaultColor: '#ff7fa8', defaultAccent: '#ffe27a' },
-  'red-bowtie': { name: '绅士丝绒蝴蝶领结', recolorable: true, defaultColor: '#d93b48', defaultAccent: '#f5c842' },
+  'witch-hat': { get name() { return tx('星夜小巫师帽'); }, recolorable: true, defaultColor: '#2d214a', defaultAccent: '#f5c842' },
+  beret: { get name() { return tx('法式奶油贝雷帽'); }, recolorable: true, defaultColor: '#c44552', defaultAccent: '#f5d27a' },
+  sprout: { get name() { return tx('幸运小发芽'); }, recolorable: true, defaultColor: '#66cc52', defaultAccent: '#b4f06c' },
+  halo: { get name() { return tx('浮空天使光环'); }, recolorable: true, defaultColor: '#ffe066', defaultAccent: '#fff6c2' },
+  'straw-hat': { get name() { return tx('夏日海风草帽'); }, recolorable: true, defaultColor: '#e9c87b', defaultAccent: '#d9483b' },
+  'fish-clip': { get name() { return tx('招财小鱼发卡'); }, recolorable: true, defaultColor: '#48b8e8', defaultAccent: '#ffe27a' },
+  'chef-hat': { get name() { return tx('小主厨高帽'); }, recolorable: true, defaultColor: '#f8f9fc', defaultAccent: '#e2e6f0' },
+  'bucket-hat': { get name() { return tx('软萌奶酪渔夫帽'); }, recolorable: true, defaultColor: '#f0d89c', defaultAccent: '#c45b47' },
+  'pixel-shades': { get name() { return tx('大佬像素黑超墨镜'); }, recolorable: false, defaultColor: '#111218', defaultAccent: '#ffffff' },
+  'round-glasses': { get name() { return tx('学霸金丝圆框眼镜'); }, recolorable: false, defaultColor: '#e6be5a', defaultAccent: '#9fdcff' },
+  'heart-blush': { get name() { return tx('星光爱心腮红贴'); }, recolorable: false, defaultColor: '#ff7fa8', defaultAccent: '#ffe27a' },
+  'red-bowtie': { get name() { return tx('绅士丝绒蝴蝶领结'); }, recolorable: true, defaultColor: '#d93b48', defaultAccent: '#f5c842' },
 };
 
 function getSlotLabel(slot: AccessoryTabSlot): string {
@@ -447,18 +448,18 @@ function getSlotLabelAndMeta(slot: AccessoryTabSlot): { name: string; def?: Acce
   const isZh = getActiveLocale().toLowerCase().startsWith('zh');
   if (a.customSlotMeta?.[slot]) {
     return {
-      name: a.customSlotMeta[slot]?.name || (isZh ? `${getSlotLabel(slot)}自定义` : `${getSlotLabel(slot)} Custom`),
+      name: a.customSlotMeta[slot]?.name || (isZh ? `${getSlotLabel(slot)}自定义` : tx('{0} Custom', getSlotLabel(slot))),
       isCustom: true,
     };
   }
   if (slot !== 'headset' && a.communitySlotMeta?.[slot]) {
     return {
-      name: a.communitySlotMeta[slot]?.name || (isZh ? `${getSlotLabel(slot)}社区饰品` : `${getSlotLabel(slot)} Accessory`),
+      name: a.communitySlotMeta[slot]?.name || (isZh ? `${getSlotLabel(slot)}社区饰品` : tx('{0} Accessory', getSlotLabel(slot))),
       isCustom: true,
     };
   }
   if (slot === 'headset') {
-    return { name: isZh ? 'KuroCat 电竞耳机' : 'KuroCat Headset', isCustom: false };
+    return { name: isZh ? 'KuroCat 电竞耳机' : tx('KuroCat Headset'), isCustom: false };
   }
   const id = slot === 'headTop' ? a.headTop : slot === 'face' ? a.face : a.neck;
   const def = id ? ACCESSORY_DEFAULTS[id] : undefined;
@@ -733,7 +734,7 @@ async function editImportedSkinInStudio(imp: WardrobeImportedSkin): Promise<void
   } catch (err) {
     showStatus(
       skinStatusEl,
-      t('menu.inline_open_studio_failed', { err: err instanceof Error ? err.message : String(err) }),
+      t('menu.inline_open_studio_failed', { err: txMsg(err instanceof Error ? err.message : String(err)) }),
       'err',
     );
   }
@@ -816,7 +817,7 @@ async function handleImportCode(inputEl: HTMLInputElement | null, statusEl: HTML
         showStatus(statusEl, t('menu.inline_acc_worn_cat', { name: payload.name }), 'ok');
       }
     } catch (err) {
-      showStatus(statusEl, err instanceof Error ? err.message : String(err), 'err');
+      showStatus(statusEl, txMsg(err instanceof Error ? err.message : String(err)), 'err');
     }
     return;
   }
@@ -826,7 +827,7 @@ async function handleImportCode(inputEl: HTMLInputElement | null, statusEl: HTML
   try {
     const resolved = await resolveAdoptCode(raw, wardrobe.plazaBaseUrl);
     if (!resolved.ok) {
-      showStatus(statusEl, resolved.error, 'err');
+      showStatus(statusEl, txMsg(resolved.error), 'err');
       return;
     }
     const pkg = resolved.pkg;
@@ -865,7 +866,7 @@ async function handleImportCode(inputEl: HTMLInputElement | null, statusEl: HTML
       });
     }
   } catch (err) {
-    showStatus(statusEl, err instanceof Error ? err.message : String(err), 'err');
+    showStatus(statusEl, txMsg(err instanceof Error ? err.message : String(err)), 'err');
   }
 }
 
@@ -939,7 +940,7 @@ function renderImportedSkins(): void {
         host.onAppliedSkin?.(nextSettings, nextWardrobe);
       } catch (err) {
         console.error('Failed to apply imported skin:', err);
-        showStatus(skinStatusEl, err instanceof Error ? err.message : String(err), 'err');
+        showStatus(skinStatusEl, txMsg(err instanceof Error ? err.message : String(err)), 'err');
       }
     });
     row.appendChild(mainBtn);

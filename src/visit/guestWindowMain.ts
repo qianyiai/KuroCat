@@ -1,3 +1,4 @@
+import { followAppLocale } from '../windowLocale';
 import { invoke } from '@tauri-apps/api/core';
 import { emit, emitTo, listen } from '@tauri-apps/api/event';
 import { catAudio } from '../audio';
@@ -33,6 +34,7 @@ import {
   type VisitGuestRidePayload,
   type VisitGuestSyncPayload,
 } from './visitTypes';
+import { tx } from '../sourceText';
 
 interface GuestShadowRig {
   catShadow?: { visible: boolean };
@@ -162,7 +164,7 @@ try {
 } catch (err) {
   console.error('[visit-guest] WebGL init failed:', err);
   if (bubbleEl) {
-    bubbleEl.textContent = '⚠️ 3D 渲染暂不可用，请检查显卡驱动或 WebGL 支持';
+    bubbleEl.textContent = tx('⚠️ 3D 渲染暂不可用，请检查显卡驱动或 WebGL 支持');
     bubbleEl.classList.remove('hidden');
   }
   return;
@@ -184,7 +186,7 @@ engine.setOnCustomCharacterLoaded(() => {
 });
 engine.onInteractionSync = (ev) => {
   if (ev.kind === 'emotion' && ev.emotion === 'dizzy') {
-    showBubble('🌀 呜哇晃晕啦…天旋地转喵~', 2800);
+    showBubble(tx('🌀 呜哇晃晕啦…天旋地转喵~'), 2800);
   }
 };
 if (!document.hidden) {
@@ -288,7 +290,7 @@ let rideTargetTiltZ = 0;
 let rideX = 0;
 let rideY = 0;
 let rideRoll = 0;
-let currentDisplayName = '好友猫';
+let currentDisplayName = tx('好友猫');
 let currentAnonymous = false;
 let currentFreeChatUnlocked = true;
 let currentFriendState: VisitFriendExchangeState = 'friends';
@@ -318,11 +320,11 @@ function applyGuestOpacityUI(): void {
   }
   if (opacityResetEl) {
     const following = guestOpacityOverride === null;
-    opacityResetEl.textContent = following ? '跟随' : `${pct}%`;
+    opacityResetEl.textContent = following ? tx('跟随') : `${pct}%`;
     opacityResetEl.classList.toggle('active', following);
     opacityResetEl.title = following
-      ? `正在跟随自己猫咪的不透明度 (${pct}%)；拖动滑块可单独调节好友猫`
-      : `已单独设为 ${pct}%；点击恢复跟随自己猫咪 (${Math.round(hostOpacity * 100)}%)`;
+      ? tx('正在跟随自己猫咪的不透明度 ({0}%)；拖动滑块可单独调节好友猫', pct)
+      : tx('已单独设为 {0}%；点击恢复跟随自己猫咪 ({1}%)', pct, Math.round(hostOpacity * 100));
   }
 }
 let currentFriendReqUsed = false;
@@ -509,15 +511,15 @@ function setDropPreview(preview: string): void {
   if (next === currentDropPreview) return;
   currentDropPreview = next;
   if (next === 'stack') {
-    dropPreviewEl.textContent = '🐱 松手叠叠乐';
+    dropPreviewEl.textContent = tx('🐱 松手叠叠乐');
     dropPreviewEl.dataset.intent = 'stack';
     dropPreviewEl.classList.remove('hidden');
   } else if (next === 'co-type') {
-    dropPreviewEl.textContent = '⌨️ 松手一起敲键盘';
+    dropPreviewEl.textContent = tx('⌨️ 松手一起敲键盘');
     dropPreviewEl.dataset.intent = 'co-type';
     dropPreviewEl.classList.remove('hidden');
   } else if (next === 'edge-left' || next === 'edge-right') {
-    dropPreviewEl.textContent = '👀 松手贴边探头';
+    dropPreviewEl.textContent = tx('👀 松手贴边探头');
     dropPreviewEl.dataset.intent = 'edge';
     dropPreviewEl.classList.remove('hidden');
   } else {
@@ -539,7 +541,7 @@ function endGuestScruffDrag(): void {
 function syncPropButtonsUI(): void {
   const meta = VISIT_GUEST_PROP_META[currentGuestProp];
   btnPropEl.textContent = meta.emoji;
-  btnPropEl.title = `当前随身道具：${meta.label}（点击随时切换）`;
+  btnPropEl.title = tx('当前随身道具：{0}（点击随时切换）', meta.label);
   document.querySelectorAll<HTMLButtonElement>('#vg-prop-grid [data-vg-prop]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.vgProp === currentGuestProp);
   });
@@ -549,18 +551,18 @@ function buildPropSwitchBubble(prop: VisitGuestProp, detachedFrom: VisitGuestDoc
   const meta = VISIT_GUEST_PROP_META[prop];
   if (detachedFrom === 'stack' || detachedFrom === 'stack-host-top') {
     return prop === 'pure'
-      ? '🐾 跳下来收起小道具，乖乖揣手陪你~'
-      : `跳下来换上 ${meta.emoji} ${meta.label}陪你啦~`;
+      ? tx('🐾 跳下来收起小道具，乖乖揣手陪你~')
+      : tx('跳下来换上 {0} {1}陪你啦~', meta.emoji, meta.label);
   }
   if (detachedFrom === 'co-type') {
     return prop === 'pure'
-      ? '🐾 先收起键盘，乖乖揣手陪你~'
-      : `先收起键盘，换上 ${meta.emoji} ${meta.label}陪你~`;
+      ? tx('🐾 先收起键盘，乖乖揣手陪你~')
+      : tx('先收起键盘，换上 {0} {1}陪你~', meta.emoji, meta.label);
   }
   if (detachedFrom === 'edge-left' || detachedFrom === 'edge-right') {
     return prop === 'pure'
-      ? '🐾 回到身旁，乖乖揣手陪你~'
-      : `回到身旁，换上 ${meta.emoji} ${meta.label}陪你~`;
+      ? tx('🐾 回到身旁，乖乖揣手陪你~')
+      : tx('回到身旁，换上 {0} {1}陪你~', meta.emoji, meta.label);
   }
   return meta.selfSwitchBubble;
 }
@@ -590,13 +592,13 @@ function applyGuestProp(
 function getModeChipText(): string {
   const propLabel = VISIT_GUEST_PROP_META[currentGuestProp].shortLabel;
   const modeDesc: Record<VisitGuestDockMode, string> = {
-    'co-type': '⌨️ 共用键盘一起敲',
-    beside: `🤝 并排 · ${propLabel}`,
-    stack: '🐱 下巴枕头顶',
-    'stack-host-top': '🖤 主猫枕头顶',
-    free: `自由陪坐 · ${propLabel}`,
-    'edge-left': '左侧贴边探头',
-    'edge-right': '右侧贴边探头',
+    'co-type': tx('⌨️ 共用键盘一起敲'),
+    beside: tx('🤝 并排 · {0}', propLabel),
+    stack: tx('🐱 下巴枕头顶'),
+    'stack-host-top': tx('🖤 主猫枕头顶'),
+    free: tx('自由陪坐 · {0}', propLabel),
+    'edge-left': tx('左侧贴边探头'),
+    'edge-right': tx('右侧贴边探头'),
   };
   return `🐾 ${currentDisplayName.slice(0, 8)} · ${modeDesc[currentMode]}`;
 }
@@ -630,7 +632,7 @@ function applyDockModeUI(mode: VisitGuestDockMode, announce = false, side?: stri
   modeChipEl.textContent = getModeChipText();
   btnCoTypeEl.classList.toggle('active', mode === 'co-type');
   btnStackEl.classList.toggle('active', mode === 'stack');
-  btnStackEl.textContent = mode === 'stack' ? '🐾 下来' : '🐱 叠叠乐';
+  btnStackEl.textContent = mode === 'stack' ? tx('🐾 下来') : tx('🐱 叠叠乐');
   btnSnapBackEl.classList.toggle('active', mode === 'beside');
   btnFreeEl.classList.toggle('active', mode === 'free');
   const poseIcon =
@@ -643,7 +645,7 @@ function applyDockModeUI(mode: VisitGuestDockMode, announce = false, side?: stri
           : mode.startsWith('edge')
             ? '👀'
             : '🐾';
-  btnPoseEl.textContent = `${poseIcon} 姿势`;
+  btnPoseEl.textContent = tx('{0} 姿势', poseIcon);
   // Only re-flash chip or resize WebGL when dock mode/side ACTUALLY changed (never stutter on window moves!)
   if (changed) {
     if (!isDraggingGuest && (announce || modeChanged)) flashModeChip();
@@ -754,23 +756,23 @@ function syncFriendAndChatUI(): void {
   const showIncoming = currentAnonymous && currentFriendState === 'received';
   friendBannerEl.classList.toggle('hidden', !showIncoming);
   if (showIncoming) {
-    friendBannerTextEl.textContent = `⭐ ${(currentIncomingReqNick || currentDisplayName).slice(0, 6)} 申请加好友`;
+    friendBannerTextEl.textContent = tx('⭐ {0} 申请加好友', (currentIncomingReqNick || currentDisplayName).slice(0, 6));
   }
 
   if (currentFriendState === 'sent') {
-    btnReqFriendEl.textContent = '⏳ 已发送申请，等待同意…';
+    btnReqFriendEl.textContent = tx('⏳ 已发送申请，等待同意…');
     btnReqFriendEl.disabled = true;
   } else if (currentFriendState === 'declined' || currentFriendReqUsed) {
-    btnReqFriendEl.textContent = '本局已申请过好友（限1次）';
+    btnReqFriendEl.textContent = tx('本局已申请过好友（限1次）');
     btnReqFriendEl.disabled = true;
   } else if (currentFriendState === 'received') {
-    btnReqFriendEl.textContent = '⭐ 同意互加好友并解锁自由聊';
+    btnReqFriendEl.textContent = tx('⭐ 同意互加好友并解锁自由聊');
     btnReqFriendEl.disabled = false;
   } else {
-    btnReqFriendEl.textContent = '⭐ 申请加好友（本局限1次）';
+    btnReqFriendEl.textContent = tx('⭐ 申请加好友（本局限1次）');
     btnReqFriendEl.disabled = false;
   }
-  btnChatEl.title = locked ? '发预设短语 / 申请加好友解锁自由聊' : '发气泡聊天';
+  btnChatEl.title = locked ? tx('发预设短语 / 申请加好友解锁自由聊') : tx('发气泡聊天');
   syncGuestInteractiveUiState();
 }
 
@@ -786,7 +788,7 @@ function applySyncPayload(sync: ExtendedVisitGuestSyncPayload): void {
   if (!guestSyncActive) {
     return;
   }
-  currentDisplayName = sync.peerDisplayName || sync.peerNick || '好友猫';
+  currentDisplayName = sync.peerDisplayName || sync.peerNick || tx('好友猫');
   setMainInviteCardActive(Boolean(sync.mainHasInviteCard));
   if (typeof sync.nearMain === 'boolean') {
     guestNearMain = sync.nearMain;
@@ -956,7 +958,7 @@ function handleFx(fx: VisitGuestFxPayload): void {
     const meta = TREAT_FLAVOR_META[fx.flavor] ?? TREAT_FLAVOR_META.salmon;
     const el = document.createElement('div');
     el.className = 'vg-treat-fx';
-    el.textContent = `${meta.emoji} ${meta.label}猫条`;
+    el.textContent = tx('{0} {1}猫条', meta.emoji, meta.label);
     rootEl.appendChild(el);
     engine.applyRemotePet('chin', 0);
     playPurrBurst('chin', 1400);
@@ -1073,7 +1075,7 @@ function handleTap(clientX: number, clientY: number): void {
   }
   if (zone === 'nose') {
     engine.triggerBoopDemo();
-    showBubble('🤧 阿嚏！别点我鼻头~', 2200);
+    showBubble(tx('🤧 阿嚏！别点我鼻头~'), 2200);
     emitAction({ action: 'boop' });
     return;
   }
@@ -1081,7 +1083,7 @@ function handleTap(clientX: number, clientY: number): void {
     const kind = zone === 'head' ? 'head' : 'chin';
     engine.applyRemotePet(kind, 0);
     playPurrBurst(kind === 'chin' ? 'chin' : 'normal', 1200);
-    showBubble(kind === 'chin' ? '呼噜呼噜…挠下巴好舒服 💛' : '蹭蹭你的手心 ✨', 2300);
+    showBubble(kind === 'chin' ? tx('呼噜呼噜…挠下巴好舒服 💛') : tx('蹭蹭你的手心 ✨'), 2300);
     spawnHearts(5);
     emitAction({ action: 'pet', kind });
     return;
@@ -1105,9 +1107,9 @@ function triggerTailPoke(): void {
   const escalated = tailPokeTimes.length >= 3;
   if (escalated) {
     tailPokeTimes = [];
-    showBubble('💢 喵嗷！别扯我尾巴（老吴警告）！', 2800);
+    showBubble(tx('💢 喵嗷！别扯我尾巴（老吴警告）！'), 2800);
   } else {
-    showBubble('😾 别戳我尾巴呀！', 2100);
+    showBubble(tx('😾 别戳我尾巴呀！'), 2100);
   }
   emitAction({ action: 'tail', escalated });
 }
@@ -1273,7 +1275,7 @@ stageEl.addEventListener('dblclick', (e) => {
   if (zone !== 'tail' && zone !== 'nose' && zone !== null) {
     engine.applyRemoteTap('body');
     catAudio.playSoftLand();
-    showBubble('👋 咦！你拍了拍我', 2300);
+    showBubble(tx('👋 咦！你拍了拍我'), 2300);
     spawnHearts(3);
     emitAction({ action: 'pat' });
   }
@@ -1350,9 +1352,9 @@ if (opacityResetEl) {
       guestOpacityOverride = null;
       saveStoredGuestOpacityOverride(null);
       applyGuestOpacityUI();
-      showBubble(`💧 好友透明度已恢复跟随 (${Math.round(hostOpacity * 100)}%)`, 2000);
+      showBubble(tx('💧 好友透明度已恢复跟随 ({0}%)', Math.round(hostOpacity * 100)), 2000);
     } else {
-      showBubble(`💧 当前已跟随自己猫咪 (${Math.round(hostOpacity * 100)}%)`, 1800);
+      showBubble(tx('💧 当前已跟随自己猫咪 ({0}%)', Math.round(hostOpacity * 100)), 1800);
     }
   });
 }
@@ -1364,11 +1366,11 @@ btnCoTypeEl.addEventListener('click', (e) => {
   void invoke('set_visit_guest_dock_mode', { mode: nextMode }).catch(() => {});
   emitAction({ action: 'set-dock-mode', mode: nextMode });
   if (nextMode === 'co-type') {
-    showBubble('⌨️ 收起坐垫！一起敲键盘~', 2400);
+    showBubble(tx('⌨️ 收起坐垫！一起敲键盘~'), 2400);
     catAudio.playSoftLand();
   } else {
     const propMeta = VISIT_GUEST_PROP_META[currentGuestProp];
-    showBubble(`${propMeta.emoji} 挪到旁边铺好${propMeta.label}陪你~`, 2200);
+    showBubble(tx('{0} 挪到旁边铺好{1}陪你~', propMeta.emoji, propMeta.label), 2200);
   }
 });
 
@@ -1379,12 +1381,12 @@ btnStackEl.addEventListener('click', (e) => {
   void invoke('set_visit_guest_dock_mode', { mode: nextMode }).catch(() => {});
   emitAction({ action: 'set-dock-mode', mode: nextMode });
   if (nextMode === 'stack') {
-    showBubble('🐱⬆️🐱 叠叠乐！趴你头顶监工啦', 2800);
+    showBubble(tx('🐱⬆️🐱 叠叠乐！趴你头顶监工啦'), 2800);
     spawnHearts(5);
     catAudio.playSoftLand();
   } else {
     const propMeta = VISIT_GUEST_PROP_META[currentGuestProp];
-    showBubble(`${propMeta.emoji} 跳下来摆好${propMeta.label}陪你~`, 2400);
+    showBubble(tx('{0} 跳下来摆好{1}陪你~', propMeta.emoji, propMeta.label), 2400);
   }
 });
 
@@ -1393,7 +1395,7 @@ btnSnapBackEl.addEventListener('click', (e) => {
   setActivePopover('none');
   void invoke('set_visit_guest_dock_mode', { mode: 'beside' }).catch(() => {});
   emitAction({ action: 'set-dock-mode', mode: 'beside' });
-  showBubble('🧲 咻一下吸附回你身边啦！', 2200);
+  showBubble(tx('🧲 咻一下吸附回你身边啦！'), 2200);
 });
 
 btnFreeEl.addEventListener('click', (e) => {
@@ -1401,7 +1403,7 @@ btnFreeEl.addEventListener('click', (e) => {
   setActivePopover('none');
   void invoke('set_visit_guest_dock_mode', { mode: 'free' }).catch(() => {});
   emitAction({ action: 'set-dock-mode', mode: 'free' });
-  showBubble('🚀 拖我放到桌面任意角落吧~', 2200);
+  showBubble(tx('🚀 拖我放到桌面任意角落吧~'), 2200);
 });
 
 btnPropEl.addEventListener('click', (e) => {
@@ -1532,6 +1534,7 @@ if (typeof ResizeObserver !== 'undefined') {
 
 // ── Tauri Event Subscriptions ─────────────────────────────────────────────────
 async function bootListeners(): Promise<void> {
+  void followAppLocale(syncPropButtonsUI).then(syncPropButtonsUI);
   syncGuestPillSuppression();
   applyGuestOpacityUI();
   void invoke<{ opacity?: number }>('get_settings')

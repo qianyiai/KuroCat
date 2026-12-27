@@ -1,3 +1,4 @@
+import { usesZhText } from '../sourceText';
 import * as T from 'three';
 import {
   AQUARIUM_SPECIES_MAP,
@@ -646,7 +647,7 @@ export function buildSchool(
       const shadowB = makeShadow(0, 0, 0, 1, 1, 0.2);
       const tag = document.createElement('span');
       let language = locale();
-      const labelText = () => (language.toLowerCase().startsWith('zh') ? spec.shortZh : spec.shortEn);
+      const labelText = () => (usesZhText(language) ? spec.shortZh : spec.shortEn);
       tag.textContent = labelText();
       tag.hidden = true;
       labels.append(tag);
@@ -1788,7 +1789,7 @@ export function buildSchool(
     const shadow = makeShadow(0, 0, 0, 1, 1, 0.2);
     const tag = document.createElement('span');
     let language = locale();
-    const labelText = () => (language.toLowerCase().startsWith('zh') ? spec.shortZh : spec.shortEn);
+    const labelText = () => (usesZhText(language) ? spec.shortZh : spec.shortEn);
     tag.textContent = labelText();
     tag.hidden = true;
     labels.append(tag);

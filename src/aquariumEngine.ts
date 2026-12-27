@@ -17,6 +17,7 @@ import {
   type CoopPairPartnerRole,
   type CoopPairPartnerSpeciesId,
 } from './coopFishProcedural';
+import { tx, usesZhText } from './sourceText';
 
 const TAU = Math.PI * 2;
 const STRIP_COUNT = 24;
@@ -4147,7 +4148,7 @@ export class IllustratedAquariumEngine {
    * (zero probability numbers!), automatically nudging colliding labels vertically & horizontally.
    */
   private drawAllFishNameplates(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-    const isEn = !this.getLocale().toLowerCase().startsWith('zh');
+    const isEn = !usesZhText(this.getLocale());
     ctx.save();
     ctx.font = '600 10.5px "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif';
     ctx.textBaseline = 'middle';
@@ -4281,8 +4282,8 @@ export class IllustratedAquariumEngine {
   }
 
   private drawEmptyHint(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-    const isEn = !this.getLocale().toLowerCase().startsWith('zh');
-    const text = isEn ? 'Fish you catch will swim here 🎣' : '钓到的鱼儿会自动游进这里 🎣';
+    const isEn = !usesZhText(this.getLocale());
+    const text = isEn ? 'Fish you catch will swim here 🎣' : tx('钓到的鱼儿会自动游进这里 🎣');
     ctx.save();
     ctx.font = '500 12px "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif';
     ctx.textAlign = 'center';

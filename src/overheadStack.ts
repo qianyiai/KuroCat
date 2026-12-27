@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { getActiveLocale } from './i18n';
+import { tx } from './sourceText';
 
 export type SkillBubbleAccent = 'violet' | 'sky' | 'amber' | 'lime' | 'rose';
 
@@ -391,7 +392,7 @@ export class OverheadSkillBubbleController {
       const closeBtn = document.createElement('button');
       closeBtn.type = 'button';
       closeBtn.className = 'skill-bubble-close';
-      closeBtn.title = zh ? '关闭提示' : 'Dismiss';
+      closeBtn.title = zh ? '关闭提示' : tx('Dismiss');
       closeBtn.setAttribute('aria-label', closeBtn.title);
       closeBtn.textContent = '×';
       closeBtn.addEventListener('click', (ev) => {
@@ -439,7 +440,7 @@ export class OverheadSkillBubbleController {
       qBtn.className = 'skill-queue-pill';
       qBtn.textContent = zh
         ? `+${hiddenCount} 条排队提醒（点击轮换）`
-        : `+${hiddenCount} queued (click to cycle)`;
+        : tx('+{0} queued (click to cycle)', hiddenCount);
       qBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
         this.lastDomClickAt = performance.now();

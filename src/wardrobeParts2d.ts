@@ -1,6 +1,7 @@
 import type { KuroCatEngine } from './catEngine';
 import { resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
 import type { CatDiagramNodeId, CatPart2DId, CustomCatParts2D } from './wardrobeTypes';
+import { tx } from './sourceText';
 
 function traceRoundRectPath(
   ctx: CanvasRenderingContext2D,
@@ -50,9 +51,9 @@ export const CAT_PART_2D_ORDER: readonly CatPart2DId[] = [
 export const CAT_PART_2D_SPECS: Record<CatPart2DId, CatPart2DSpec> = {
   ears: {
     id: 'ears',
-    label: '耳朵',
-    shortDesc: '左右猫耳外轮廓与耳蜗纹理',
-    bleedHint: '虚线外扩区用于耳朵抖动、飞机耳与头部衔接表现',
+    get label() { return tx('耳朵'); },
+    get shortDesc() { return tx('左右猫耳外轮廓与耳蜗纹理'); },
+    get bleedHint() { return tx('虚线外扩区用于耳朵抖动、飞机耳与头部衔接表现'); },
     exportW: 360,
     exportH: 220,
     logicalW: 112,
@@ -62,9 +63,9 @@ export const CAT_PART_2D_SPECS: Record<CatPart2DId, CatPart2DSpec> = {
   },
   head: {
     id: 'head',
-    label: '头部',
-    shortDesc: '与 2D 小猫完全一致的圆润脸颊轮廓（自动保留全套原版动态五官与微表情）',
-    bleedHint: '橘色虚线外扩区用于左右转头与转脖子时的无缝衔接；原版动态眼睛（仅支持 RGB 调色）与全套微表情自动保留在最上层',
+    get label() { return tx('头部'); },
+    get shortDesc() { return tx('与 2D 小猫完全一致的圆润脸颊轮廓（自动保留全套原版动态五官与微表情）'); },
+    get bleedHint() { return tx('橘色虚线外扩区用于左右转头与转脖子时的无缝衔接；原版动态眼睛（仅支持 RGB 调色）与全套微表情自动保留在最上层'); },
     exportW: 400,
     exportH: 320,
     logicalW: 124,
@@ -73,9 +74,9 @@ export const CAT_PART_2D_SPECS: Record<CatPart2DId, CatPart2DSpec> = {
   },
   leftArm: {
     id: 'leftArm',
-    label: '左手臂',
-    shortDesc: '上宽下窄微弧形猫臂 + 圆润肉垫小猫爪',
-    bleedHint: '虚线外扩区用于手臂抬起、敲键与肩部衔接过渡',
+    get label() { return tx('左手臂'); },
+    get shortDesc() { return tx('上宽下窄微弧形猫臂 + 圆润肉垫小猫爪'); },
+    get bleedHint() { return tx('虚线外扩区用于手臂抬起、敲键与肩部衔接过渡'); },
     exportW: 220,
     exportH: 360,
     logicalW: 40,
@@ -84,9 +85,9 @@ export const CAT_PART_2D_SPECS: Record<CatPart2DId, CatPart2DSpec> = {
   },
   rightArm: {
     id: 'rightArm',
-    label: '右手臂',
-    shortDesc: '上宽下窄微弧形猫臂 + 圆润肉垫小猫爪',
-    bleedHint: '虚线外扩区用于手臂抬起、敲键与肩部衔接过渡',
+    get label() { return tx('右手臂'); },
+    get shortDesc() { return tx('上宽下窄微弧形猫臂 + 圆润肉垫小猫爪'); },
+    get bleedHint() { return tx('虚线外扩区用于手臂抬起、敲键与肩部衔接过渡'); },
     exportW: 220,
     exportH: 360,
     logicalW: 40,
@@ -95,9 +96,9 @@ export const CAT_PART_2D_SPECS: Record<CatPart2DId, CatPart2DSpec> = {
   },
   body: {
     id: 'body',
-    label: '身体',
-    shortDesc: '坐姿梨形猫身与胸口毛色轮廓',
-    bleedHint: '虚线外扩区用于呼吸起伏、身体微倾及与脖子衔接过渡',
+    get label() { return tx('身体'); },
+    get shortDesc() { return tx('坐姿梨形猫身与胸口毛色轮廓'); },
+    get bleedHint() { return tx('虚线外扩区用于呼吸起伏、身体微倾及与脖子衔接过渡'); },
     exportW: 380,
     exportH: 380,
     logicalW: 148,
@@ -106,9 +107,9 @@ export const CAT_PART_2D_SPECS: Record<CatPart2DId, CatPart2DSpec> = {
   },
   hindLegs: {
     id: 'hindLegs',
-    label: '后腿',
-    shortDesc: '坐姿底部左右双脚与小肉垫',
-    bleedHint: '虚线外扩区用于拎起后颈晃动时的后爪边缘表现',
+    get label() { return tx('后腿'); },
+    get shortDesc() { return tx('坐姿底部左右双脚与小肉垫'); },
+    get bleedHint() { return tx('虚线外扩区用于拎起后颈晃动时的后爪边缘表现'); },
     exportW: 340,
     exportH: 180,
     logicalW: 108,
@@ -118,9 +119,9 @@ export const CAT_PART_2D_SPECS: Record<CatPart2DId, CatPart2DSpec> = {
   },
   tail: {
     id: 'tail',
-    label: '尾巴',
-    shortDesc: 'S 形翘尾纹理（随摇尾与拍键摆动）',
-    bleedHint: '虚线外扩区用于尾巴弯曲、卷睡与拍键时的边缘衔接',
+    get label() { return tx('尾巴'); },
+    get shortDesc() { return tx('S 形翘尾纹理（随摇尾与拍键摆动）'); },
+    get bleedHint() { return tx('虚线外扩区用于尾巴弯曲、卷睡与拍键时的边缘衔接'); },
     exportW: 380,
     exportH: 260,
     logicalW: 96,
@@ -790,7 +791,7 @@ export function mountParts2DDiagram(
 
       // 4) Pill label
       const text = isEyes
-        ? '🎨 眼睛 RGB'
+        ? tx('🎨 眼睛 RGB')
         : hasCustom
           ? `✓ ${CAT_PART_2D_SPECS[uploadPart!].label}`
           : CAT_PART_2D_SPECS[uploadPart!].label;

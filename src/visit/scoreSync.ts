@@ -1,5 +1,6 @@
 import type { ClassicalPieceId, ScoreNote, ScoreStep } from '../piano/pianoAudio';
 import type { ImportedPianoPiece } from '../piano/pianoImport';
+import { tx } from '../sourceText';
 
 const MAX_CHUNK_CHARS = 10_500;
 const MAX_CHUNKS = 36; // Up to ~360 KB packed JSON (~20,000+ notes), safely bounded in RAM
@@ -50,7 +51,7 @@ export function encodeCustomPieceForRelay(piece: ImportedPianoPiece): string {
     v: 1,
     cid: piece.customId,
     title: piece.title.slice(0, 48),
-    composer: (piece.composer || '好友自建').slice(0, 32),
+    composer: (piece.composer || tx('好友自建')).slice(0, 32),
     bpm: Math.max(30, Math.min(280, Math.round(piece.tempoBpm || 108))),
     ts: piece.timeSig === '3/4' || piece.timeSig === '3/8' ? piece.timeSig : '4/4',
     ks: (piece.keySignature || 'C Major').slice(0, 24),
@@ -96,7 +97,7 @@ export function decodeCustomPieceFromRelay(raw: string): ImportedPianoPiece | nu
       id: 'canon' as ClassicalPieceId,
       customId: p.cid,
       title: p.title.slice(0, 48),
-      composer: (p.composer || '好友自建').slice(0, 32),
+      composer: (p.composer || tx('好友自建')).slice(0, 32),
       tempoBpm: Math.max(30, Math.min(280, Number(p.bpm) || 108)),
       timeSig: p.ts === '3/4' || p.ts === '3/8' ? p.ts : '4/4',
       keySignature: (p.ks || 'C Major').slice(0, 24),

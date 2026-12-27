@@ -19,7 +19,8 @@ import {
   resolveDualFishingVictoryCatch,
   rollDualFishingBite,
 } from '../../coopFishingLoot';
-import { setActiveLocale } from '../../i18n';
+import { applyDomTranslations } from '../../i18n';
+import { tx } from '../../sourceText';
 import { TaperTube3D, clamp, mix, smoothstep } from '../../keyboard3d';
 import {
   DEMO_BREED_OPTIONS,
@@ -100,8 +101,8 @@ interface DifficultySpec {
 const DIFFICULTY_SPECS: Record<FightDifficulty, DifficultySpec> = {
   easy: {
     id: 'easy',
-    label: '🌊 轻松',
-    badge: '绿条宽 · 平滑游动',
+    get label() { return tx('🌊 轻松'); },
+    get badge() { return tx('绿条宽 · 平滑游动'); },
     barH: 0.34,
     fishDifficulty: 28,
     swimStyle: 'smooth',
@@ -109,8 +110,8 @@ const DIFFICULTY_SPECS: Record<FightDifficulty, DifficultySpec> = {
   },
   normal: {
     id: 'normal',
-    label: '⚡ 激流',
-    badge: '原版标准手感 · 变速游动',
+    get label() { return tx('⚡ 激流'); },
+    get badge() { return tx('原版标准手感 · 变速游动'); },
     barH: 0.28,
     fishDifficulty: 54,
     swimStyle: 'mixed',
@@ -118,8 +119,8 @@ const DIFFICULTY_SPECS: Record<FightDifficulty, DifficultySpec> = {
   },
   storm: {
     id: 'storm',
-    label: '⛈️ 暴风',
-    badge: '传说鱼急停急冲 · 高难双过',
+    get label() { return tx('⛈️ 暴风'); },
+    get badge() { return tx('传说鱼急停急冲 · 高难双过'); },
     barH: 0.23,
     fishDifficulty: 78,
     swimStyle: 'dart',
@@ -249,324 +250,324 @@ interface AttachedCatHatRig {
 const CATCH_META_MAP: Record<FishingCatchId, CatchMeta> = {
   drumstick: {
     id: 'drumstick',
-    name: '鲜嫩大鸡腿',
+    get name() { return tx('鲜嫩大鸡腿'); },
     emoji: '🍗',
     rarity: 'common',
     minCm: 14,
     maxCm: 22,
     accent: '#fbbf24',
-    quipA: '哈哈海里居然浮出鲜嫩大鸡腿！',
-    quipB: '快丢进大桶里！留一口给我尝尝~',
-    subtitle: '香喷喷猫条原料进桶啦！',
+    get quipA() { return tx('哈哈海里居然浮出鲜嫩大鸡腿！'); },
+    get quipB() { return tx('快丢进大桶里！留一口给我尝尝~'); },
+    get subtitle() { return tx('香喷喷猫条原料进桶啦！'); },
   },
   puffer: {
     id: 'puffer',
-    name: '鼓鼓小河豚',
+    get name() { return tx('鼓鼓小河豚'); },
     emoji: '🐡',
     rarity: 'common',
     minCm: 14,
     maxCm: 24,
     accent: '#fde047',
-    quipA: '噗——鼓成圆球的小河豚起竿啦！',
-    quipB: '哈哈别戳它，等下弹到船板上啦~',
-    subtitle: '气鼓鼓圆滚滚的呆萌小河豚！',
+    get quipA() { return tx('噗——鼓成圆球的小河豚起竿啦！'); },
+    get quipB() { return tx('哈哈别戳它，等下弹到船板上啦~'); },
+    get subtitle() { return tx('气鼓鼓圆滚滚的呆萌小河豚！'); },
   },
   salmon: {
     id: 'salmon',
-    name: '活蹦大三文鱼',
+    get name() { return tx('活蹦大三文鱼'); },
     emoji: '🍣',
     rarity: 'common',
     minCm: 32,
     maxCm: 68,
     accent: '#fb923c',
-    quipA: '肥美大三文鱼入桶！刺身自由！',
-    quipB: '漂亮！今晚大帆船加餐三文鱼泥~',
-    subtitle: '鲜活肥美的橙红大三文鱼！',
+    get quipA() { return tx('肥美大三文鱼入桶！刺身自由！'); },
+    get quipB() { return tx('漂亮！今晚大帆船加餐三文鱼泥~'); },
+    get subtitle() { return tx('鲜活肥美的橙红大三文鱼！'); },
   },
   turtle: {
     id: 'turtle',
-    name: '迷你小海龟',
+    get name() { return tx('迷你小海龟'); },
     emoji: '🐢',
     rarity: 'uncommon',
     minCm: 18,
     maxCm: 34,
     accent: '#4ade80',
-    quipA: '哇，一只慢悠悠划水的小海龟！',
-    quipB: '摸摸龟壳沾点长寿欧气~',
-    subtitle: '碧绿龟甲闪着水光的小海龟！',
+    get quipA() { return tx('哇，一只慢悠悠划水的小海龟！'); },
+    get quipB() { return tx('摸摸龟壳沾点长寿欧气~'); },
+    get subtitle() { return tx('碧绿龟甲闪着水光的小海龟！'); },
   },
   koi: {
     id: 'koi',
-    name: '招财小锦鲤',
+    get name() { return tx('招财小锦鲤'); },
     emoji: '🎏',
     rarity: 'uncommon',
     minCm: 22,
     maxCm: 48,
     accent: '#f97316',
-    quipA: '招财小锦鲤跃出水面进桶啦✨',
-    quipB: '快拜拜锦鲤，下一竿必出传说！',
-    subtitle: '红白金鳞好运爆棚！',
+    get quipA() { return tx('招财小锦鲤跃出水面进桶啦✨'); },
+    get quipB() { return tx('快拜拜锦鲤，下一竿必出传说！'); },
+    get subtitle() { return tx('红白金鳞好运爆棚！'); },
   },
   octopus: {
     id: 'octopus',
-    name: '呆萌小章鱼',
+    get name() { return tx('呆萌小章鱼'); },
     emoji: '🐙',
     rarity: 'uncommon',
     minCm: 14,
     maxCm: 28,
     accent: '#f472b6',
-    quipA: '哎呀触手吸住船舷啦！',
-    quipB: '软乎乎的粉章鱼，乖乖进木桶~',
-    subtitle: '八条小触手挥来挥去的呆萌章鱼！',
+    get quipA() { return tx('哎呀触手吸住船舷啦！'); },
+    get quipB() { return tx('软乎乎的粉章鱼，乖乖进木桶~'); },
+    get subtitle() { return tx('八条小触手挥来挥去的呆萌章鱼！'); },
   },
   lobster: {
     id: 'lobster',
-    name: '霸王活龙虾',
+    get name() { return tx('霸王活龙虾'); },
     emoji: '🦞',
     rarity: 'epic',
     minCm: 24,
     maxCm: 46,
     accent: '#fb7185',
-    quipA: '大钳子好有力！霸王活龙虾上船！',
-    quipB: '史诗级豪华海鲜大餐有着落啦！',
-    subtitle: '红甲霸气大螯活龙虾！',
+    get quipA() { return tx('大钳子好有力！霸王活龙虾上船！'); },
+    get quipB() { return tx('史诗级豪华海鲜大餐有着落啦！'); },
+    get subtitle() { return tx('红甲霸气大螯活龙虾！'); },
   },
   crab: {
     id: 'crab',
-    name: '摸鱼执勤蟹',
+    get name() { return tx('摸鱼执勤蟹'); },
     emoji: '🦀',
     rarity: 'epic',
     minCm: 16,
     maxCm: 28,
     accent: '#ef4444',
-    quipA: '抓到一只横着走的摸鱼执勤蟹！',
-    quipB: '它举着钳子好像在给我们打节拍！',
-    subtitle: '带薪摸鱼监督专员！',
+    get quipA() { return tx('抓到一只横着走的摸鱼执勤蟹！'); },
+    get quipB() { return tx('它举着钳子好像在给我们打节拍！'); },
+    get subtitle() { return tx('带薪摸鱼监督专员！'); },
   },
   oarfish: {
     id: 'oarfish',
-    name: '龙宫皇带鱼',
+    get name() { return tx('龙宫皇带鱼'); },
     emoji: '🐲',
     rarity: 'legendary',
     minCm: 180,
     maxCm: 360,
     accent: '#fb7185',
-    quipA: '龙宫使者出水啦！！银鳞红冠太震撼！',
-    quipB: '🏆 拔出来啦！！多亏我抱住你的腰！',
-    subtitle: '深海三米级珍珠银鳞皇带鱼，同船双猫拔萝卜请出龙宫！',
+    get quipA() { return tx('龙宫使者出水啦！！银鳞红冠太震撼！'); },
+    get quipB() { return tx('🏆 拔出来啦！！多亏我抱住你的腰！'); },
+    get subtitle() { return tx('深海三米级珍珠银鳞皇带鱼，同船双猫拔萝卜请出龙宫！'); },
   },
   manta: {
     id: 'manta',
-    name: '银河魔鬼鱼',
+    get name() { return tx('银河魔鬼鱼'); },
     emoji: '🌌',
     rarity: 'legendary',
     minCm: 110,
     maxCm: 220,
     accent: '#818cf8',
-    quipA: '哇啊！展开星海双翼的银河魔鬼鱼！！',
-    quipB: '🏆 拔出来啦！！多亏我抱住你的腰！',
-    subtitle: '深蓝星斑巨翼蝠鲼，双猫死死抵住船板硬生生拉出海面！',
+    get quipA() { return tx('哇啊！展开星海双翼的银河魔鬼鱼！！'); },
+    get quipB() { return tx('🏆 拔出来啦！！多亏我抱住你的腰！'); },
+    get subtitle() { return tx('深蓝星斑巨翼蝠鲼，双猫死死抵住船板硬生生拉出海面！'); },
   },
   narwhal: {
     id: 'narwhal',
-    name: '极光独角鲸',
+    get name() { return tx('极光独角鲸'); },
     emoji: '🦄',
     rarity: 'legendary',
     minCm: 95,
     maxCm: 175,
     accent: '#38bdf8',
-    quipA: '螺旋金角闪瞎眼！极光独角鲸上船啦！！',
-    quipB: '🏆 拔出来啦！！多亏我抱住你的腰！',
-    subtitle: '北极星光螺旋长角独角鲸，大帆船双猫合力拉出深海！',
+    get quipA() { return tx('螺旋金角闪瞎眼！极光独角鲸上船啦！！'); },
+    get quipB() { return tx('🏆 拔出来啦！！多亏我抱住你的腰！'); },
+    get subtitle() { return tx('北极星光螺旋长角独角鲸，大帆船双猫合力拉出深海！'); },
   },
   arowana: {
     id: 'arowana',
-    name: '过背金龙鱼',
+    get name() { return tx('过背金龙鱼'); },
     emoji: '🐉',
     rarity: 'legendary',
     minCm: 58,
     maxCm: 108,
     accent: '#facc15',
-    quipA: '24K 金鳞闪耀！传说过背金龙鱼！！',
-    quipB: '🏆 拔出来啦！！多亏我抱住你的腰！',
-    subtitle: '自带祥瑞金光的传说巨鳞金龙鱼，欧气直冲云霄！',
+    get quipA() { return tx('24K 金鳞闪耀！传说过背金龙鱼！！'); },
+    get quipB() { return tx('🏆 拔出来啦！！多亏我抱住你的腰！'); },
+    get subtitle() { return tx('自带祥瑞金光的传说巨鳞金龙鱼，欧气直冲云霄！'); },
   },
   angler: {
     id: 'angler',
-    name: '深海提灯鱼',
+    get name() { return tx('深海提灯鱼'); },
     emoji: '🏮',
     rarity: 'legendary',
     minCm: 24,
     maxCm: 46,
     accent: '#22d3ee',
-    quipA: '提着发光小灯笼的深海神秘巨物！！',
-    quipB: '🏆 拔出来啦！！多亏我抱住你的腰！',
-    subtitle: '幽蓝荧光诱饵照亮甲板，深海奇珍被双猫合力拉起！',
+    get quipA() { return tx('提着发光小灯笼的深海神秘巨物！！'); },
+    get quipB() { return tx('🏆 拔出来啦！！多亏我抱住你的腰！'); },
+    get subtitle() { return tx('幽蓝荧光诱饵照亮甲板，深海奇珍被双猫合力拉起！'); },
   },
   crown: {
     id: 'crown',
-    name: '失落的黄金皇冠',
+    get name() { return tx('失落的黄金皇冠'); },
     emoji: '👑',
     rarity: 'legendary',
     minCm: 15,
     maxCm: 18,
     accent: '#fde047',
-    quipA: '天呐！！1% 传说的失落黄金皇冠！！',
-    quipB: '🏆 拔出来啦！！多亏我抱住你的腰！',
-    subtitle: '1% 极稀海神宝藏！同船拔萝卜合力打捞海神王冠！',
+    get quipA() { return tx('天呐！！1% 传说的失落黄金皇冠！！'); },
+    get quipB() { return tx('🏆 拔出来啦！！多亏我抱住你的腰！'); },
+    get subtitle() { return tx('1% 极稀海神宝藏！同船拔萝卜合力打捞海神王冠！'); },
   },
   diamond_crown: {
     id: 'diamond_crown',
-    name: '璀璨钻石皇冠',
+    get name() { return tx('璀璨钻石皇冠'); },
     emoji: '💎',
     rarity: 'legendary',
     minCm: 16,
     maxCm: 19,
     accent: '#7dd3fc',
-    quipA: '0.2% 终极奇迹！！璀璨钻石皇冠！！',
-    quipB: '🏆 拔出来啦！！多亏我抱住你的腰！',
-    subtitle: '0.2% 深海终极秘宝！双猫大帆船拔萝卜名场面封神！',
+    get quipA() { return tx('0.2% 终极奇迹！！璀璨钻石皇冠！！'); },
+    get quipB() { return tx('🏆 拔出来啦！！多亏我抱住你的腰！'); },
+    get subtitle() { return tx('0.2% 深海终极秘宝！双猫大帆船拔萝卜名场面封神！'); },
   },
   // ── 10 Co-op Exclusive Fish (双人联机限定 · 100% 纯代码 3D/2D 建模) ──
   yin_yang_koi: {
     id: 'yin_yang_koi',
-    name: COOP_FISH_DESIGN_META.yin_yang_koi.nameZh,
+    get name() { return COOP_FISH_DESIGN_META.yin_yang_koi.nameZh; },
     emoji: COOP_FISH_DESIGN_META.yin_yang_koi.emoji,
     rarity: COOP_FISH_DESIGN_META.yin_yang_koi.rarity,
     minCm: COOP_FISH_DESIGN_META.yin_yang_koi.minCm,
     maxCm: COOP_FISH_DESIGN_META.yin_yang_koi.maxCm,
     accent: COOP_FISH_DESIGN_META.yin_yang_koi.accent,
-    quipA: '一黑一白首尾转圈！太极双生鲤像咱俩一样默契~',
-    quipB: '☯️ 双人限定出货啦！快放进鱼缸一起转太极！',
-    subtitle: '双人限定！黑金与白粉锦鲤首尾绕太极，Y型合线翻倍出没！',
+    get quipA() { return tx('一黑一白首尾转圈！太极双生鲤像咱俩一样默契~'); },
+    get quipB() { return tx('☯️ 双人限定出货啦！快放进鱼缸一起转太极！'); },
+    get subtitle() { return tx('双人限定！黑金与白粉锦鲤首尾绕太极，Y型合线翻倍出没！'); },
     coopOnly: true,
-    unlockHint: COOP_FISH_DESIGN_META.yin_yang_koi.unlockHintZh,
+    get unlockHint() { return COOP_FISH_DESIGN_META.yin_yang_koi.unlockHintZh; },
   },
   kissing_gourami: {
     id: 'kissing_gourami',
-    name: COOP_FISH_DESIGN_META.kissing_gourami.nameZh,
+    get name() { return COOP_FISH_DESIGN_META.kissing_gourami.nameZh; },
     emoji: COOP_FISH_DESIGN_META.kissing_gourami.emoji,
     rarity: COOP_FISH_DESIGN_META.kissing_gourami.rarity,
     minCm: COOP_FISH_DESIGN_META.kissing_gourami.minCm,
     maxCm: COOP_FISH_DESIGN_META.kissing_gourami.maxCm,
     accent: COOP_FISH_DESIGN_META.kissing_gourami.accent,
-    quipA: '哇哦它们在半空里「啵」地贴贴了一下！！',
-    quipB: '💘 粉红爱心泡泡冒出来啦，双人合拍限定太甜了~',
-    subtitle: '双人限定！樱花粉与奶黄小鱼面对面贴贴冒爱心泡泡！',
+    get quipA() { return tx('哇哦它们在半空里「啵」地贴贴了一下！！'); },
+    get quipB() { return tx('💘 粉红爱心泡泡冒出来啦，双人合拍限定太甜了~'); },
+    get subtitle() { return tx('双人限定！樱花粉与奶黄小鱼面对面贴贴冒爱心泡泡！'); },
     coopOnly: true,
-    unlockHint: COOP_FISH_DESIGN_META.kissing_gourami.unlockHintZh,
+    get unlockHint() { return COOP_FISH_DESIGN_META.kissing_gourami.unlockHintZh; },
   },
   twin_jellyfish: {
     id: 'twin_jellyfish',
-    name: COOP_FISH_DESIGN_META.twin_jellyfish.nameZh,
+    get name() { return COOP_FISH_DESIGN_META.twin_jellyfish.nameZh; },
     emoji: COOP_FISH_DESIGN_META.twin_jellyfish.emoji,
     rarity: COOP_FISH_DESIGN_META.twin_jellyfish.rarity,
     minCm: COOP_FISH_DESIGN_META.twin_jellyfish.minCm,
     maxCm: COOP_FISH_DESIGN_META.twin_jellyfish.maxCm,
     accent: COOP_FISH_DESIGN_META.twin_jellyfish.accent,
-    quipA: '冰蓝和樱粉两只透明小水母手牵触手飘起来啦✨',
-    quipB: '🪼 像一对浮在海面上的小夜灯，太梦幻了！',
-    subtitle: '双人限定！透明荧光双子水母牵手脉动发光，暮色/极光海高概率！',
+    get quipA() { return tx('冰蓝和樱粉两只透明小水母手牵触手飘起来啦✨'); },
+    get quipB() { return tx('🪼 像一对浮在海面上的小夜灯，太梦幻了！'); },
+    get subtitle() { return tx('双人限定！透明荧光双子水母牵手脉动发光，暮色/极光海高概率！'); },
     coopOnly: true,
-    unlockHint: COOP_FISH_DESIGN_META.twin_jellyfish.unlockHintZh,
+    get unlockHint() { return COOP_FISH_DESIGN_META.twin_jellyfish.unlockHintZh; },
   },
   sunfish: {
     id: 'sunfish',
-    name: COOP_FISH_DESIGN_META.sunfish.nameZh,
+    get name() { return COOP_FISH_DESIGN_META.sunfish.nameZh; },
     emoji: COOP_FISH_DESIGN_META.sunfish.emoji,
     rarity: COOP_FISH_DESIGN_META.sunfish.rarity,
     minCm: COOP_FISH_DESIGN_META.sunfish.minCm,
     maxCm: COOP_FISH_DESIGN_META.sunfish.maxCm,
     accent: COOP_FISH_DESIGN_META.sunfish.accent,
-    quipA: '好大一张呆萌扁圆大饼脸哈哈哈哈！！',
-    quipB: '🫧 多亏咱俩一起狂拉，一只猫根本拉不动这巨型翻车鱼！',
-    subtitle: '双人史诗巨物！圆饼身形配呆萌豆豆眼，分开帮拉狂敲空格触发！',
+    get quipA() { return tx('好大一张呆萌扁圆大饼脸哈哈哈哈！！'); },
+    get quipB() { return tx('🫧 多亏咱俩一起狂拉，一只猫根本拉不动这巨型翻车鱼！'); },
+    get subtitle() { return tx('双人史诗巨物！圆饼身形配呆萌豆豆眼，分开帮拉狂敲空格触发！'); },
     coopOnly: true,
-    unlockHint: COOP_FISH_DESIGN_META.sunfish.unlockHintZh,
+    get unlockHint() { return COOP_FISH_DESIGN_META.sunfish.unlockHintZh; },
   },
   sushi_boat: {
     id: 'sushi_boat',
-    name: COOP_FISH_DESIGN_META.sushi_boat.nameZh,
+    get name() { return COOP_FISH_DESIGN_META.sushi_boat.nameZh; },
     emoji: COOP_FISH_DESIGN_META.sushi_boat.emoji,
     rarity: COOP_FISH_DESIGN_META.sushi_boat.rarity,
     minCm: COOP_FISH_DESIGN_META.sushi_boat.minCm,
     maxCm: COOP_FISH_DESIGN_META.sushi_boat.maxCm,
     accent: COOP_FISH_DESIGN_META.sushi_boat.accent,
-    quipA: '天呐钓上来一整艘三文鱼+玉子烧豪华木寿司船！！',
-    quipB: '🍱 哈哈还插着小黑猫旗子！今晚双猫海鲜自助管饱！',
-    subtitle: '双人搞笑彩蛋！满载三文鱼握寿司、金枪鱼与玉子烧的双猫盛宴！',
+    get quipA() { return tx('天呐钓上来一整艘三文鱼+玉子烧豪华木寿司船！！'); },
+    get quipB() { return tx('🍱 哈哈还插着小黑猫旗子！今晚双猫海鲜自助管饱！'); },
+    get subtitle() { return tx('双人搞笑彩蛋！满载三文鱼握寿司、金枪鱼与玉子烧的双猫盛宴！'); },
     coopOnly: true,
-    unlockHint: COOP_FISH_DESIGN_META.sushi_boat.unlockHintZh,
+    get unlockHint() { return COOP_FISH_DESIGN_META.sushi_boat.unlockHintZh; },
   },
   twin_electric_eel: {
     id: 'twin_electric_eel',
-    name: COOP_FISH_DESIGN_META.twin_electric_eel.nameZh,
+    get name() { return COOP_FISH_DESIGN_META.twin_electric_eel.nameZh; },
     emoji: COOP_FISH_DESIGN_META.twin_electric_eel.emoji,
     rarity: COOP_FISH_DESIGN_META.twin_electric_eel.rarity,
     minCm: COOP_FISH_DESIGN_META.twin_electric_eel.minCm,
     maxCm: COOP_FISH_DESIGN_META.twin_electric_eel.maxCm,
     accent: COOP_FISH_DESIGN_META.twin_electric_eel.accent,
-    quipA: '劈啪劈啪！青蓝金黄双螺旋电鳗把咱鱼线都点亮啦⚡',
-    quipB: '⚡ 合拍共振太强把双频电鳗都引出来了！帅炸！',
-    subtitle: '双人史诗！双螺旋缠绕的荧光青金电鳗，Y型合拍持续共振解锁！',
+    get quipA() { return tx('劈啪劈啪！青蓝金黄双螺旋电鳗把咱鱼线都点亮啦⚡'); },
+    get quipB() { return tx('⚡ 合拍共振太强把双频电鳗都引出来了！帅炸！'); },
+    get subtitle() { return tx('双人史诗！双螺旋缠绕的荧光青金电鳗，Y型合拍持续共振解锁！'); },
     coopOnly: true,
-    unlockHint: COOP_FISH_DESIGN_META.twin_electric_eel.unlockHintZh,
+    get unlockHint() { return COOP_FISH_DESIGN_META.twin_electric_eel.unlockHintZh; },
   },
   duplex_hermit_crab: {
     id: 'duplex_hermit_crab',
-    name: COOP_FISH_DESIGN_META.duplex_hermit_crab.nameZh,
+    get name() { return COOP_FISH_DESIGN_META.duplex_hermit_crab.nameZh; },
     emoji: COOP_FISH_DESIGN_META.duplex_hermit_crab.emoji,
     rarity: COOP_FISH_DESIGN_META.duplex_hermit_crab.rarity,
     minCm: COOP_FISH_DESIGN_META.duplex_hermit_crab.minCm,
     maxCm: COOP_FISH_DESIGN_META.duplex_hermit_crab.maxCm,
     accent: COOP_FISH_DESIGN_META.duplex_hermit_crab.accent,
-    quipA: '快看二楼小阳台！还有只小寄居蟹在冲咱俩招手呢🐚',
-    quipB: '💖 哈哈这是海里的叠叠乐小洋房，双猫互救必出好货！',
-    subtitle: '双人史诗致敬叠叠乐！背着双层贝壳小洋房的大小寄居蟹！',
+    get quipA() { return tx('快看二楼小阳台！还有只小寄居蟹在冲咱俩招手呢🐚'); },
+    get quipB() { return tx('💖 哈哈这是海里的叠叠乐小洋房，双猫互救必出好货！'); },
+    get subtitle() { return tx('双人史诗致敬叠叠乐！背着双层贝壳小洋房的大小寄居蟹！'); },
     coopOnly: true,
-    unlockHint: COOP_FISH_DESIGN_META.duplex_hermit_crab.unlockHintZh,
+    get unlockHint() { return COOP_FISH_DESIGN_META.duplex_hermit_crab.unlockHintZh; },
   },
   starlight_whale: {
     id: 'starlight_whale',
-    name: COOP_FISH_DESIGN_META.starlight_whale.nameZh,
+    get name() { return COOP_FISH_DESIGN_META.starlight_whale.nameZh; },
     emoji: COOP_FISH_DESIGN_META.starlight_whale.emoji,
     rarity: COOP_FISH_DESIGN_META.starlight_whale.rarity,
     minCm: COOP_FISH_DESIGN_META.starlight_whale.minCm,
     maxCm: COOP_FISH_DESIGN_META.starlight_whale.maxCm,
     accent: COOP_FISH_DESIGN_META.starlight_whale.accent,
-    quipA: '传说级巨物出水！！背上闪着金色星座的星海小蓝鲸🐋✨',
-    quipB: '🌈 它还在喷彩虹星光雾！！咱俩抱腰狂拉直接封神！',
-    subtitle: '双人传说巨物！星云紫蓝小蓝鲸背缀金色星座，分开帮拉 ×1.55+ 解锁！',
+    get quipA() { return tx('传说级巨物出水！！背上闪着金色星座的星海小蓝鲸🐋✨'); },
+    get quipB() { return tx('🌈 它还在喷彩虹星光雾！！咱俩抱腰狂拉直接封神！'); },
+    get subtitle() { return tx('双人传说巨物！星云紫蓝小蓝鲸背缀金色星座，分开帮拉 ×1.55+ 解锁！'); },
     coopOnly: true,
-    unlockHint: COOP_FISH_DESIGN_META.starlight_whale.unlockHintZh,
+    get unlockHint() { return COOP_FISH_DESIGN_META.starlight_whale.unlockHintZh; },
   },
   twin_seadragon: {
     id: 'twin_seadragon',
-    name: COOP_FISH_DESIGN_META.twin_seadragon.nameZh,
+    get name() { return COOP_FISH_DESIGN_META.twin_seadragon.nameZh; },
     emoji: COOP_FISH_DESIGN_META.twin_seadragon.emoji,
     rarity: COOP_FISH_DESIGN_META.twin_seadragon.rarity,
     minCm: COOP_FISH_DESIGN_META.twin_seadragon.minCm,
     maxCm: COOP_FISH_DESIGN_META.twin_seadragon.maxCm,
     accent: COOP_FISH_DESIGN_META.twin_seadragon.accent,
-    quipA: '好仙气！！金绿两只叶海龙尾尖勾成了一颗大爱心🐉💚',
-    quipB: '✨ 高默契双猫专属传说！放进鱼缸绝对是镇缸之宝！',
-    subtitle: '双人传说浪漫！帝王金与青瓷绿叶海龙勾尾成心，Y型高默契解锁！',
+    get quipA() { return tx('好仙气！！金绿两只叶海龙尾尖勾成了一颗大爱心🐉💚'); },
+    get quipB() { return tx('✨ 高默契双猫专属传说！放进鱼缸绝对是镇缸之宝！'); },
+    get subtitle() { return tx('双人传说浪漫！帝王金与青瓷绿叶海龙勾尾成心，Y型高默契解锁！'); },
     coopOnly: true,
-    unlockHint: COOP_FISH_DESIGN_META.twin_seadragon.unlockHintZh,
+    get unlockHint() { return COOP_FISH_DESIGN_META.twin_seadragon.unlockHintZh; },
   },
   twin_bond_crown: {
     id: 'twin_bond_crown',
-    name: COOP_FISH_DESIGN_META.twin_bond_crown.nameZh,
+    get name() { return COOP_FISH_DESIGN_META.twin_bond_crown.nameZh; },
     emoji: COOP_FISH_DESIGN_META.twin_bond_crown.emoji,
     rarity: COOP_FISH_DESIGN_META.twin_bond_crown.rarity,
     minCm: COOP_FISH_DESIGN_META.twin_bond_crown.minCm,
     maxCm: COOP_FISH_DESIGN_META.twin_bond_crown.maxCm,
     accent: COOP_FISH_DESIGN_META.twin_bond_crown.accent,
-    quipA: '终极隐藏奇迹！！珍珠巨贝里托着黑猫×橘猫双子王冠👑✨',
-    quipB: '💎 铭刻咱俩共同捕获的羁绊王冠！全服最闪耀的默契搭档！',
-    subtitle: '双人终极珍宝！虹彩珍珠巨贝托起双猫耳黄金王冠，完美互救/默契大奖！',
+    get quipA() { return tx('终极隐藏奇迹！！珍珠巨贝里托着黑猫×橘猫双子王冠👑✨'); },
+    get quipB() { return tx('💎 铭刻咱俩共同捕获的羁绊王冠！全服最闪耀的默契搭档！'); },
+    get subtitle() { return tx('双人终极珍宝！虹彩珍珠巨贝托起双猫耳黄金王冠，完美互救/默契大奖！'); },
     coopOnly: true,
-    unlockHint: COOP_FISH_DESIGN_META.twin_bond_crown.unlockHintZh,
+    get unlockHint() { return COOP_FISH_DESIGN_META.twin_bond_crown.unlockHintZh; },
   },
 };
 
@@ -608,8 +609,8 @@ const RARE_CATCH_CYCLE: readonly FishingCatchId[] = [
 const SEA_THEMES: readonly SeaThemePreset[] = [
   {
     id: 'boat',
-    label: '⛵ 晴海帆船',
-    badge: '晴朗蔚蓝深海 · 暖阳微风',
+    get label() { return tx('⛵ 晴海帆船'); },
+    get badge() { return tx('晴朗蔚蓝深海 · 暖阳微风'); },
     stageBg:
       'radial-gradient(circle at 26% 18%, rgba(56, 189, 248, 0.36), transparent 50%), radial-gradient(circle at 76% 20%, rgba(14, 165, 233, 0.24), transparent 50%), linear-gradient(180deg, #0b2442 0%, #0a1b34 46%, #051120 100%)',
     glowColor: 'rgba(56, 189, 248, 0.24)',
@@ -631,8 +632,8 @@ const SEA_THEMES: readonly SeaThemePreset[] = [
   },
   {
     id: 'lotus',
-    label: '🌅 暮色晚海',
-    badge: '落日暖霞海湾 · 晚风灯影',
+    get label() { return tx('🌅 暮色晚海'); },
+    get badge() { return tx('落日暖霞海湾 · 晚风灯影'); },
     stageBg:
       'radial-gradient(circle at 52% 16%, rgba(251, 146, 60, 0.34), transparent 46%), radial-gradient(circle at 22% 32%, rgba(225, 29, 72, 0.22), transparent 52%), linear-gradient(180deg, #271738 0%, #1d1530 48%, #0a0c1b 100%)',
     glowColor: 'rgba(251, 146, 60, 0.26)',
@@ -654,8 +655,8 @@ const SEA_THEMES: readonly SeaThemePreset[] = [
   },
   {
     id: 'ice',
-    label: '🌌 极光冰海',
-    badge: '极夜冰海星辉 · 碧绿极光',
+    get label() { return tx('🌌 极光冰海'); },
+    get badge() { return tx('极夜冰海星辉 · 碧绿极光'); },
     stageBg:
       'radial-gradient(circle at 30% 14%, rgba(45, 212, 191, 0.30), transparent 45%), radial-gradient(circle at 74% 22%, rgba(129, 140, 248, 0.28), transparent 48%), linear-gradient(180deg, #071b2d 0%, #081529 50%, #040914 100%)',
     glowColor: 'rgba(45, 212, 191, 0.24)',
@@ -706,17 +707,17 @@ const IDLE_BANTER_SPLIT_B = [
 ];
 
 const HEAVE_CALLOUTS = [
-  { text: '🐾 抱腰拉！', color: '#f472b6' },
-  { text: '💪 嘿咻！', color: '#fde047' },
-  { text: '🔥 使劲拉！', color: '#fb923c' },
-  { text: '⚡ 拉一把！', color: '#7dd3fc' },
-  { text: '🎯 顶住！', color: '#d8f85a' },
+  { get text() { return tx('🐾 抱腰拉！'); }, color: '#f472b6' },
+  { get text() { return tx('💪 嘿咻！'); }, color: '#fde047' },
+  { get text() { return tx('🔥 使劲拉！'); }, color: '#fb923c' },
+  { get text() { return tx('⚡ 拉一把！'); }, color: '#7dd3fc' },
+  { get text() { return tx('🎯 顶住！'); }, color: '#d8f85a' },
 ];
 
 function shortBreedName(breedId: string): string {
   const opt = DEMO_BREED_OPTIONS.find((o) => o.id === breedId);
-  if (!opt) return '小猫';
-  return opt.label.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+\s*/, '').slice(0, 6) || '小猫';
+  if (!opt) return tx('小猫');
+  return opt.label.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+\s*/, '').slice(0, 6) || tx('小猫');
 }
 
 function getCatInternals(engine: KuroCatEngine3D): CatEngineInternals {
@@ -4257,7 +4258,7 @@ export function createDualFishingDemo(): CoopDemoModule {
   }
 
   function formatModeLabel(mode: CoopFishingMode): string {
-    return mode === 'split_assist' ? '分开垂钓' : 'Y型合线';
+    return mode === 'split_assist' ? tx('分开垂钓') : tx('Y型合线');
   }
 
   function clearModeNotice(): void {
@@ -4315,15 +4316,15 @@ export function createDualFishingDemo(): CoopDemoModule {
     if (desktopModeBtnEl) {
       const isSplit = fishingMode === 'split_assist';
       if (desktopCfg && pendingModeReqOut) {
-        desktopModeBtnEl.textContent = '⏳ 等同意';
+        desktopModeBtnEl.textContent = tx('⏳ 等同意');
         desktopModeBtnEl.classList.add('is-pending');
-        desktopModeBtnEl.title = `正在等待对方同意切换为「${formatModeLabel(pendingModeReqOut)}」`;
+        desktopModeBtnEl.title = tx('正在等待对方同意切换为「{0}」', formatModeLabel(pendingModeReqOut));
       } else {
         desktopModeBtnEl.classList.remove('is-pending');
-        desktopModeBtnEl.textContent = isSplit ? '🎣 分开' : '🔗 合线';
+        desktopModeBtnEl.textContent = isSplit ? tx('🎣 分开') : tx('🔗 合线');
         desktopModeBtnEl.title = isSplit
-          ? '当前：分开垂钓（经典控条 + 狂按空格帮拉）· 点击请求切回 Y 型合线'
-          : '当前：Y 型合线双判定 · 点击请求切到分开垂钓（控条 + 帮拉）';
+          ? tx('当前：分开垂钓（经典控条 + 狂按空格帮拉）· 点击请求切回 Y 型合线')
+          : tx('当前：Y 型合线双判定 · 点击请求切到分开垂钓（控条 + 帮拉）');
       }
     }
     if (!modeConsentBarEl || !modeConsentTextEl) return;
@@ -4334,7 +4335,7 @@ export function createDualFishingDemo(): CoopDemoModule {
     if (pendingModeReqIn) {
       if (modeNoticeText || modeNoticeTimer !== null) clearModeNotice();
       modeConsentBarEl.classList.remove('is-notice-warn', 'is-notice-ok', 'is-notice-info');
-      modeConsentTextEl.textContent = `🔗 好友请求切换为「${formatModeLabel(pendingModeReqIn)}」`;
+      modeConsentTextEl.textContent = tx('🔗 好友请求切换为「{0}」', formatModeLabel(pendingModeReqIn));
       modeConsentAcceptBtnEl?.classList.remove('is-hidden');
       modeConsentRejectBtnEl?.classList.remove('is-hidden');
       modeConsentCancelBtnEl?.classList.add('is-hidden');
@@ -4344,7 +4345,7 @@ export function createDualFishingDemo(): CoopDemoModule {
     if (pendingModeReqOut) {
       if (modeNoticeText || modeNoticeTimer !== null) clearModeNotice();
       modeConsentBarEl.classList.remove('is-notice-warn', 'is-notice-ok', 'is-notice-info');
-      modeConsentTextEl.textContent = `⏳ 已请求切换为「${formatModeLabel(pendingModeReqOut)}」，等待对方同意…`;
+      modeConsentTextEl.textContent = tx('⏳ 已请求切换为「{0}」，等待对方同意…', formatModeLabel(pendingModeReqOut));
       modeConsentAcceptBtnEl?.classList.add('is-hidden');
       modeConsentRejectBtnEl?.classList.add('is-hidden');
       modeConsentCancelBtnEl?.classList.remove('is-hidden');
@@ -4385,8 +4386,8 @@ export function createDualFishingDemo(): CoopDemoModule {
       pendingModeReqOut = null;
       renderModeConsentBar();
       desktopCfg?.sendRelay?.({ t: 'v_fish_mode_cancel' });
-      showDesktopConsentNotice('⏳ 对方暂未回应，已保持当前模式', 'warn', 2800);
-      showBubble('A', '⏳ 对方暂未回应切换请求，继续当前模式~', 2400, 'cozy');
+      showDesktopConsentNotice(tx('⏳ 对方暂未回应，已保持当前模式'), 'warn', 2800);
+      showBubble('A', tx('⏳ 对方暂未回应切换请求，继续当前模式~'), 2400, 'cozy');
     }, 12000);
     renderModeConsentBar();
     desktopCfg.sendRelay?.({ t: 'v_fish_mode_req', mode: next });
@@ -4398,8 +4399,8 @@ export function createDualFishingDemo(): CoopDemoModule {
     clearModeReqState();
     desktopCfg?.sendRelay?.({ t: 'v_fish_mode_res', accepted: true, mode: target });
     setFishingMode(target, false, true);
-    showDesktopConsentNotice(`✅ 双方已切换为「${formatModeLabel(target)}」`, 'ok', 2400);
-    showBubble('A', `✅ 已同意切换为「${formatModeLabel(target)}」~`, 2600, 'victory');
+    showDesktopConsentNotice(tx('✅ 双方已切换为「{0}」', formatModeLabel(target)), 'ok', 2400);
+    showBubble('A', tx('✅ 已同意切换为「{0}」~', formatModeLabel(target)), 2600, 'victory');
   }
 
   function rejectIncomingModeRequest(): void {
@@ -4407,7 +4408,7 @@ export function createDualFishingDemo(): CoopDemoModule {
     if (!target) return;
     clearModeReqState();
     desktopCfg?.sendRelay?.({ t: 'v_fish_mode_res', accepted: false, mode: target });
-    showBubble('A', '继续当前垂钓模式吧~', 2200, 'cozy');
+    showBubble('A', tx('继续当前垂钓模式吧~'), 2200, 'cozy');
   }
 
   function cancelOutgoingModeRequest(): void {
@@ -5368,8 +5369,8 @@ export function createDualFishingDemo(): CoopDemoModule {
   // ── UI Sync Helpers ─────────────────────────────────────────────────────
   function getDesktopWaitingHint(): string {
     return fishingMode === 'split_assist'
-      ? '🎣 分开垂钓中，静候咬钩…'
-      : '🎣 垂钓中，静候鱼儿咬钩…';
+      ? tx('🎣 分开垂钓中，静候咬钩…')
+      : tx('🎣 垂钓中，静候鱼儿咬钩…');
   }
 
   function clearAutoRecastTimer(): void {
@@ -5452,24 +5453,24 @@ export function createDualFishingDemo(): CoopDemoModule {
       if (demoPhase === 'big_bite' || demoPhase === 'radish_pull') {
         const biterName = splitActiveBiter === 'A' ? nameA : nameB;
         const helperName = splitActiveBiter === 'A' ? nameB : nameA;
-        boatChipEl.textContent = `🎣 分开垂钓 · ${biterName} 经典控条 × ${helperName} 狂按空格帮拉！`;
+        boatChipEl.textContent = tx('🎣 分开垂钓 · {0} 经典控条 × {1} 狂按空格帮拉！', biterName, helperName);
       } else if (demoPhase === 'ssr_victory') {
-        boatChipEl.textContent = `🏆 齐心拉上来啦！${nameA} × ${nameB} 帮拉 ${assistMashCount} 次！`;
+        boatChipEl.textContent = tx('🏆 齐心拉上来啦！{0} × {1} 帮拉 {2} 次！', nameA, nameB, assistMashCount);
       } else if (demoPhase === 'fight_failed') {
-        boatChipEl.textContent = `💦 经典判定归零，鱼脱钩溜走啦！再来一竿！`;
+        boatChipEl.textContent = tx('💦 经典判定归零，鱼脱钩溜走啦！再来一竿！');
       } else {
-        boatChipEl.textContent = `⛵ 分开垂钓 · ${nameA} × ${nameB} 各自甩竿（谁上钩谁控条，另一人狂按空格帮拉）`;
+        boatChipEl.textContent = tx('⛵ 分开垂钓 · {0} × {1} 各自甩竿（谁上钩谁控条，另一人狂按空格帮拉）', nameA, nameB);
       }
       return;
     }
     if (demoPhase === 'big_bite' || demoPhase === 'radish_pull') {
-      boatChipEl.textContent = `⛵ 谦一号大帆船 · ${nameA} × ${nameB} Y 型合线双判定中！`;
+      boatChipEl.textContent = tx('⛵ 谦一号大帆船 · {0} × {1} Y 型合线双判定中！', nameA, nameB);
     } else if (demoPhase === 'ssr_victory') {
-      boatChipEl.textContent = `🏆 双人过关！${nameA} 与 ${nameB} 各自获得一条鱼！`;
+      boatChipEl.textContent = tx('🏆 双人过关！{0} 与 {1} 各自获得一条鱼！', nameA, nameB);
     } else if (demoPhase === 'fight_failed') {
-      boatChipEl.textContent = `💦 有人没过判定，合线跑鱼啦！再来一竿！`;
+      boatChipEl.textContent = tx('💦 有人没过判定，合线跑鱼啦！再来一竿！');
     } else {
-      boatChipEl.textContent = `⛵ Y 型双竿合一 · 船长 ${nameA} × 搭档 ${nameB}（咬钩后各自过判定，双过各得鱼）`;
+      boatChipEl.textContent = tx('⛵ Y 型双竿合一 · 船长 {0} × 搭档 {1}（咬钩后各自过判定，双过各得鱼）', nameA, nameB);
     }
   }
 
@@ -5484,21 +5485,21 @@ export function createDualFishingDemo(): CoopDemoModule {
     biterRowEl?.classList.toggle('is-hidden', !isSplit);
     if (topTitleEl) {
       topTitleEl.textContent = isSplit
-        ? '🎣 双猫同船 3D 大帆船 · 分开垂钓（控条 + 狂按空格帮拉）'
-        : '🎣 双猫同船 3D 大帆船 · Y 型双竿合线双判定';
+        ? tx('🎣 双猫同船 3D 大帆船 · 分开垂钓（控条 + 狂按空格帮拉）')
+        : tx('🎣 双猫同船 3D 大帆船 · Y 型双竿合线双判定');
     }
     if (topHintEl) {
       topHintEl.textContent = isSplit
-        ? '两根鱼竿分开各钓各的 · 谁上钩谁过经典绿条判定，另一人狂按空格帮他加速拉上来！'
-        : '双竿默认合成一条主线 · 双方实时互看判定条，但只能操作自己 · 合拍 ×1.35 + E 键分力救人';
+        ? tx('两根鱼竿分开各钓各的 · 谁上钩谁过经典绿条判定，另一人狂按空格帮他加速拉上来！')
+        : tx('双竿默认合成一条主线 · 双方实时互看判定条，但只能操作自己 · 合拍 ×1.35 + E 键分力救人');
     }
     if (ruleBoxBodyEl) {
       ruleBoxBodyEl.innerHTML = isSplit
-        ? `<b>分开垂钓</b> 左右各自甩竿入水，保留原版独立双浮漂<br/><b>经典控条</b> 上钩的一方过原版竖向玻璃管绿条判定<br/><b>💪 狂按帮拉</b> 另一人<b>狂按 Space / 点击</b>蓄拉劲，最高 <b>×1.60 提速 + 每敲稳条</b>帮他拉上来！`
-        : `<b>Y 型合线</b> 双竿合一，<b>互看单控</b>，双双 100% 各自得鱼（任一归零跑鱼）<br/><b>✨ 合拍加成</b> 两人同时框住「?」时金光共振，<b>两边进度 ×1.35</b>！<br/><b>⚡ 分力救人</b> 对方低于 <b>38%</b> 时按住 <b>E / 分力键</b>，消耗自己进度拉队友一把！`;
+        ? tx('<b>分开垂钓</b> 左右各自甩竿入水，保留原版独立双浮漂<br/><b>经典控条</b> 上钩的一方过原版竖向玻璃管绿条判定<br/><b>💪 狂按帮拉</b> 另一人<b>狂按 Space / 点击</b>蓄拉劲，最高 <b>×1.60 提速 + 每敲稳条</b>帮他拉上来！')
+        : tx('<b>Y 型合线</b> 双竿合一，<b>互看单控</b>，双双 100% 各自得鱼（任一归零跑鱼）<br/><b>✨ 合拍加成</b> 两人同时框住「?」时金光共振，<b>两边进度 ×1.35</b>！<br/><b>⚡ 分力救人</b> 对方低于 <b>38%</b> 时按住 <b>E / 分力键</b>，消耗自己进度拉队友一把！');
     }
     if (btnResetEl) {
-      btnResetEl.textContent = isSplit ? '🎣 重新甩竿' : '🎣 重置合线';
+      btnResetEl.textContent = isSplit ? tx('🎣 重新甩竿') : tx('🎣 重置合线');
     }
     renderModeConsentBar();
     syncPartnerModeUi();
@@ -5516,11 +5517,11 @@ export function createDualFishingDemo(): CoopDemoModule {
     }
     if (announce) {
       if (next === 'split_assist') {
-        showBubble('A', '🎣 切换分开垂钓！各自甩竿，谁上钩另一只狂按空格帮拉！', 3000, 'cozy');
-        showBubble('B', '💪 没问题！你控条我帮拉，我上钩你狂敲空格！', 3000, 'cozy');
+        showBubble('A', tx('🎣 切换分开垂钓！各自甩竿，谁上钩另一只狂按空格帮拉！'), 3000, 'cozy');
+        showBubble('B', tx('💪 没问题！你控条我帮拉，我上钩你狂敲空格！'), 3000, 'cozy');
       } else {
-        showBubble('A', '🔗 切回 Y 型双竿合线！同步框鱼享合拍 ×1.35~', 3000, 'cozy');
-        showBubble('B', '⚡ 危急时记得按 E 互相分力救援哦！', 3000, 'cozy');
+        showBubble('A', tx('🔗 切回 Y 型双竿合线！同步框鱼享合拍 ×1.35~'), 3000, 'cozy');
+        showBubble('B', tx('⚡ 危急时记得按 E 互相分力救援哦！'), 3000, 'cozy');
       }
     }
   }
@@ -5529,7 +5530,7 @@ export function createDualFishingDemo(): CoopDemoModule {
     if (!sidebarBigFishBtnEl) return;
     const nextId = RARE_CATCH_CYCLE[rareSeq % RARE_CATCH_CYCLE.length];
     const meta = CATCH_META_MAP[nextId];
-    sidebarBigFishBtnEl.textContent = `🐋 触发稀有鱼咬钩（${meta.emoji} ${meta.name}）`;
+    sidebarBigFishBtnEl.textContent = tx('🐋 触发稀有鱼咬钩（{0} {1}）', meta.emoji, meta.name);
   }
 
   function syncPartnerModeUi(): void {
@@ -5539,20 +5540,20 @@ export function createDualFishingDemo(): CoopDemoModule {
     if (partnerHintEl) {
       if (fishingMode === 'split_assist') {
         if (splitBiterPref === 'B') {
-          partnerHintEl.textContent = '搭档上钩：右猫控经典绿条（只读观战）· 你狂按 Space / 点击舞台帮他拉上来！';
+          partnerHintEl.textContent = tx('搭档上钩：右猫控经典绿条（只读观战）· 你狂按 Space / 点击舞台帮他拉上来！');
         } else if (partnerMode === 'dual_keys') {
-          partnerHintEl.textContent = '你上钩：按住 A / Space 控经典绿条 · 右猫狂按 L / Enter 帮你拉上来！';
+          partnerHintEl.textContent = tx('你上钩：按住 A / Space 控经典绿条 · 右猫狂按 L / Enter 帮你拉上来！');
         } else if (partnerMode === 'ai_chaotic') {
-          partnerHintEl.textContent = '你上钩：按住 A / Space 控经典绿条 · 坑货队友会摸鱼慢敲（感受单扛压力）';
+          partnerHintEl.textContent = tx('你上钩：按住 A / Space 控经典绿条 · 坑货队友会摸鱼慢敲（感受单扛压力）');
         } else {
-          partnerHintEl.textContent = '你上钩：按住 A / Space / 鼠标控经典绿条 · 搭档 AI 狂按空格帮你加速拉上来！';
+          partnerHintEl.textContent = tx('你上钩：按住 A / Space / 鼠标控经典绿条 · 搭档 AI 狂按空格帮你加速拉上来！');
         }
       } else if (partnerMode === 'dual_keys') {
-        partnerHintEl.textContent = '双键调试：左猫 A / Space · 右猫 L / Enter · E 键可分力救队友';
+        partnerHintEl.textContent = tx('双键调试：左猫 A / Space · 右猫 L / Enter · E 键可分力救队友');
       } else if (partnerMode === 'ai_chaotic') {
-        partnerHintEl.textContent = '左猫 A / Space / 鼠标 · 坑货队友掉到 38% 以下时按住 E 或下方按钮分力救他！';
+        partnerHintEl.textContent = tx('左猫 A / Space / 鼠标 · 坑货队友掉到 38% 以下时按住 E 或下方按钮分力救他！');
       } else {
-        partnerHintEl.textContent = '左猫 A / Space / 鼠标 · 同步框鱼享合拍 ×1.35，危急时双方可按 E 互救！';
+        partnerHintEl.textContent = tx('左猫 A / Space / 鼠标 · 同步框鱼享合拍 ×1.35，危急时双方可按 E 互救！');
       }
     }
   }
@@ -5575,10 +5576,10 @@ export function createDualFishingDemo(): CoopDemoModule {
       const multStr = (0.85 + assistPower * 0.75).toFixed(2);
       radishProgress = catcher.progress;
 
-      if (pullLabelEl) pullLabelEl.textContent = youAreBiter ? '🎮 你的控条进度' : '👀 搭档控条进度';
+      if (pullLabelEl) pullLabelEl.textContent = youAreBiter ? tx('🎮 你的控条进度') : tx('👀 搭档控条进度');
       if (pullPctEl) pullPctEl.textContent = `${catcherPct}%`;
       if (pullFillEl) pullFillEl.style.width = `${catcherPct}%`;
-      if (centerProgBLabelEl) centerProgBLabelEl.textContent = youAreBiter ? '💪 搭档帮拉拉劲' : '🔥 你的帮拉拉劲';
+      if (centerProgBLabelEl) centerProgBLabelEl.textContent = youAreBiter ? tx('💪 搭档帮拉拉劲') : tx('🔥 你的帮拉拉劲');
       if (escapeFillEl) escapeFillEl.style.width = `${assistPct}%`;
       if (escapePctEl) escapePctEl.textContent = `${assistPct}%`;
       if (sideMeterFillEl) sideMeterFillEl.style.width = `${catcherPct}%`;
@@ -5592,12 +5593,12 @@ export function createDualFishingDemo(): CoopDemoModule {
         fishDirPillEl.classList.remove('is-dive', 'is-finish', 'is-sync', 'is-lend');
         if (assistPower >= 0.60) {
           fishDirPillEl.classList.add('is-sync');
-          fishDirPillEl.textContent = `🔥 帮拉爆表！拉鱼加速 ×${multStr}`;
+          fishDirPillEl.textContent = tx('🔥 帮拉爆表！拉鱼加速 ×{0}', multStr);
         } else if (assistPower >= 0.22) {
           fishDirPillEl.classList.add('is-finish');
-          fishDirPillEl.textContent = `💪 帮拉助力中 ×${multStr} (${assistMashCount}敲)`;
+          fishDirPillEl.textContent = tx('💪 帮拉助力中 ×{0} ({1}敲)', multStr, assistMashCount);
         } else {
-          fishDirPillEl.textContent = youAreBiter ? '🎣 经典控条！等搭档帮拉' : '🚨 快狂按 Space 帮拉！';
+          fishDirPillEl.textContent = youAreBiter ? tx('🎣 经典控条！等搭档帮拉') : tx('🚨 快狂按 Space 帮拉！');
         }
       }
 
@@ -5606,14 +5607,14 @@ export function createDualFishingDemo(): CoopDemoModule {
         if (!youAreBiter) {
           lendBtnEl.disabled = false;
           lendBtnEl.classList.add(assistImpulse > 0.25 ? 'is-active' : 'is-ready');
-          lendBtnEl.textContent = `💪 狂按空格帮拉 (${assistMashCount}敲 · ×${multStr})`;
+          lendBtnEl.textContent = tx('💪 狂按空格帮拉 ({0}敲 · ×{1})', assistMashCount, multStr);
         } else {
           lendBtnEl.disabled = true;
           if (assistPower >= 0.35) {
             lendBtnEl.classList.add('is-receiving');
-            lendBtnEl.textContent = `💪 搭档狂按帮拉中 (${assistMashCount} 敲 · ×${multStr})`;
+            lendBtnEl.textContent = tx('💪 搭档狂按帮拉中 ({0} 敲 · ×{1})', assistMashCount, multStr);
           } else {
-            lendBtnEl.textContent = '🎣 稳住经典绿条，搭档蓄力帮拉中…';
+            lendBtnEl.textContent = tx('🎣 稳住经典绿条，搭档蓄力帮拉中…');
           }
         }
       }
@@ -5624,13 +5625,13 @@ export function createDualFishingDemo(): CoopDemoModule {
           desktopActionPillEl.classList.add('visible', assistImpulse > 0.25 ? 'is-active' : 'is-ready');
           desktopActionPillEl.textContent =
             assistMashCount > 0
-              ? `💪 狂按空格帮拉！（${assistMashCount}敲 · ×${multStr}）`
-              : '💪 狂按空格帮拉！';
+              ? tx('💪 狂按空格帮拉！（{0}敲 · ×{1}）', assistMashCount, multStr)
+              : tx('💪 狂按空格帮拉！');
         }
       }
 
-      if (podATitleEl) podATitleEl.textContent = youAreBiter ? '🎮 你的经典判定' : '💪 你的帮拉助力';
-      if (podBTitleEl) podBTitleEl.textContent = youAreBiter ? '💪 搭档帮拉助力' : '👀 搭档经典判定';
+      if (podATitleEl) podATitleEl.textContent = youAreBiter ? tx('🎮 你的经典判定') : tx('💪 你的帮拉助力');
+      if (podBTitleEl) podBTitleEl.textContent = youAreBiter ? tx('💪 搭档帮拉助力') : tx('👀 搭档经典判定');
 
       // Pod A (Left Cat)
       if (podAEl && podACueEl && podATensionFillEl && podAStaminaFillEl && podABtnEl) {
@@ -5643,8 +5644,8 @@ export function createDualFishingDemo(): CoopDemoModule {
           podABtnEl.classList.toggle('is-holding', judgeA.holding);
           const cls = catcher.progress < 0.22 ? 'state-release' : catcher.onFish ? 'state-pull' : '';
           podAEl.className = `df-cat-pod${cls ? ` ${cls}` : ''}`;
-          podACueEl.textContent = catcher.progress < 0.22 ? '🚨 快掉没了!' : catcher.onFish ? '🟢 框住鱼了!' : '🟠 追紧「?」!';
-          podABtnEl.textContent = judgeA.holding ? '▲ 绿条上升中（松开下降）' : '🎮 按住抬升绿条（Space / A）';
+          podACueEl.textContent = catcher.progress < 0.22 ? tx('🚨 快掉没了!') : catcher.onFish ? tx('🟢 框住鱼了!') : tx('🟠 追紧「?」!');
+          podABtnEl.textContent = judgeA.holding ? tx('▲ 绿条上升中（松开下降）') : tx('🎮 按住抬升绿条（Space / A）');
         } else {
           podATensionFillEl.style.width = `${assistPct}%`;
           podATensionFillEl.style.background = assistPower >= 0.6 ? '#fde047' : '#f97316';
@@ -5654,8 +5655,8 @@ export function createDualFishingDemo(): CoopDemoModule {
           podABtnEl.classList.add('is-mash');
           podABtnEl.classList.toggle('is-holding', assistImpulse > 0.25);
           podAEl.className = `df-cat-pod${assistPower >= 0.5 ? ' state-finish' : ' state-pull'}`;
-          podACueEl.textContent = `🔥 ×${multStr} (${assistMashCount}敲)`;
-          podABtnEl.textContent = '💪 狂按空格 / 点我帮拉！';
+          podACueEl.textContent = tx('🔥 ×{0} ({1}敲)', multStr, assistMashCount);
+          podABtnEl.textContent = tx('💪 狂按空格 / 点我帮拉！');
         }
       }
 
@@ -5670,12 +5671,12 @@ export function createDualFishingDemo(): CoopDemoModule {
           podBBtnEl.classList.toggle('is-mash', canControlB);
           podBBtnEl.classList.toggle('is-holding', canControlB && assistImpulse > 0.25);
           podBEl.className = `df-cat-pod${!canControlB ? ' is-readonly' : ''}${assistPower >= 0.5 ? ' state-finish' : ''}`;
-          podBCueEl.textContent = assistPower < 0.15 ? '😴 蓄力中...' : `🔥 ×${multStr} (${assistMashCount}敲)`;
+          podBCueEl.textContent = assistPower < 0.15 ? tx('😴 蓄力中...') : tx('🔥 ×{0} ({1}敲)', multStr, assistMashCount);
           podBBtnEl.textContent = canControlB
-            ? '💪 狂按 L / Enter 帮拉！'
+            ? tx('💪 狂按 L / Enter 帮拉！')
             : desktopCfg
-              ? `👀 好友狂按帮拉中 (${assistMashCount}敲)`
-              : `👀 搭档狂按帮拉中 (${assistMashCount}敲)`;
+              ? tx('👀 好友狂按帮拉中 ({0}敲)', assistMashCount)
+              : tx('👀 搭档狂按帮拉中 ({0}敲)', assistMashCount);
         } else {
           podBTensionFillEl.style.width = `${catcherPct}%`;
           podBTensionFillEl.style.background = catcher.progress < 0.22 ? '#ff2e4c' : catcher.onFish ? '#a3e635' : '#fb923c';
@@ -5686,24 +5687,24 @@ export function createDualFishingDemo(): CoopDemoModule {
           podBBtnEl.classList.toggle('is-holding', canControlB && judgeB.holding);
           const cls = catcher.progress < 0.22 ? 'state-release' : catcher.onFish ? 'state-pull' : '';
           podBEl.className = `df-cat-pod${!canControlB ? ' is-readonly' : ''}${cls ? ` ${cls}` : ''}`;
-          podBCueEl.textContent = catcher.progress < 0.22 ? '🚨 快掉没了!' : catcher.onFish ? '🟢 框住鱼了!' : '🟠 追紧「?」!';
+          podBCueEl.textContent = catcher.progress < 0.22 ? tx('🚨 快掉没了!') : catcher.onFish ? tx('🟢 框住鱼了!') : tx('🟠 追紧「?」!');
           podBBtnEl.textContent = canControlB
             ? judgeB.holding
-              ? '▲ 绿条上升中（松开下降）'
-              : '🎮 按住右猫控条（L / Enter）'
+              ? tx('▲ 绿条上升中（松开下降）')
+              : tx('🎮 按住右猫控条（L / Enter）')
             : desktopCfg
-              ? '👀 好友经典控条中（只读观战）'
-              : '👀 搭档经典控条中（只读观战）';
+              ? tx('👀 好友经典控条中（只读观战）')
+              : tx('👀 搭档经典控条中（只读观战）');
         }
       }
       return;
     }
 
     // ── Mode 1 HUD: 🔗 Y 型合线 · 双判定（合拍 ×1.35 + 分力救队友）──
-    if (podATitleEl) podATitleEl.textContent = '🎮 你的判定';
-    if (podBTitleEl) podBTitleEl.textContent = '👀 对方判定';
-    if (pullLabelEl) pullLabelEl.textContent = '🎮 你的进度';
-    if (centerProgBLabelEl) centerProgBLabelEl.textContent = '👀 对方进度';
+    if (podATitleEl) podATitleEl.textContent = tx('🎮 你的判定');
+    if (podBTitleEl) podBTitleEl.textContent = tx('👀 对方判定');
+    if (pullLabelEl) pullLabelEl.textContent = tx('🎮 你的进度');
+    if (centerProgBLabelEl) centerProgBLabelEl.textContent = tx('👀 对方进度');
     podABtnEl?.classList.remove('is-mash');
     podBBtnEl?.classList.remove('is-mash');
 
@@ -5731,21 +5732,21 @@ export function createDualFishingDemo(): CoopDemoModule {
       fishDirPillEl.classList.remove('is-dive', 'is-finish', 'is-sync', 'is-lend');
       if (aLendingToB) {
         fishDirPillEl.classList.add('is-lend');
-        fishDirPillEl.textContent = '⚡ 正在分力救队友！';
+        fishDirPillEl.textContent = tx('⚡ 正在分力救队友！');
       } else if (bLendingToA) {
         fishDirPillEl.classList.add('is-lend');
-        fishDirPillEl.textContent = '💖 搭档正在分力救你！快追「?」';
+        fishDirPillEl.textContent = tx('💖 搭档正在分力救你！快追「?」');
       } else if (syncBoostActive) {
         fishDirPillEl.classList.add('is-sync');
-        fishDirPillEl.textContent = '✨ 合拍共振！双人进度 ×1.35';
+        fishDirPillEl.textContent = tx('✨ 合拍共振！双人进度 ×1.35');
       } else if (judgeA.passed && !judgeB.passed) {
         fishDirPillEl.classList.add('is-finish');
-        fishDirPillEl.textContent = judgeB.progress < 0.38 ? '🚨 你已过关！可按 E 分力救右猫' : '✅ 你已过关！等待搭档稳住';
+        fishDirPillEl.textContent = judgeB.progress < 0.38 ? tx('🚨 你已过关！可按 E 分力救右猫') : tx('✅ 你已过关！等待搭档稳住');
       } else if (judgeB.passed && !judgeA.passed) {
         fishDirPillEl.classList.add('is-finish');
-        fishDirPillEl.textContent = '✅ 搭档已过关！你这边顶住！';
+        fishDirPillEl.textContent = tx('✅ 搭档已过关！你这边顶住！');
       } else {
-        fishDirPillEl.textContent = '🎣 Y 型共钓 · 同步框鱼享合拍 ×1.35';
+        fishDirPillEl.textContent = tx('🎣 Y 型共钓 · 同步框鱼享合拍 ×1.35');
       }
     }
 
@@ -5754,23 +5755,23 @@ export function createDualFishingDemo(): CoopDemoModule {
       if (aLendingToB) {
         lendBtnEl.disabled = false;
         lendBtnEl.classList.add('is-active');
-        lendBtnEl.textContent = `⚡ 输力中 ${pA}% → ${pB}%`;
+        lendBtnEl.textContent = tx('⚡ 输力中 {0}% → {1}%', pA, pB);
       } else if (bLendingToA) {
         lendBtnEl.disabled = true;
         lendBtnEl.classList.add('is-receiving');
-        lendBtnEl.textContent = '💖 搭档分力救援中 · 稳住绿条！';
+        lendBtnEl.textContent = tx('💖 搭档分力救援中 · 稳住绿条！');
       } else if (lendReadyA) {
         lendBtnEl.disabled = false;
         lendBtnEl.classList.add('is-ready');
-        lendBtnEl.textContent = judgeB.progress < 0.24 ? '🚨 急救！按住分力救队友 (E)' : '⚡ 按住分力救队友 (E)';
+        lendBtnEl.textContent = judgeB.progress < 0.24 ? tx('🚨 急救！按住分力救队友 (E)') : tx('⚡ 按住分力救队友 (E)');
       } else {
         lendBtnEl.disabled = true;
         if (!judgeB.passed && judgeB.progress < 0.38 && judgeA.progress <= 0.22) {
-          lendBtnEl.textContent = '⚡ 自身 >22% 才可分力救队友';
+          lendBtnEl.textContent = tx('⚡ 自身 >22% 才可分力救队友');
         } else if (syncBoostActive) {
-          lendBtnEl.textContent = '✨ 合拍共振中 · 双方加速 ×1.35';
+          lendBtnEl.textContent = tx('✨ 合拍共振中 · 双方加速 ×1.35');
         } else {
-          lendBtnEl.textContent = '⚡ 对方 <38% 时可按 E 分力救人';
+          lendBtnEl.textContent = tx('⚡ 对方 <38% 时可按 E 分力救人');
         }
       }
     }
@@ -5780,14 +5781,14 @@ export function createDualFishingDemo(): CoopDemoModule {
       if (desktopCfg && demoPhase === 'radish_pull') {
         if (aLendingToB) {
           desktopActionPillEl.classList.add('visible', 'is-active');
-          desktopActionPillEl.textContent = `⚡ 分力救队友中 ${pA}% → ${pB}%`;
+          desktopActionPillEl.textContent = tx('⚡ 分力救队友中 {0}% → {1}%', pA, pB);
         } else if (lendReadyA) {
           desktopActionPillEl.classList.add('visible', 'is-ready');
           desktopActionPillEl.textContent =
-            judgeB.progress < 0.24 ? '🚨 急救！按住 E 分力救队友' : '⚡ 按住 E 分力救队友';
+            judgeB.progress < 0.24 ? tx('🚨 急救！按住 E 分力救队友') : tx('⚡ 按住 E 分力救队友');
         } else if (bLendingToA) {
           desktopActionPillEl.classList.add('visible', 'is-receiving');
-          desktopActionPillEl.textContent = '💖 好友正在分力救你！稳住绿条';
+          desktopActionPillEl.textContent = tx('💖 好友正在分力救你！稳住绿条');
         }
       }
     }
@@ -5815,19 +5816,19 @@ export function createDualFishingDemo(): CoopDemoModule {
             : '';
       podAEl.className = `df-cat-pod${stateClsA ? ` ${stateClsA}` : ''}`;
       podACueEl.textContent = judgeA.passed
-        ? '✅ 100% 锁定!'
+        ? tx('✅ 100% 锁定!')
         : judgeA.progress < 0.22
-          ? '🚨 快掉没了!'
+          ? tx('🚨 快掉没了!')
           : judgeA.onFish
-            ? '🟢 框住鱼了!'
-            : '🟠 追紧「?」!';
+            ? tx('🟢 框住鱼了!')
+            : tx('🟠 追紧「?」!');
       podABtnEl.textContent = judgeA.passed
-        ? '✅ 你已过判定！等对方稳住'
+        ? tx('✅ 你已过判定！等对方稳住')
         : judgeA.holding
-          ? '▲ 你的绿条上升中（松开下降）'
+          ? tx('▲ 你的绿条上升中（松开下降）')
           : desktopCfg
-            ? '🎮 按住操作自己（Space / 鼠标）'
-            : '🎮 按住操作自己（A / Space）';
+            ? tx('🎮 按住操作自己（Space / 鼠标）')
+            : tx('🎮 按住操作自己（A / Space）');
     }
 
     // Update Pod B (Right Cat — Strictly Read-Only Spectator Bar unless local dual_keys debug!)
@@ -5854,24 +5855,24 @@ export function createDualFishingDemo(): CoopDemoModule {
             : '';
       podBEl.className = `df-cat-pod${!canControlB ? ' is-readonly' : ''}${stateClsB ? ` ${stateClsB}` : ''}`;
       podBCueEl.textContent = judgeB.passed
-        ? '✅ 100% 锁定!'
+        ? tx('✅ 100% 锁定!')
         : judgeB.progress < 0.22
-          ? '🚨 快掉没了!'
+          ? tx('🚨 快掉没了!')
           : judgeB.onFish
-            ? '🟢 框住鱼了!'
-            : '🟠 追紧「?」!';
+            ? tx('🟢 框住鱼了!')
+            : tx('🟠 追紧「?」!');
       if (judgeB.passed) {
-        podBBtnEl.textContent = '✅ 对方已过判定！';
+        podBBtnEl.textContent = tx('✅ 对方已过判定！');
       } else if (desktopCfg) {
-        podBBtnEl.textContent = judgeB.holding ? '👀 好友抬条中（只读观战）' : '👀 好友控条中（只读观战）';
+        podBBtnEl.textContent = judgeB.holding ? tx('👀 好友抬条中（只读观战）') : tx('👀 好友控条中（只读观战）');
       } else if (canControlB) {
         podBBtnEl.textContent = judgeB.holding
-          ? '▲ 绿条上升中（松开下降）'
-          : '🎮 按住右猫抬条（L / Enter）';
+          ? tx('▲ 绿条上升中（松开下降）')
+          : tx('🎮 按住右猫抬条（L / Enter）');
       } else {
         podBBtnEl.textContent = judgeB.holding
-          ? '👀 搭档抬条中（只能控自己）'
-          : '👀 搭档控条中（只能控自己）';
+          ? tx('👀 搭档抬条中（只能控自己）')
+          : tx('👀 搭档控条中（只能控自己）');
       }
     }
   }
@@ -5890,28 +5891,28 @@ export function createDualFishingDemo(): CoopDemoModule {
       if (isBite) {
         phaseBadgeEl.textContent = isSplit
           ? splitActiveBiter === 'A'
-            ? '❗ 左浮漂沉水！你控绿条、搭档准备狂按帮拉！'
-            : '❗ 右浮漂沉水！搭档控绿条、你准备狂按空格帮拉！'
-          : '❗ 共享浮漂沉水！准备双人过判定！';
+            ? tx('❗ 左浮漂沉水！你控绿条、搭档准备狂按帮拉！')
+            : tx('❗ 右浮漂沉水！搭档控绿条、你准备狂按空格帮拉！')
+          : tx('❗ 共享浮漂沉水！准备双人过判定！');
         phaseBadgeEl.classList.add('is-pull');
       } else if (isPull) {
         phaseBadgeEl.textContent = isSplit
           ? splitActiveBiter === 'A'
-            ? '🎣 分开垂钓 · 你控经典绿条 × 搭档狂按帮拉中！'
-            : '💪 分开垂钓 · 搭档控经典绿条 × 快狂按空格帮拉！'
-          : '🎣 Y 型合线双人判定中（合拍 ×1.35 + E 分力救人）';
+            ? tx('🎣 分开垂钓 · 你控经典绿条 × 搭档狂按帮拉中！')
+            : tx('💪 分开垂钓 · 搭档控经典绿条 × 快狂按空格帮拉！')
+          : tx('🎣 Y 型合线双人判定中（合拍 ×1.35 + E 分力救人）');
         phaseBadgeEl.classList.add('is-pull');
       } else if (isVictory) {
         const meta = CATCH_META_MAP[activeCatchId];
         phaseBadgeEl.textContent = isSplit
-          ? `🏆 帮拉成功！齐心斩获 ${meta.emoji} ${meta.name}`
-          : `🏆 双人过关！各自斩获 ${meta.emoji} ${meta.name}`;
+          ? tx('🏆 帮拉成功！齐心斩获 {0} {1}', meta.emoji, meta.name)
+          : tx('🏆 双人过关！各自斩获 {0} {1}', meta.emoji, meta.name);
         phaseBadgeEl.classList.add('is-victory');
       } else if (isFailed) {
         phaseBadgeEl.textContent =
           lastFailReason === 'fail_a'
-            ? '💥 左猫判定失败，鱼脱钩溜走！'
-            : '💥 右猫判定失败，鱼脱钩溜走！';
+            ? tx('💥 左猫判定失败，鱼脱钩溜走！')
+            : tx('💥 右猫判定失败，鱼脱钩溜走！');
         phaseBadgeEl.classList.add('is-pull');
       } else if (desktopCastWaitActive) {
         phaseBadgeEl.textContent = getDesktopWaitingHint();
@@ -5919,8 +5920,8 @@ export function createDualFishingDemo(): CoopDemoModule {
         phaseBadgeEl.textContent = desktopCfg
           ? getDesktopWaitingHint()
           : isSplit
-            ? '🎣 分开垂钓 · 独立双竿等咬钩（控条 + 狂按帮拉）'
-            : '🎣 默认 Y 型合线 · 双竿合一等咬钩';
+            ? tx('🎣 分开垂钓 · 独立双竿等咬钩（控条 + 狂按帮拉）')
+            : tx('🎣 默认 Y 型合线 · 双竿合一等咬钩');
       }
     }
 
@@ -5931,11 +5932,11 @@ export function createDualFishingDemo(): CoopDemoModule {
     if (btnVictoryBackEl) {
       btnVictoryBackEl.textContent = isFailed
         ? desktopCfg
-          ? '🎣 再来一竿'
-          : '🔁 再来一竿！'
+          ? tx('🎣 再来一竿')
+          : tx('🔁 再来一竿！')
         : fishingMode === 'split_assist'
-          ? '🎣 回到分开垂钓'
-          : '🎣 回到 Y 型共钓';
+          ? tx('🎣 回到分开垂钓')
+          : tx('🎣 回到 Y 型共钓');
     }
     boatChipEl?.classList.toggle('is-hidden', isPull || isVictory || isFailed);
 
@@ -5952,8 +5953,8 @@ export function createDualFishingDemo(): CoopDemoModule {
     if (catchLog.length === 0) {
       logListEl.innerHTML =
         fishingMode === 'split_assist'
-          ? '<div class="df-log-empty">分开垂钓已就绪～<br/>点击「普通鱼 / 稀有鱼咬钩」，上钩者过经典绿条判定，另一人狂按空格帮拉！</div>'
-          : '<div class="df-log-empty">双竿已默认合为 Y 型共享鱼线～<br/>点击「普通鱼 / 稀有鱼咬钩」，两只猫分别过原版绿条判定，双过各自得鱼！</div>';
+          ? tx('<div class="df-log-empty">分开垂钓已就绪～<br/>点击「普通鱼 / 稀有鱼咬钩」，上钩者过经典绿条判定，另一人狂按空格帮拉！</div>')
+          : tx('<div class="df-log-empty">双竿已默认合为 Y 型共享鱼线～<br/>点击「普通鱼 / 稀有鱼咬钩」，两只猫分别过原版绿条判定，双过各自得鱼！</div>');
       return;
     }
 
@@ -5976,7 +5977,7 @@ export function createDualFishingDemo(): CoopDemoModule {
 
   function syncCoopDexUi(): void {
     if (coopDexCountEl) {
-      coopDexCountEl.textContent = `已捕获 ${unlockedCoopDex.size}/10 · 点击预览 3D`;
+      coopDexCountEl.textContent = tx('已捕获 {0}/10 · 点击预览 3D', unlockedCoopDex.size);
     }
     for (const btn of coopDexButtons) {
       const cid = btn.dataset.coopFish as CoopFishingCatchId | undefined;
@@ -6010,7 +6011,7 @@ export function createDualFishingDemo(): CoopDemoModule {
     if (isRareCoop) rareCaught += 1;
     maxCatchCm = Math.max(maxCatchCm, safeA, safeB);
 
-    const coopTag = isCoop ? '🤝 双人限定 · ' : '';
+    const coopTag = isCoop ? tx('🤝 双人限定 · ') : '';
     const idB = nextLogId++;
     const idA = nextLogId++;
 
@@ -6023,7 +6024,7 @@ export function createDualFishingDemo(): CoopDemoModule {
         emoji: meta.emoji,
         cm: safeB,
         isRareCoop,
-        catcherLabel: `${coopTag}🐾 ${desktopCfg ? nameB : `右猫 ${nameB}`} 合力获得 +1`,
+        catcherLabel: tx('{0}🐾 {1} 合力获得 +1', coopTag, desktopCfg ? nameB : tx('右猫 {0}', nameB)),
         accent: meta.accent,
       },
       {
@@ -6033,7 +6034,7 @@ export function createDualFishingDemo(): CoopDemoModule {
         emoji: meta.emoji,
         cm: safeA,
         isRareCoop,
-        catcherLabel: `${coopTag}🐾 ${desktopCfg ? nameA : `左猫 ${nameA}`} 合力获得 +1`,
+        catcherLabel: tx('{0}🐾 {1} 合力获得 +1', coopTag, desktopCfg ? nameA : tx('左猫 {0}', nameA)),
         accent: meta.accent,
       },
     );
@@ -6049,16 +6050,16 @@ export function createDualFishingDemo(): CoopDemoModule {
     const nameA = getCatADisplayName();
     const nameB = getCatBDisplayName();
     if (victoryTitleEl) {
-      const coopPrefix = isCoop ? '🤝 双人限定！' : '';
+      const coopPrefix = isCoop ? tx('🤝 双人限定！') : '';
       if (desktopCfg) {
         victoryTitleEl.textContent = isCoop
-          ? `🤝 双人限定！${meta.emoji} ${meta.name}`
-          : `🎉 钓起 ${meta.emoji} ${meta.name}`;
+          ? tx('🤝 双人限定！{0} {1}', meta.emoji, meta.name)
+          : tx('🎉 钓起 {0} {1}', meta.emoji, meta.name);
       } else {
         victoryTitleEl.textContent =
           fishingMode === 'split_assist'
-            ? `🎉 ${coopPrefix}齐心拉起 ${meta.emoji} ${meta.name}`
-            : `🎉 ${coopPrefix}双人获得 ${meta.emoji} ${meta.name}`;
+            ? tx('🎉 {0}齐心拉起 {1} {2}', coopPrefix, meta.emoji, meta.name)
+            : tx('🎉 {0}双人获得 {1} {2}', coopPrefix, meta.emoji, meta.name);
       }
     }
     if (victorySubEl) {
@@ -6066,25 +6067,25 @@ export function createDualFishingDemo(): CoopDemoModule {
       const savedPart =
         desktopCfg?.onFishCaught && !activeCatchManualLocked
           ? catchId === 'twin_bond_crown' || catchId === 'crown' || catchId === 'diamond_crown'
-            ? ' · 已解锁小猫皇冠头饰并收入图鉴 👑'
+            ? tx(' · 已解锁小猫皇冠头饰并收入图鉴 👑')
             : isLiveAquariumSpeciesId(catchId)
-              ? ' · 已收入单人图鉴与鱼缸 ✨'
-              : ' · 已收入单人图鉴 ✨'
+              ? tx(' · 已收入单人图鉴与鱼缸 ✨')
+              : tx(' · 已收入单人图鉴 ✨')
           : '';
       if (activeCatchManualLocked && isCoop) {
-        victorySubEl.textContent = `✨ 纯代码实机 3D 预览 · ${meta.subtitle}`;
+        victorySubEl.textContent = tx('✨ 纯代码实机 3D 预览 · {0}', meta.subtitle);
       } else if (fishingMode === 'split_assist') {
         const biterName = splitActiveBiter === 'A' ? nameA : nameB;
         const helperName = splitActiveBiter === 'A' ? nameB : nameA;
         const biterCm = splitActiveBiter === 'A' ? cmA : cmB;
         victorySubEl.textContent = desktopCfg
-          ? `🎯 ${biterName} (${biterCm}cm) · 💪 ${helperName} 帮拉 ${assistMashCount} 次 · 各自 +1${savedPart}`
-          : `🎯 ${biterName} 经典控条 (${biterCm}cm) · 💪 ${helperName} 狂按 ${assistMashCount} 次帮拉 · 各自 +1${hintPart}`;
+          ? tx('🎯 {0} ({1}cm) · 💪 {2} 帮拉 {3} 次 · 各自 +1{4}', biterName, biterCm, helperName, assistMashCount, savedPart)
+          : tx('🎯 {0} 经典控条 ({1}cm) · 💪 {2} 狂按 {3} 次帮拉 · 各自 +1{4}', biterName, biterCm, helperName, assistMashCount, hintPart);
       } else {
         const syncPct =
           syncActiveFightSec > 0.4 ? Math.round(clamp((syncTotalSec / syncActiveFightSec) * 100, 0, 100)) : 0;
-        const syncPart = syncPct > 0 ? ` · ✨ 默契 ${syncPct}%` : '';
-        const rescuePart = rescueCount > 0 ? ` · ⚡ 互救×${rescueCount}` : '';
+        const syncPart = syncPct > 0 ? tx(' · ✨ 默契 {0}%', syncPct) : '';
+        const rescuePart = rescueCount > 0 ? tx(' · ⚡ 互救×{0}', rescueCount) : '';
         victorySubEl.textContent = desktopCfg
           ? `🐾 ${nameA} ${cmA}cm · 🐾 ${nameB} ${cmB}cm${syncPart}${rescuePart}${savedPart}`
           : `🐾 ${nameA} +1 (${cmA}cm) · 🐾 ${nameB} +1 (${cmB}cm)${syncPart}${rescuePart}${hintPart}`;
@@ -6113,18 +6114,18 @@ export function createDualFishingDemo(): CoopDemoModule {
     const title =
       reason === 'fail_a'
         ? desktopCfg
-          ? `💥 钓鱼失败！${nameA} 没稳住判定！`
-          : `💥 钓鱼失败！左猫 ${nameA} 没稳住判定！`
+          ? tx('💥 钓鱼失败！{0} 没稳住判定！', nameA)
+          : tx('💥 钓鱼失败！左猫 {0} 没稳住判定！', nameA)
         : desktopCfg
-          ? `💥 钓鱼失败！${nameB} 没稳住判定！`
-          : `💥 钓鱼失败！右猫 ${nameB} 没稳住判定！`;
+          ? tx('💥 钓鱼失败！{0} 没稳住判定！', nameB)
+          : tx('💥 钓鱼失败！右猫 {0} 没稳住判定！', nameB);
     const otherPassed = reason === 'fail_a' ? judgeB.passed : judgeA.passed;
     const tip =
       fishingMode === 'split_assist'
-        ? `分开垂钓需要控条方稳住经典绿条，搭档狂按空格帮拉能大幅提速稳条哦`
+        ? tx('分开垂钓需要控条方稳住经典绿条，搭档狂按空格帮拉能大幅提速稳条哦')
         : otherPassed
-          ? `另一位已经 100% 锁鱼了，结果合线被拉松跑鱼啦！双方均需过关才能得鱼`
-          : `Y 型合线必须两只猫各自把绿条进度拉满 100%，任一方归零就会跑鱼`;
+          ? tx('另一位已经 100% 锁鱼了，结果合线被拉松跑鱼啦！双方均需过关才能得鱼')
+          : tx('Y 型合线必须两只猫各自把绿条进度拉满 100%，任一方归零就会跑鱼');
     if (victoryTitleEl) victoryTitleEl.textContent = title;
     if (victorySubEl) victorySubEl.textContent = tip;
     if (victoryIconCanvas) {
@@ -6225,7 +6226,7 @@ export function createDualFishingDemo(): CoopDemoModule {
     }
 
     if (announce && demoPhase === 'side_by_side') {
-      showBubble('A', `🌊 扬帆驶入「${theme.label}」！`, 2200, 'cozy');
+      showBubble('A', tx('🌊 扬帆驶入「{0}」！', theme.label), 2200, 'cozy');
     }
   }
 
@@ -6451,13 +6452,13 @@ export function createDualFishingDemo(): CoopDemoModule {
         spawnWaterRipple(bobberWorldB.x, bobberWorldB.z, 1.0);
         spawnSplash3D(bobberWorldA, 10, '#d2f2ff', 0.85);
         spawnSplash3D(bobberWorldB, 10, '#d2f2ff', 0.85);
-        showBubble('A', '🎣 左右分开甩竿入水！谁咬钩谁控绿条~', 2600, 'cozy');
-        showBubble('B', '💪 另一只猫立刻狂按空格帮你拉上来！', 2600, 'cozy');
+        showBubble('A', tx('🎣 左右分开甩竿入水！谁咬钩谁控绿条~'), 2600, 'cozy');
+        showBubble('B', tx('💪 另一只猫立刻狂按空格帮你拉上来！'), 2600, 'cozy');
       } else {
         spawnWaterRipple(sharedBobberWorld.x, sharedBobberWorld.z, 1.35);
         spawnSplash3D(sharedBobberWorld, 14, '#d2f2ff', 0.95);
-        showBubble('A', '🎣 Y 型双竿合线入水！等中间浮漂沉水！', 2600, 'cozy');
-        showBubble('B', '⛵ 咬钩后咱俩各自过判定，双过各拿一条鱼~', 2600, 'cozy');
+        showBubble('A', tx('🎣 Y 型双竿合线入水！等中间浮漂沉水！'), 2600, 'cozy');
+        showBubble('B', tx('⛵ 咬钩后咱俩各自过判定，双过各拿一条鱼~'), 2600, 'cozy');
       }
       catAEngine?.kickDuoImpulse(-0.1, -0.08, -0.06, 0);
       catBEngine?.kickDuoImpulse(-0.1, -0.08, 0.06, 0);
@@ -6683,39 +6684,39 @@ export function createDualFishingDemo(): CoopDemoModule {
         fishingMode === 'split_assist'
           ? splitActiveBiter === 'A'
             ? effectiveRare
-              ? '❗❗ 左浮漂猛沉（大鱼上钩）！你控经典绿条，搭档狂按帮拉！'
-              : '❗ 左浮漂沉水！你控经典绿条，搭档狂按帮拉！'
+              ? tx('❗❗ 左浮漂猛沉（大鱼上钩）！你控经典绿条，搭档狂按帮拉！')
+              : tx('❗ 左浮漂沉水！你控经典绿条，搭档狂按帮拉！')
             : effectiveRare
-              ? '❗❗ 右浮漂猛沉（大鱼上钩）！搭档控绿条，快狂按 Space 帮拉！'
-              : '❗ 右浮漂沉水！搭档控绿条，快狂按 Space 帮拉！'
+              ? tx('❗❗ 右浮漂猛沉（大鱼上钩）！搭档控绿条，快狂按 Space 帮拉！')
+              : tx('❗ 右浮漂沉水！搭档控绿条，快狂按 Space 帮拉！')
           : effectiveRare
-            ? '❗❗ 共享浮漂猛沉！双人各自过原版钓鱼判定，双过各得大鱼！！'
-            : '❗ 共享浮漂咬钩！双人各自稳住绿条判定，双过各得一条鱼！';
+            ? tx('❗❗ 共享浮漂猛沉！双人各自过原版钓鱼判定，双过各得大鱼！！')
+            : tx('❗ 共享浮漂咬钩！双人各自稳住绿条判定，双过各得一条鱼！');
     }
     if (pullLabelEl) {
       pullLabelEl.textContent =
         fishingMode === 'split_assist'
           ? splitActiveBiter === 'A'
-            ? '🎮 你的控条进度'
-            : '👀 搭档控条进度'
-          : '🎮 你的进度';
+            ? tx('🎮 你的控条进度')
+            : tx('👀 搭档控条进度')
+          : tx('🎮 你的进度');
     }
 
     if (fishingMode === 'split_assist') {
       if (splitActiveBiter === 'A') {
         startCatHop('B', -0.02, -0.24, 0.46);
-        showBubble('A', '❗ 我这边咬钩啦！快稳住经典绿条！', 2200, 'panic');
-        showBubble('B', '💪 我跑你后面抱腰拉！狂按空格帮拉！！', 2200, 'heave');
+        showBubble('A', tx('❗ 我这边咬钩啦！快稳住经典绿条！'), 2200, 'panic');
+        showBubble('B', tx('💪 我跑你后面抱腰拉！狂按空格帮拉！！'), 2200, 'heave');
       } else {
         startCatHop('A', 0.02, -0.24, 0.46);
-        showBubble('B', '❗ 我这边大鱼咬钩啦！正在控绿条！', 2200, 'panic');
-        showBubble('A', '🔥 我跑你后面抱腰！狂按空格帮你拉上来！！', 2200, 'heave');
+        showBubble('B', tx('❗ 我这边大鱼咬钩啦！正在控绿条！'), 2200, 'panic');
+        showBubble('A', tx('🔥 我跑你后面抱腰！狂按空格帮你拉上来！！'), 2200, 'heave');
       }
     } else {
       hopActive = false;
       hopWho = null;
-      showBubble('A', '❗ 中间浮漂沉下去啦！快各自稳住绿条！', 2200, 'panic');
-      showBubble('B', '🎣 谁都不能漏鱼哦！双过每人拿一条！', 2200, 'heave');
+      showBubble('A', tx('❗ 中间浮漂沉下去啦！快各自稳住绿条！'), 2200, 'panic');
+      showBubble('B', tx('🎣 谁都不能漏鱼哦！双过每人拿一条！'), 2200, 'heave');
     }
 
     updatePhaseUi();
@@ -6843,7 +6844,7 @@ export function createDualFishingDemo(): CoopDemoModule {
     spawnCallout(
       pt.x,
       pt.y - 24,
-      reason === 'fail_a' ? '💥 左猫漏鱼 · 钓鱼失败！' : '💥 右猫漏鱼 · 钓鱼失败！',
+      reason === 'fail_a' ? tx('💥 左猫漏鱼 · 钓鱼失败！') : tx('💥 右猫漏鱼 · 钓鱼失败！'),
       '#fb7185',
       1.24,
     );
@@ -6851,32 +6852,32 @@ export function createDualFishingDemo(): CoopDemoModule {
     if (fishingMode === 'split_assist') {
       if (reason === 'fail_a') {
         catAEngine?.kickDuoImpulse(0.28, -0.18, 0.22, 0.18);
-        showBubble('A', '😭 呜哇我这边经典绿条掉光了，大鱼跑啦！', 4400, 'panic');
-        showBubble('B', `💪 我都帮你狂按了 ${assistMashCount} 下哈哈哈，再来一竿！`, 4400, 'heave');
+        showBubble('A', tx('😭 呜哇我这边经典绿条掉光了，大鱼跑啦！'), 4400, 'panic');
+        showBubble('B', tx('💪 我都帮你狂按了 {0} 下哈哈哈，再来一竿！', assistMashCount), 4400, 'heave');
       } else {
         catBEngine?.kickDuoImpulse(0.28, -0.18, -0.22, -0.18);
-        showBubble('B', '😱 完蛋我右边没稳住绿条，鱼脱钩溜了！', 4400, 'panic');
-        showBubble('A', `🔥 我空格都按冒烟了（${assistMashCount} 次）！再来一竿！`, 4400, 'heave');
+        showBubble('B', tx('😱 完蛋我右边没稳住绿条，鱼脱钩溜了！'), 4400, 'panic');
+        showBubble('A', tx('🔥 我空格都按冒烟了（{0} 次）！再来一竿！', assistMashCount), 4400, 'heave');
       }
     } else if (reason === 'fail_a') {
       catAEngine?.kickDuoImpulse(0.28, -0.18, 0.22, 0.18);
-      showBubble('A', '😭 呜哇我这边绿条掉光了，把咱俩的鱼放跑了！', 4400, 'panic');
+      showBubble('A', tx('😭 呜哇我这边绿条掉光了，把咱俩的鱼放跑了！'), 4400, 'panic');
       showBubble(
         'B',
-        judgeB.passed ? '💢 我右边都 100% 锁鱼了啊！！快再来一竿！' : '🤣 差点就双双拿鱼了，再来一竿！',
+        judgeB.passed ? tx('💢 我右边都 100% 锁鱼了啊！！快再来一竿！') : tx('🤣 差点就双双拿鱼了，再来一竿！'),
         4400,
         'heave',
       );
     } else {
       catBEngine?.kickDuoImpulse(0.28, -0.18, -0.22, -0.18);
-      showBubble('B', '😱 完蛋我右边没框住「?」，合线松了鱼溜了！', 4400, 'panic');
+      showBubble('B', tx('😱 完蛋我右边没框住「?」，合线松了鱼溜了！'), 4400, 'panic');
       showBubble(
         'A',
         judgeA.passed
-          ? '💢 我左边都过判定等你了啊哈哈哈！再来！'
+          ? tx('💢 我左边都过判定等你了啊哈哈哈！再来！')
           : desktopCfg
-            ? '💦 没事没事，马上继续垂钓！'
-            : '💦 没事没事，点下方再来一竿！',
+            ? tx('💦 没事没事，马上继续垂钓！')
+            : tx('💦 没事没事，点下方再来一竿！'),
         4400,
         'heave',
       );
@@ -7030,11 +7031,11 @@ export function createDualFishingDemo(): CoopDemoModule {
       if (fishingMode === 'y_dual') {
         audio?.playPerfectSync();
         const cx = which === 'A' ? stageW * 0.28 : stageW * 0.72;
-        spawnCallout(cx, stageH * 0.34, which === 'A' ? '✅ 左猫过判定啦！' : '✅ 右猫过判定啦！', '#fde047', 1.16);
+        spawnCallout(cx, stageH * 0.34, which === 'A' ? tx('✅ 左猫过判定啦！') : tx('✅ 右猫过判定啦！'), '#fde047', 1.16);
         if (which === 'A' && !judgeB.passed) {
-          showBubble('A', '✅ 我这边 100% 锁鱼啦！需要分力随时喊我！', 2600, 'victory');
+          showBubble('A', tx('✅ 我这边 100% 锁鱼啦！需要分力随时喊我！'), 2600, 'victory');
         } else if (which === 'B' && !judgeA.passed) {
-          showBubble('B', '✅ 我这边过关啦！左猫顶住！', 2600, 'victory');
+          showBubble('B', tx('✅ 我这边过关啦！左猫顶住！'), 2600, 'victory');
         }
       }
     } else if (slot.progress <= 0) {
@@ -7264,7 +7265,7 @@ export function createDualFishingDemo(): CoopDemoModule {
       }
       if (syncCalloutCooldown <= 0) {
         syncCalloutCooldown = 3.4;
-        spawnCallout(stageW * 0.5, stageH * 0.48, '✨ 合拍共振 ×1.35!', '#fde047', 1.12);
+        spawnCallout(stageW * 0.5, stageH * 0.48, tx('✨ 合拍共振 ×1.35!'), '#fde047', 1.12);
       }
     }
     const syncMult = syncBoostActive ? 1.35 : 1.0;
@@ -7319,9 +7320,9 @@ export function createDualFishingDemo(): CoopDemoModule {
       }
       if (!prevALend) {
         rescueCount += 1;
-        spawnCallout(stageW * 0.5, stageH * 0.36, '⚡ 分力救队友！', '#fbbf24', 1.16);
-        showBubble('A', '⚡ 撑住！分你一点进度拉你一把！！', 2200, 'heave');
-        showBubble('B', '😭 救命恩猫！！我马上框回来！！', 2200, 'victory');
+        spawnCallout(stageW * 0.5, stageH * 0.36, tx('⚡ 分力救队友！'), '#fbbf24', 1.16);
+        showBubble('A', tx('⚡ 撑住！分你一点进度拉你一把！！'), 2200, 'heave');
+        showBubble('B', tx('😭 救命恩猫！！我马上框回来！！'), 2200, 'victory');
       }
       if (lendAudioCooldown <= 0) {
         lendAudioCooldown = 0.22;
@@ -7338,9 +7339,9 @@ export function createDualFishingDemo(): CoopDemoModule {
       }
       if (!prevBLend) {
         rescueCount += 1;
-        spawnCallout(stageW * 0.5, stageH * 0.36, '💖 搭档分力救你！', '#f472b6', 1.16);
-        showBubble('B', '⚡ 顶住别掉零！分你一点力气！！', 2200, 'heave');
-        showBubble('A', '🥹 收到救援进度啦！马上追上去！！', 2200, 'victory');
+        spawnCallout(stageW * 0.5, stageH * 0.36, tx('💖 搭档分力救你！'), '#f472b6', 1.16);
+        showBubble('B', tx('⚡ 顶住别掉零！分你一点力气！！'), 2200, 'heave');
+        showBubble('A', tx('🥹 收到救援进度啦！马上追上去！！'), 2200, 'victory');
       }
       if (lendAudioCooldown <= 0) {
         lendAudioCooldown = 0.22;
@@ -7427,7 +7428,7 @@ export function createDualFishingDemo(): CoopDemoModule {
       const [idB, idA] = currentVictoryLogIds;
       const nameA = getCatADisplayName();
       const nameB = getCatBDisplayName();
-      const coopTag = isCoop ? '🤝 双人限定 · ' : '';
+      const coopTag = isCoop ? tx('🤝 双人限定 · ') : '';
       for (const entry of catchLog) {
         if (entry.id === idA) {
           entry.catchId = catchId;
@@ -7435,7 +7436,7 @@ export function createDualFishingDemo(): CoopDemoModule {
           entry.emoji = meta.emoji;
           entry.cm = safeA;
           entry.isRareCoop = isRareCoop;
-          entry.catcherLabel = `${coopTag}🐾 ${desktopCfg ? nameA : `左猫 ${nameA}`} 合力获得 +1`;
+          entry.catcherLabel = tx('{0}🐾 {1} 合力获得 +1', coopTag, desktopCfg ? nameA : tx('左猫 {0}', nameA));
           entry.accent = meta.accent;
         } else if (entry.id === idB) {
           entry.catchId = catchId;
@@ -7443,7 +7444,7 @@ export function createDualFishingDemo(): CoopDemoModule {
           entry.emoji = meta.emoji;
           entry.cm = safeB;
           entry.isRareCoop = isRareCoop;
-          entry.catcherLabel = `${coopTag}🐾 ${desktopCfg ? nameB : `右猫 ${nameB}`} 合力获得 +1`;
+          entry.catcherLabel = tx('{0}🐾 {1} 合力获得 +1', coopTag, desktopCfg ? nameB : tx('右猫 {0}', nameB));
           entry.accent = meta.accent;
         }
       }
@@ -7452,8 +7453,8 @@ export function createDualFishingDemo(): CoopDemoModule {
     }
 
     updateVictoryBanner(activeCatchId, activeCmA, activeCmB);
-    showBubble('A', meta.coopOnly ? meta.quipA : `🎉 过关！我拿到 ${activeCmA}cm ${meta.emoji}${meta.name}！`, 4800, 'victory');
-    showBubble('B', meta.coopOnly ? meta.quipB : `✨ 我也拿到 ${activeCmB}cm ${meta.emoji}${meta.name}！`, 4800, 'victory');
+    showBubble('A', meta.coopOnly ? meta.quipA : tx('🎉 过关！我拿到 {0}cm {1}{2}！', activeCmA, meta.emoji, meta.name), 4800, 'victory');
+    showBubble('B', meta.coopOnly ? meta.quipB : tx('✨ 我也拿到 {0}cm {1}{2}！', activeCmB, meta.emoji, meta.name), 4800, 'victory');
     updatePhaseUi();
     syncCoopDexUi();
   }
@@ -7588,12 +7589,12 @@ export function createDualFishingDemo(): CoopDemoModule {
     audio?.playCatchFanfare(activeCatchIsRare);
 
     // Joyful twin "+1 鱼" callouts over BOTH cats!
-    const callA = desktopCfg ? getCatADisplayName() : '左猫';
-    const callB = desktopCfg ? getCatBDisplayName() : '右猫';
+    const callA = desktopCfg ? getCatADisplayName() : tx('左猫');
+    const callB = desktopCfg ? getCatBDisplayName() : tx('右猫');
     spawnCallout(stageW * 0.34, stageH * 0.36, `${meta.emoji} ${callA} +1 (${activeCmA}cm)`, '#d8f85a', 1.06);
     spawnCallout(stageW * 0.66, stageH * 0.36, `${meta.emoji} ${callB} +1 (${activeCmB}cm)`, '#fde047', 1.06);
     if (synergyUpgradedBanner) {
-      spawnCallout(stageW * 0.5, stageH * 0.24, '✨ 默契升阶！', '#fde047', 1.16);
+      spawnCallout(stageW * 0.5, stageH * 0.24, tx('✨ 默契升阶！'), '#fde047', 1.16);
     }
 
     for (const eng of [catAEngine, catBEngine]) {
@@ -7616,8 +7617,8 @@ export function createDualFishingDemo(): CoopDemoModule {
       );
     }
 
-    showBubble('A', meta.coopOnly ? meta.quipA : `🎉 过关！我拿到 ${activeCmA}cm ${meta.emoji}${meta.name}！`, 4800, 'victory');
-    showBubble('B', meta.coopOnly ? meta.quipB : `✨ 我也拿到 ${activeCmB}cm ${meta.emoji}${meta.name}！`, 4800, 'victory');
+    showBubble('A', meta.coopOnly ? meta.quipA : tx('🎉 过关！我拿到 {0}cm {1}{2}！', activeCmA, meta.emoji, meta.name), 4800, 'victory');
+    showBubble('B', meta.coopOnly ? meta.quipB : tx('✨ 我也拿到 {0}cm {1}{2}！', activeCmB, meta.emoji, meta.name), 4800, 'victory');
     updatePhaseUi();
     syncCoopDexUi();
 
@@ -8468,11 +8469,11 @@ export function createDualFishingDemo(): CoopDemoModule {
     // Bottom percentage + key hint / live co-op status pill under the tube
     const botLabel =
       coopMode === 'lending'
-        ? `⚡ 输力 ${Math.round(p * 100)}%`
+        ? tx('⚡ 输力 {0}%', Math.round(p * 100))
         : coopMode === 'receiving'
-          ? `💖 +救援 ${Math.round(p * 100)}%`
+          ? tx('💖 +救援 {0}%', Math.round(p * 100))
           : isPassed
-            ? '100% 锁定'
+            ? tx('100% 锁定')
             : coopMode === 'sync'
               ? fishingMode === 'split_assist'
                 ? `🔥 ${Math.round(p * 100)}% ×${(0.85 + assistPower * 0.75).toFixed(2)}`
@@ -8578,7 +8579,7 @@ export function createDualFishingDemo(): CoopDemoModule {
     c.fillText(multStr, 0, 8);
     c.fillStyle = '#fde68a';
     c.font = '900 10px "Microsoft YaHei UI", system-ui, sans-serif';
-    c.fillText(`${assistMashCount}敲`, 0, 28);
+    c.fillText(tx('{0}敲', assistMashCount), 0, 28);
 
     const effScale = scale * (1 + assistImpulse * 0.045);
     const clampAssistPillX = (pillW: number): number => {
@@ -8590,7 +8591,7 @@ export function createDualFishingDemo(): CoopDemoModule {
 
     // Top label pill
     const canControlB = !desktopCfg && partnerMode === 'dual_keys';
-    const topLabel = isYouHelper ? '💪 狂按帮拉' : desktopCfg ? '💪 好友帮拉' : '💪 搭档帮拉';
+    const topLabel = isYouHelper ? tx('💪 狂按帮拉') : desktopCfg ? tx('💪 好友帮拉') : tx('💪 搭档帮拉');
     c.font = '900 10.5px "Microsoft YaHei UI", system-ui, sans-serif';
     const bw = Math.max(58, c.measureText(topLabel).width + 12);
     const topPx = clampAssistPillX(bw);
@@ -8603,12 +8604,12 @@ export function createDualFishingDemo(): CoopDemoModule {
 
     // Bottom hint pill
     const botLabel = isYouHelper
-      ? '狂按 Space'
+      ? tx('狂按 Space')
       : desktopCfg
-        ? '好友帮拉中'
+        ? tx('好友帮拉中')
         : canControlB
-          ? '狂按 L/Enter'
-          : 'AI 帮拉中';
+          ? tx('狂按 L/Enter')
+          : tx('AI 帮拉中');
     const bbw = Math.max(58, c.measureText(botLabel).width + 12);
     const botPx = clampAssistPillX(bbw);
     c.fillStyle = 'rgba(10, 16, 30, 0.90)';
@@ -8760,10 +8761,10 @@ export function createDualFishingDemo(): CoopDemoModule {
       // Compact floating badge above the Y-knot for active 合拍共振 or 分力救援!
       if (demoPhase === 'radish_pull' && (aLendingToB || bLendingToA || syncBoostActive)) {
         const badgeText = aLendingToB
-          ? '⚡ 分力输送 →'
+          ? tx('⚡ 分力输送 →')
           : bLendingToA
-            ? '← 💖 搭档分力救援'
-            : '✨ 合拍 ×1.35';
+            ? tx('← 💖 搭档分力救援')
+            : tx('✨ 合拍 ×1.35');
         vfxCtx.save();
         vfxCtx.font = '900 11px "Microsoft YaHei UI", system-ui, sans-serif';
         const bw = vfxCtx.measureText(badgeText).width + 16;
@@ -8875,8 +8876,8 @@ export function createDualFishingDemo(): CoopDemoModule {
             centerY,
             tubeScale,
             judgeA,
-            '🎮 经典判定',
-            desktopCfg ? '按住' : 'A/Space',
+            tx('🎮 经典判定'),
+            desktopCfg ? tx('按住') : 'A/Space',
             false,
             assistPower >= 0.6 ? 'sync' : null,
           );
@@ -8889,8 +8890,8 @@ export function createDualFishingDemo(): CoopDemoModule {
             centerY,
             tubeScale,
             judgeB,
-            canControlB ? '🎮 右猫2P' : desktopCfg ? '👀 好友控条' : '👀 搭档控条',
-            canControlB ? 'L/Enter' : '只读',
+            canControlB ? tx('🎮 右猫2P') : desktopCfg ? tx('👀 好友控条') : tx('👀 搭档控条'),
+            canControlB ? 'L/Enter' : tx('只读'),
             !canControlB,
             assistPower >= 0.6 ? 'sync' : null,
           );
@@ -8916,8 +8917,8 @@ export function createDualFishingDemo(): CoopDemoModule {
           centerY,
           tubeScale,
           judgeA,
-          '🎮 你的判定',
-          desktopCfg ? '按住' : 'A/Space',
+          tx('🎮 你的判定'),
+          desktopCfg ? tx('按住') : 'A/Space',
           false,
           modeA,
         );
@@ -8927,8 +8928,8 @@ export function createDualFishingDemo(): CoopDemoModule {
           centerY,
           tubeScale,
           judgeB,
-          canControlB ? '🎮 右猫2P' : desktopCfg ? '👀 好友判定' : '👀 搭档判定',
-          canControlB ? 'L/Enter' : '只读',
+          canControlB ? tx('🎮 右猫2P') : desktopCfg ? tx('👀 好友判定') : tx('👀 搭档判定'),
+          canControlB ? 'L/Enter' : tx('只读'),
           !canControlB,
           modeB,
         );
@@ -9085,9 +9086,9 @@ export function createDualFishingDemo(): CoopDemoModule {
           const banterA = fishingMode === 'split_assist' ? IDLE_BANTER_SPLIT_A : IDLE_BANTER_A;
           const banterB = fishingMode === 'split_assist' ? IDLE_BANTER_SPLIT_B : IDLE_BANTER_B;
           if (idleBanterTurnA) {
-            showBubble('A', banterA[idleBanterIdx % banterA.length], 3000, 'cozy');
+            showBubble('A', tx(banterA[idleBanterIdx % banterA.length]), 3000, 'cozy');
           } else {
-            showBubble('B', banterB[idleBanterIdx % banterB.length], 3000, 'cozy');
+            showBubble('B', tx(banterB[idleBanterIdx % banterB.length]), 3000, 'cozy');
             idleBanterIdx += 1;
           }
           idleBanterTurnA = !idleBanterTurnA;
@@ -9681,8 +9682,6 @@ export function createDualFishingDemo(): CoopDemoModule {
       catBBreed = desktopCfg.peerBreed || 'orange-tabby';
     }
 
-    setActiveLocale('zh-CN');
-
     if (!document.getElementById(STYLE_TAG_ID)) {
       styleEl = document.createElement('style');
       styleEl.id = STYLE_TAG_ID;
@@ -9894,7 +9893,7 @@ export function createDualFishingDemo(): CoopDemoModule {
               ${COOP_FISHING_CATCH_IDS.map((cid) => {
                 const m = COOP_FISH_DESIGN_META[cid];
                 const rarityCls = m.rarity === 'legendary' ? ' is-legendary' : m.rarity === 'epic' ? ' is-epic' : '';
-                return `<button type="button" class="df-coop-dex-chip${rarityCls}" data-coop-fish="${cid}" title="${m.nameZh}（${m.rarityLabelZh}）· ${m.unlockHintZh} · 点击预览纯代码 3D 模型"><span>${m.emoji}</span><span class="df-coop-dex-name">${m.shortZh}</span><span class="df-coop-dex-tag">3D</span></button>`;
+                return tx('<button type="button" class="df-coop-dex-chip{0}" data-coop-fish="{1}" title="{2}（{3}）· {4} · 点击预览纯代码 3D 模型"><span>{5}</span><span class="df-coop-dex-name">{6}</span><span class="df-coop-dex-tag">3D</span></button>', rarityCls, cid, m.nameZh, m.rarityLabelZh, m.unlockHintZh, m.emoji, m.shortZh);
               }).join('')}
             </div>
           </div>
@@ -9945,6 +9944,7 @@ export function createDualFishingDemo(): CoopDemoModule {
         </aside>
       </div>
     `;
+    applyDomTranslations(container);
 
     const q = <T extends HTMLElement>(role: string): T =>
       container.querySelector(`[data-role="${role}"]`) as T;
@@ -10197,7 +10197,7 @@ export function createDualFishingDemo(): CoopDemoModule {
       if (!audio || !muteBtnEl) return;
       const nextMuted = !audio.isMuted();
       audio.setMuted(nextMuted);
-      muteBtnEl.textContent = nextMuted ? '🔇 静音中' : '🔊 音效开';
+      muteBtnEl.textContent = nextMuted ? tx('🔇 静音中') : tx('🔊 音效开');
     });
 
     const stopConsentEvent = (ev: Event) => {
@@ -10506,7 +10506,7 @@ export function createDualFishingDemo(): CoopDemoModule {
     const runStaggeredInit = async () => {
       try {
         // Step A -> report progress & await 1 painted frame so loader renders smoothly before first WebGL boot
-        desktopCfg?.onLoadingProgress?.('正在展开海面与大帆船…', 0.55);
+        desktopCfg?.onLoadingProgress?.(tx('正在展开海面与大帆船…'), 0.55);
         if (!(await waitAfterPaint(gen))) return;
         if (!back3dCanvas || !front3dCanvas || !catACanvas || !catBCanvas || !stageEl) return;
 
@@ -10521,7 +10521,7 @@ export function createDualFishingDemo(): CoopDemoModule {
         const waterlineClipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(WATERLINE_Y - 0.008));
         buildBackScene(waterlineClipPlane);
 
-        desktopCfg?.onLoadingProgress?.('正在召唤两只钓鱼猫猫…', 0.72);
+        desktopCfg?.onLoadingProgress?.(tx('正在召唤两只钓鱼猫猫…'), 0.72);
         if (!(await waitAfterPaint(gen))) return;
         if (!catACanvas || !catBCanvas) return;
 
@@ -10554,7 +10554,7 @@ export function createDualFishingDemo(): CoopDemoModule {
         lastAppliedAppearanceKeyA = '';
         lastAppliedAppearanceKeyB = '';
 
-        desktopCfg?.onLoadingProgress?.('正在架设双竿浮漂与渔具…', 0.88);
+        desktopCfg?.onLoadingProgress?.(tx('正在架设双竿浮漂与渔具…'), 0.88);
         if (!(await waitAfterPaint(gen))) return;
         if (!front3dCanvas || !stageEl) return;
 
@@ -10585,7 +10585,7 @@ export function createDualFishingDemo(): CoopDemoModule {
         if (!mounted || gen !== mountGen || exitScheduled) return;
 
         stageReady = true;
-        desktopCfg?.onLoadingProgress?.('准备就绪！', 1.0);
+        desktopCfg?.onLoadingProgress?.(tx('准备就绪！'), 1.0);
         stageEl?.classList.add('is-stage-ready');
 
         // Replay any remote relays that arrived while 3D engines were staggering online
@@ -10597,11 +10597,11 @@ export function createDualFishingDemo(): CoopDemoModule {
 
         if (mounted && gen === mountGen && !exitScheduled && demoPhase === 'side_by_side') {
           if (fishingMode === 'split_assist') {
-            showBubble('A', '🎣 左右分开甩竿好啦！谁咬钩谁控绿条~', 3200, 'cozy');
-            showBubble('B', '💪 另一只随时狂按空格帮拉哦！', 3200, 'cozy');
+            showBubble('A', tx('🎣 左右分开甩竿好啦！谁咬钩谁控绿条~'), 3200, 'cozy');
+            showBubble('B', tx('💪 另一只随时狂按空格帮拉哦！'), 3200, 'cozy');
           } else {
-            showBubble('A', '🎣 两根鱼竿已经合成一条 Y 型线啦！等咬钩一起过判定~', 3400, 'cozy');
-            showBubble('B', '🐟 双双过关每人各得一条鱼，谁都不能放跑哦！', 3400, 'cozy');
+            showBubble('A', tx('🎣 两根鱼竿已经合成一条 Y 型线啦！等咬钩一起过判定~'), 3400, 'cozy');
+            showBubble('B', tx('🐟 双双过关每人各得一条鱼，谁都不能放跑哦！'), 3400, 'cozy');
           }
         }
 
@@ -10648,7 +10648,7 @@ export function createDualFishingDemo(): CoopDemoModule {
         backRenderer = null;
         frontRenderer = null;
 
-        const noticeText = '⚠️ 3D 渲染暂不可用，请检查显卡驱动或 WebGL 支持';
+        const noticeText = tx('⚠️ 3D 渲染暂不可用，请检查显卡驱动或 WebGL 支持');
         if (desktopCfg) {
           desktopCfg.onLoadingProgress?.(noticeText, 1.0);
           const exitCb = desktopCfg.onExitRequested;
@@ -10981,12 +10981,12 @@ export function createDualFishingDemo(): CoopDemoModule {
       clearVictoryReturnTimer();
       clearModeReqState();
       if (loadingTextEl) {
-        loadingTextEl.textContent = '🚪 好友已结束双猫钓鱼~';
+        loadingTextEl.textContent = tx('🚪 好友已结束双猫钓鱼~');
       }
       if (!stageReady) {
-        desktopCfg?.onLoadingProgress?.('🚪 好友已结束双猫钓鱼~', 1.0);
+        desktopCfg?.onLoadingProgress?.(tx('🚪 好友已结束双猫钓鱼~'), 1.0);
       }
-      showBubble('B', '🚪 好友已结束双猫钓鱼~', 1400, 'cozy');
+      showBubble('B', tx('🚪 好友已结束双猫钓鱼~'), 1400, 'cozy');
       const exitCb = desktopCfg?.onExitRequested;
       if (remoteExitTimer !== null) window.clearTimeout(remoteExitTimer);
       remoteExitTimer = window.setTimeout(() => {
@@ -11113,8 +11113,8 @@ export function createDualFishingDemo(): CoopDemoModule {
         clearModeReqState();
         desktopCfg?.sendRelay?.({ t: 'v_fish_mode_res', accepted: true, mode: reqMode });
         setFishingMode(reqMode, false, true);
-        showDesktopConsentNotice(`✅ 双方已切换为「${formatModeLabel(reqMode)}」`, 'ok', 2400);
-        showBubble('A', `✅ 默契切换为「${formatModeLabel(reqMode)}」啦~`, 2600, 'victory');
+        showDesktopConsentNotice(tx('✅ 双方已切换为「{0}」', formatModeLabel(reqMode)), 'ok', 2400);
+        showBubble('A', tx('✅ 默契切换为「{0}」啦~', formatModeLabel(reqMode)), 2600, 'victory');
         return;
       }
       pendingModeReqIn = reqMode;
@@ -11135,22 +11135,22 @@ export function createDualFishingDemo(): CoopDemoModule {
       }
       if (accepted && (resMode === 'y_dual' || resMode === 'split_assist')) {
         setFishingMode(resMode, false, true);
-        showDesktopConsentNotice(`✅ 双方已切换为「${formatModeLabel(resMode)}」`, 'ok', 2400);
-        showBubble('A', '✅ 对方同意切换啦~', 2800, 'victory');
+        showDesktopConsentNotice(tx('✅ 双方已切换为「{0}」', formatModeLabel(resMode)), 'ok', 2400);
+        showBubble('A', tx('✅ 对方同意切换啦~'), 2800, 'victory');
       } else if (!accepted) {
         const declinedMode: CoopFishingMode | null =
           resMode === 'y_dual' || resMode === 'split_assist' ? resMode : requestedMode;
         const declineText = declinedMode
-          ? `✕ 对方拒绝了切换为「${formatModeLabel(declinedMode)}」`
-          : '✕ 对方拒绝了切换模式请求';
+          ? tx('✕ 对方拒绝了切换为「{0}」', formatModeLabel(declinedMode))
+          : tx('✕ 对方拒绝了切换模式请求');
         showDesktopConsentNotice(declineText, 'warn', 3200);
-        showBubble('B', '对方想继续当前模式哦~', 2800, 'cozy');
+        showBubble('B', tx('对方想继续当前模式哦~'), 2800, 'cozy');
       }
     } else if (t === 'v_fish_mode_cancel') {
       if (pendingModeReqIn) {
         clearModeReqState();
-        showDesktopConsentNotice('对方取消了切换模式请求', 'info', 2400);
-        showBubble('B', '对方取消了切换模式请求~', 2000, 'cozy');
+        showDesktopConsentNotice(tx('对方取消了切换模式请求'), 'info', 2400);
+        showBubble('B', tx('对方取消了切换模式请求~'), 2000, 'cozy');
       }
     } else if (t === 'v_fish_mode') {
       if (msg.mode === 'y_dual' || msg.mode === 'split_assist') {
@@ -11176,7 +11176,7 @@ export function createDualFishingDemo(): CoopDemoModule {
         judgeB.progress = 1;
         if (fishingMode === 'y_dual') {
           audio?.playPerfectSync();
-          showBubble('B', '✅ 我这边 100% 过判定啦！等你稳住！', 2400, 'victory');
+          showBubble('B', tx('✅ 我这边 100% 过判定啦！等你稳住！'), 2400, 'victory');
         }
       }
       if (msg.failed) {
@@ -11235,8 +11235,8 @@ export function createDualFishingDemo(): CoopDemoModule {
     desktopAquariumBtnEl.classList.toggle('is-aquarium-on', desktopAquariumOpen);
     desktopAquariumBtnEl.setAttribute('aria-pressed', desktopAquariumOpen ? 'true' : 'false');
     desktopAquariumBtnEl.title = desktopAquariumOpen
-      ? '收起桌面鱼缸（已开启）'
-      : '显示 / 收起桌面鱼缸';
+      ? tx('收起桌面鱼缸（已开启）')
+      : tx('显示 / 收起桌面鱼缸');
   }
 
   let lastLocalAssistMashMs = 0;

@@ -1,6 +1,7 @@
 import type { KuroCatEngine } from './catEngine';
 import type { KuroCatEngine3D } from './catEngine3d';
 import { getActiveLocale } from './i18n';
+import { tx } from './sourceText';
 import {
   ClassicalPianoPerformance,
   getBuiltinPieceCatalog,
@@ -739,25 +740,25 @@ export class AndroidPianoController {
     const playing = this.androidMode === 'auto' && this.perf.catAutoPlaying && !this.privacyMode;
 
     const modeLabel =
-      this.androidMode === 'auto' ? (zh ? '自动' : 'Auto') : zh ? '点弹' : 'Tap';
+      this.androidMode === 'auto' ? (zh ? '自动' : tx('Auto')) : zh ? '点弹' : tx('Tap');
     const attireLabel =
       this.perf.attire === 'white-tie'
         ? zh
           ? '🎩燕尾'
-          : '🎩Tail'
+          : tx('🎩Tail')
         : this.perf.attire === 'white-tux'
           ? zh
             ? '🤍白礼'
-            : '🤍Tux'
+            : tx('🤍Tux')
           : this.perf.attire === 'chopin-cravat'
             ? zh
               ? '🎀领巾'
-              : '🎀Silk'
+              : tx('🎀Silk')
             : zh
               ? '🐱素颜'
-              : '🐱Bare';
+              : tx('🐱Bare');
     const finishLabel =
-      this.perf.finish === 'walnut' ? (zh ? '🪵胡桃' : '🪵Wood') : zh ? '🎹漆黑' : '🎹Ebony';
+      this.perf.finish === 'walnut' ? (zh ? '🪵胡桃' : tx('🪵Wood')) : zh ? '🎹漆黑' : tx('🎹Ebony');
 
     const key = `${title}|${pct}|${playing ? 1 : 0}|${modeLabel}|${attireLabel}|${finishLabel}`;
     if (key === this.lastHudKey) return;

@@ -1,6 +1,7 @@
 import { IllustratedAquariumEngine } from './aquariumEngine';
 import type { AquariumFishEntry, AquariumDockSide } from './aquariumTypes';
 import type { createAquarium3D, LightMode } from './aquariumStudio/engine';
+import { tx, usesZhText } from './sourceText';
 
 type Mode = '2d' | '3d';
 type Aquarium3D = ReturnType<typeof createAquarium3D>;
@@ -44,7 +45,7 @@ export function mountAquariumView({ locale, inspect, toast, preview, onDragWindo
     lightBtn = button('light'),
     home = button('home'),
     orbit = button('orbit');
-  const english = () => !locale().toLowerCase().startsWith('zh');
+  const english = () => !usesZhText(locale());
   let canvas = document.getElementById('aq-canvas') as HTMLCanvasElement;
   let tank: IllustratedAquariumEngine | Aquarium3D | undefined;
   let model: Aquarium3D | undefined;
@@ -60,31 +61,31 @@ export function mountAquariumView({ locale, inspect, toast, preview, onDragWindo
 
   function describe() {
     const en = english();
-    const lighting = (en ? ['Automatic', 'Daylight', 'Sunset', 'Deep sea'] : ['自动', '日光', '黄昏', '深海'])[
+    const lighting = (en ? ['Automatic', 'Daylight', 'Sunset', 'Deep sea'] : [tx('自动'), tx('日光'), tx('黄昏'), tx('深海')])[
       lights.indexOf(light)
     ];
     lightBtn.textContent = icon[light];
-    lightBtn.title = (en ? 'Change lighting · ' : '切换光照 · ') + lighting;
+    lightBtn.title = (en ? 'Change lighting · ' : tx('切换光照 · ')) + lighting;
     lightBtn.setAttribute('aria-label', lightBtn.title);
-    home.title = en ? 'Reset camera' : '恢复视角';
+    home.title = en ? 'Reset camera' : tx('恢复视角');
     home.setAttribute('aria-label', home.title);
-    orbit.title = en ? 'Auto orbit' : '自动环绕';
+    orbit.title = en ? 'Auto orbit' : tx('自动环绕');
     orbit.setAttribute('aria-label', orbit.title);
     flat.title = desktopDrag
       ? en
         ? 'Illustrated tank · Drag to move'
-        : '手绘鱼缸 · 左键拖动移动位置'
+        : tx('手绘鱼缸 · 左键拖动移动位置')
       : en
         ? 'Illustrated tank'
-        : '手绘鱼缸';
+        : tx('手绘鱼缸');
     solid.title = desktopDrag
       ? en
         ? '3D tank · Drag to move, right-drag to rotate, scroll to zoom'
-        : '立体鱼缸 · 左键拖动移动位置，右键拖动旋转视角，滚轮缩放'
+        : tx('立体鱼缸 · 左键拖动移动位置，右键拖动旋转视角，滚轮缩放')
       : en
         ? '3D tank · Drag to rotate, scroll to zoom'
-        : '立体鱼缸 · 拖动旋转，滚轮缩放';
-    empty.textContent = en ? 'Fish you catch will swim here 🎣' : '钓到的鱼儿会自动游进这里 🎣';
+        : tx('立体鱼缸 · 拖动旋转，滚轮缩放');
+    empty.textContent = en ? 'Fish you catch will swim here 🎣' : tx('钓到的鱼儿会自动游进这里 🎣');
     empty.hidden = !model || entries.length !== 0;
     flat.setAttribute('aria-pressed', String(!model));
     solid.setAttribute('aria-pressed', String(!!model));
@@ -140,7 +141,7 @@ export function mountAquariumView({ locale, inspect, toast, preview, onDragWindo
 
   function fallback() {
     attach('2d');
-    toast(english() ? '3D unavailable · Using 2D' : '3D 暂不可用，已切换到 2D');
+    toast(english() ? '3D unavailable · Using 2D' : tx('3D 暂不可用，已切换到 2D'));
   }
 
   async function switchMode(mode: Mode, remember = true) {

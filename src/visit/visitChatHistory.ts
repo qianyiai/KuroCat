@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { tx } from '../sourceText';
 
 export type VisitChatDirection = 'self' | 'peer';
 export type VisitChatKind = 'bubble' | 'note';
@@ -66,7 +67,7 @@ export function formatVisitChatTime(ts: number, nowMs = Date.now()): string {
     d.getMonth() === yesterday.getMonth() &&
     d.getDate() === yesterday.getDate()
   ) {
-    return `昨天 ${hhmm}`;
+    return tx('昨天 {0}', hhmm);
   }
   return `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${hhmm}`;
 }

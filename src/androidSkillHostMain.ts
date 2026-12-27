@@ -1,3 +1,4 @@
+import { applyDomTranslations, onLocaleLoaded, setActiveLocale } from './i18n';
 import {
   VISIT_STRANGER_PRESETS,
   type VisitFriendExchangeState,
@@ -14,6 +15,7 @@ import {
   sanitizeDockQuickAction,
   saveCustomSkillDockSlot,
 } from './skillDockPrefs';
+import { tx, usesZhText, txMsg } from './sourceText';
 
 type SkillBubbleAccent = 'violet' | 'sky' | 'amber' | 'lime' | 'rose';
 const VALID_BUBBLE_ACCENTS = new Set<SkillBubbleAccent>(['violet', 'sky', 'amber', 'lime', 'rose']);
@@ -252,7 +254,7 @@ let currentPetMeta: {
   pawDataUrl?: string;
 } = {
   breed: 'black',
-  name: '小黑猫',
+  get name() { return tx('小黑猫'); },
   renderMode: '3d',
   locale: resolvedLocale,
 };
@@ -272,7 +274,7 @@ function getAndroidBridge(): KuroSkillAndroidBridge | null {
 }
 
 function isEnLocale(): boolean {
-  return !resolvedLocale.toLowerCase().startsWith('zh');
+  return !usesZhText(resolvedLocale);
 }
 
 function generateNonce(): string {
@@ -421,17 +423,17 @@ function sendPetCommand(cmd: Record<string, unknown>): unknown {
 }
 
 function sanitizeCustomPropDataUrl(raw: unknown): string {
-  if (typeof raw !== 'string') throw new Error('custom 光标挂件需要 imageDataUrl');
+  if (typeof raw !== 'string') throw new Error(tx('custom 光标挂件需要 imageDataUrl'));
   const s = raw.trim();
   if (s.length === 0 || s.length > MAX_CUSTOM_PROP_DATAURL_LEN) {
-    throw new Error('custom 光标挂件 imageDataUrl 超过 64KB 限制');
+    throw new Error(tx('custom 光标挂件 imageDataUrl 超过 64KB 限制'));
   }
   const lower = s.toLowerCase();
   const isPng = lower.startsWith('data:image/png;base64,');
   const isWebp = lower.startsWith('data:image/webp;base64,');
   const isSvg = lower.startsWith('data:image/svg+xml');
   if (!isPng && !isWebp && !isSvg) {
-    throw new Error('custom 光标挂件仅支持 PNG / WebP / SVG data URL');
+    throw new Error(tx('custom 光标挂件仅支持 PNG / WebP / SVG data URL'));
   }
   if (isSvg) {
     let decoded = s;
@@ -441,7 +443,7 @@ function sanitizeCustomPropDataUrl(raw: unknown): string {
       try {
         decoded = lower.slice(0, commaIdx).includes(';base64') ? atob(body) : decodeURIComponent(body);
       } catch {
-        throw new Error('custom SVG 编码无效');
+        throw new Error(tx('custom SVG 编码无效'));
       }
     }
     if (
@@ -451,7 +453,7 @@ function sanitizeCustomPropDataUrl(raw: unknown): string {
       /(?:href|src)\s*=\s*["']\s*(?:https?:|javascript:)/i.test(decoded) ||
       /url\(\s*["']?\s*https?:/i.test(decoded)
     ) {
-      throw new Error('custom SVG 包含不安全元素或外链');
+      throw new Error(tx('custom SVG 包含不安全元素或外链'));
     }
   }
   return s;
@@ -641,11 +643,11 @@ function updateHostChrome(): void {
 
   const hasSource = Boolean(activeSkillId && (activePkg?.manifest?.sourceUrl || activePkg?.code));
   sourceBtn.classList.toggle('hidden', !hasSource);
-  sourceBtn.textContent = en ? 'Source ↗' : '源码 ↗';
-  closeBtn.setAttribute('aria-label', en ? 'Close skill' : '关闭技能');
-  loadingTextEl.textContent = en ? 'Loading skill…' : '正在加载技能…';
-  errorTitleEl.textContent = en ? 'Unable to load skill' : '无法加载技能';
-  errorRetryBtn.textContent = en ? 'Retry' : '重试';
+  sourceBtn.textContent = en ? 'Source ↗' : tx('源码 ↗');
+  closeBtn.setAttribute('aria-label', en ? 'Close skill' : tx('关闭技能'));
+  loadingTextEl.textContent = en ? 'Loading skill…' : tx('正在加载技能…');
+  errorTitleEl.textContent = en ? 'Unable to load skill' : tx('无法加载技能');
+  errorRetryBtn.textContent = en ? 'Retry' : tx('重试');
 }
 
 function showLoading(show: boolean): void {
@@ -2227,7 +2229,7 @@ function applyLoadedPackage(pkg: SkillPackage): void {
 function loadSkill(skillId: string): void {
   const cleanId = skillId.trim();
   if (!cleanId) {
-    showError(isEnLocale() ? 'Missing skill ID' : '未指定技能 ID');
+    showError(isEnLocale() ? 'Missing skill ID' : tx('未指定技能 ID'));
     return;
   }
 
@@ -2240,7 +2242,7 @@ function loadSkill(skillId: string): void {
     showError(
       isEnLocale()
         ? 'KuroSkillAndroid native bridge is unavailable in this environment.'
-        : '当前环境未检测到 KuroSkillAndroid 原生桥接接口。',
+        : tx('当前环境未检测到 KuroSkillAndroid 原生桥接接口。'),
     );
     return;
   }
@@ -2249,10 +2251,10 @@ function loadSkill(skillId: string): void {
     const raw = bridge.loadSkillPackage(cleanId);
     const parsed = parseJsonSafe<{ ok?: boolean; pkg?: unknown; error?: string } | null>(raw, null);
     if (!parsed) {
-      throw new Error(isEnLocale() ? 'Failed to parse skill package response' : '解析技能包数据失败');
+      throw new Error(isEnLocale() ? 'Failed to parse skill package response' : tx('解析技能包数据失败'));
     }
     if (parsed.ok === false) {
-      throw new Error(parsed.error || (isEnLocale() ? 'Failed to load skill package' : '技能包加载失败'));
+      throw new Error(parsed.error || (isEnLocale() ? 'Failed to load skill package' : tx('技能包加载失败')));
     }
     const pkg = normalizeLoadedPackage(parsed.pkg ?? parsed);
     if (activeSkillId) {
@@ -2260,7 +2262,7 @@ function loadSkill(skillId: string): void {
     }
     applyLoadedPackage(pkg);
   } catch (err) {
-    showError(err instanceof Error ? err.message : String(err));
+    showError(txMsg(err instanceof Error ? err.message : String(err)));
   }
 }
 
@@ -2393,14 +2395,21 @@ window.addEventListener('pagehide', () => {
   releaseActiveRuntimeResources('page_hidden');
 });
 
+onLocaleLoaded(() => {
+  applyDomTranslations();
+  updateHostChrome();
+});
+
 function init(): void {
   refreshPetMeta();
+  setActiveLocale(resolvedLocale);
+  applyDomTranslations();
   updateHostChrome();
   const initialId = urlParams.get('skillId') || urlParams.get('skill') || urlParams.get('id') || '';
   if (initialId) {
     loadSkill(initialId);
   } else {
-    showError(isEnLocale() ? 'Missing skill ID' : '未指定技能 ID');
+    showError(isEnLocale() ? 'Missing skill ID' : tx('未指定技能 ID'));
   }
 }
 

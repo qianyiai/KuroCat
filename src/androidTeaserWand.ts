@@ -1,4 +1,5 @@
 import { getActiveLocale } from './i18n';
+import { tx } from './sourceText';
 import { TeaserWandBT } from './teaserWandBT';
 import { createNeutralTeaserWandPose, type TeaserWandPose3D } from './teaserWandPose';
 import {
@@ -301,7 +302,7 @@ export class AndroidTeaserWandController {
   public refreshLocale(): void {
     if (!this.active) return;
     if (this.miniExitBtnEl) {
-      this.miniExitBtnEl.title = isZhLocale() ? '退出逗猫棒' : 'Exit Teaser Wand';
+      this.miniExitBtnEl.title = isZhLocale() ? '退出逗猫棒' : tx('Exit Teaser Wand');
     }
   }
 
@@ -669,7 +670,7 @@ export class AndroidTeaserWandController {
     if (this.hintAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = this.hintAlpha * 0.92;
-      const label = isZhLocale() ? '拖动羽毛逗猫' : 'Drag wand to play';
+      const label = isZhLocale() ? '拖动羽毛逗猫' : tx('Drag wand to play');
       ctx.font = '700 10.5px system-ui, -apple-system, sans-serif';
       const tw = ctx.measureText(label).width;
       const pw = tw + 16;
@@ -740,7 +741,7 @@ export class AndroidTeaserWandController {
     miniExit.type = 'button';
     miniExit.className = 'kc-wand-exit-btn';
     miniExit.textContent = '✕';
-    miniExit.title = isZhLocale() ? '退出逗猫棒' : 'Exit Teaser Wand';
+    miniExit.title = isZhLocale() ? '退出逗猫棒' : tx('Exit Teaser Wand');
     miniExit.addEventListener('pointerdown', (ev) => ev.stopPropagation());
     miniExit.addEventListener('click', (ev) => {
       ev.stopPropagation();

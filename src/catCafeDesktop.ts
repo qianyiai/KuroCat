@@ -2,6 +2,7 @@ import type { KuroCatEngine3D } from './catEngine3d';
 import { CatCafeController3D } from './catCafe3d';
 import { LatteArtStudioOverlay } from './catCafeLatteArt';
 import { getActiveLocale, onLocaleChange } from './i18n';
+import { tx, usesZhText } from './sourceText';
 import {
   CAFE_DRINKS,
   getCafeDrinkSpec,
@@ -32,7 +33,7 @@ function isCafeZh(): boolean {
 }
 
 function cafeDrinkName(dr: CafeDrinkSpec): string {
-  return isCafeZh() ? dr.zhName : dr.enName;
+  return usesZhText(getActiveLocale()) ? dr.zhName : dr.enName;
 }
 
 /**
@@ -246,7 +247,7 @@ export class DesktopCafeController {
     fill.className = 'kc-cafe-status-fill';
     const txt = document.createElement('span');
     txt.className = 'kc-cafe-status-txt';
-    txt.textContent = isCafeZh() ? '☕ 磨豆中…' : '☕ Grinding…';
+    txt.textContent = isCafeZh() ? '☕ 磨豆中…' : tx('☕ Grinding…');
     statusBtn.append(fill, txt);
     statusBtn.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -310,22 +311,22 @@ export class DesktopCafeController {
   private syncStaticToolbarLabels(): void {
     const zh = isCafeZh();
     if (this.dragBtnEl) {
-      this.dragBtnEl.title = zh ? '拖动咖啡厅位置' : 'Drag café window';
+      this.dragBtnEl.title = zh ? '拖动咖啡厅位置' : tx('Drag café window');
     }
     if (this.statusBtnEl) {
-      this.statusBtnEl.title = zh ? '点击打开 12 款猫猫咖啡单' : 'Click to open 12-drink cat café menu';
+      this.statusBtnEl.title = zh ? '点击打开 12 款猫猫咖啡单' : tx('Click to open 12-drink cat café menu');
     }
     if (this.latteBtnEl) {
       this.latteBtnEl.title = zh
         ? '点击放大杯面，亲手介入一起拉花！'
-        : 'Zoom in to draw latte art by hand!';
-      this.latteBtnEl.textContent = zh ? '🎨 拉花' : '🎨 Art';
+        : tx('Zoom in to draw latte art by hand!');
+      this.latteBtnEl.textContent = zh ? '🎨 拉花' : tx('🎨 Art');
     }
     if (this.cupsBtnEl) {
-      this.cupsBtnEl.title = zh ? '查看特调菜单与今日出品' : "View drinks menu & today's cups";
+      this.cupsBtnEl.title = zh ? '查看特调菜单与今日出品' : tx('View drinks menu & today\'s cups');
     }
     if (this.exitBtnEl) {
-      this.exitBtnEl.title = zh ? '退出咖啡厅，回到桌面打字' : 'Exit café & return to typing';
+      this.exitBtnEl.title = zh ? '退出咖啡厅，回到桌面打字' : tx('Exit café & return to typing');
     }
   }
 
@@ -342,11 +343,11 @@ export class DesktopCafeController {
     head.className = 'kc-cafe-pop-head';
     head.innerHTML = zh
       ? `<span>☕ 咖啡单（${unlocked}/${CAFE_DRINKS.length} · 🎨可拉花）</span>`
-      : `<span>☕ Menu (${unlocked}/${CAFE_DRINKS.length} · 🎨 Latte Art)</span>`;
+      : tx('<span>☕ Menu ({0}/{1} · 🎨 Latte Art)</span>', unlocked, CAFE_DRINKS.length);
     const autoBtn = document.createElement('button');
     autoBtn.type = 'button';
     autoBtn.className = 'kc-cafe-auto-chip' + (p.selectedDrinkId === 'auto' ? ' active' : '');
-    autoBtn.textContent = zh ? '随机特调' : 'Random';
+    autoBtn.textContent = zh ? '随机特调' : tx('Random');
     autoBtn.addEventListener('click', (ev) => {
       ev.stopPropagation();
       this.controller.setSelectedDrink('auto');
@@ -367,7 +368,7 @@ export class DesktopCafeController {
         'kc-cafe-drink-item' + (isSelected ? ' selected' : '') + (cnt > 0 ? ' unlocked' : '');
       const artTip = zh
         ? `支持${dr.latteArtZh || ''}拉花`
-        : `${dr.latteArtEn || 'Latte'} art available`;
+        : tx('{0} art available', dr.latteArtEn || tx('Latte'));
       const artTag = dr.latteArt ? `<span class="kc-cd-art" title="${artTip}">🎨</span>` : '';
       const cntTag = cnt > 0 ? `<span class="kc-cd-cnt">×${cnt}</span>` : '';
       btn.innerHTML = `<span class="kc-cd-em">${dr.emoji}</span><span class="kc-cd-name">${cafeDrinkName(dr)}</span>${artTag}${cntTag}`;
@@ -389,20 +390,20 @@ export class DesktopCafeController {
     }
     if (this.statusTextEl) {
       if (snap.phase === 'sipping' && snap.sippingDrink) {
-        this.statusTextEl.textContent = `${snap.sippingDrink.emoji} ${cafeDrinkName(snap.sippingDrink)} · ${zh ? '品尝中' : 'Sipping'}`;
+        this.statusTextEl.textContent = `${snap.sippingDrink.emoji} ${cafeDrinkName(snap.sippingDrink)} · ${zh ? '品尝中' : tx('Sipping')}`;
       } else if (snap.phase === 'waiting') {
-        this.statusTextEl.textContent = zh ? '☕ 已满3杯 · 点右边喝' : '☕ 3 cups full · Click to sip';
+        this.statusTextEl.textContent = zh ? '☕ 已满3杯 · 点右边喝' : tx('☕ 3 cups full · Click to sip');
       } else {
         const label =
           snap.phase === 'grinding'
-            ? zh ? '磨豆中' : 'Grinding'
+            ? zh ? '磨豆中' : tx('Grinding')
             : snap.phase === 'pouring'
-              ? zh ? '手冲中' : 'Pouring'
+              ? zh ? '手冲中' : tx('Pouring')
               : snap.phase === 'frothing'
                 ? snap.currentDrink.latteArt
-                  ? zh ? '🎨拉花中' : '🎨 Latte Art'
-                  : zh ? '打奶泡' : 'Frothing'
-                : zh ? '出品啦' : 'Served!';
+                  ? zh ? '🎨拉花中' : tx('🎨 Latte Art')
+                  : zh ? '打奶泡' : tx('Frothing')
+                : zh ? '出品啦' : tx('Served!');
         this.statusTextEl.textContent = `${snap.currentDrink.emoji} ${cafeDrinkName(snap.currentDrink)} · ${label}`;
       }
     }
@@ -419,7 +420,7 @@ export class DesktopCafeController {
       this.ambientBtnEl.textContent = meta.icon;
       this.ambientBtnEl.title = zh
         ? `白噪音：${meta.zh}（点击切换）`
-        : `Ambience: ${meta.en} (click to cycle)`;
+        : tx('Ambience: {0} (click to cycle)', meta.en);
       this.ambientBtnEl.classList.toggle('is-on', snap.ambientMode !== 'off');
     }
     if (this.menuOpen) {

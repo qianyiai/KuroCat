@@ -18,6 +18,7 @@ import {
   type CafePersistedState,
   type CafeRuntimeSnapshot,
 } from './catCafeTypes';
+import { tx } from './sourceText';
 
 interface KuroCat3DRigBridge {
   scene: THREE.Scene;
@@ -1537,7 +1538,7 @@ export class CatCafeController3D {
       this.phase = 'serving';
       this.phaseTime = 1.6;
       this.servedBellRung = true;
-      this.servedBannerText = `叮咚~ 🐾 猫爪厚乳拿铁 · 肉垫猫爪拉花完成！`;
+      this.servedBannerText = tx('叮咚~ 🐾 猫爪厚乳拿铁 · 肉垫猫爪拉花完成！');
       this.servedBannerTimer = 4.2;
       this.applyDrinkToServedSlot(this.servedSlots[0], getCafeDrinkSpec('kuro_matcha'), null);
       this.applyDrinkToServedSlot(this.servedSlots[1], getCafeDrinkSpec('strawberry_cloud'), null);
@@ -1706,7 +1707,7 @@ export class CatCafeController3D {
     this.spawnGlyph('🎨', new THREE.Vector3(BREW_MUG_POS.x, 1.05, BREW_MUG_POS.z), 22);
     this.spawnGlyph('✨', new THREE.Vector3(BREW_MUG_POS.x + 0.16, 1.15, BREW_MUG_POS.z), 18);
     if (drewManually) {
-      this.servedBannerText = `🎨 联手拉花完成！${this.currentDrink.emoji} ${this.currentDrink.zhName}`;
+      this.servedBannerText = tx('🎨 联手拉花完成！{0} {1}', this.currentDrink.emoji, this.currentDrink.zhName);
       this.servedBannerTimer = 4.5;
     }
     this.emitSnapshot(true);
@@ -1900,7 +1901,7 @@ export class CatCafeController3D {
     this.phaseTime = 0;
     this.sipSoundCount = 0;
     this.audio.playPetPurr();
-    this.servedBannerText = `😋 咕嘟咕嘟~ 正在品尝 ${chosenDrink.emoji} ${chosenDrink.zhName}`;
+    this.servedBannerText = tx('😋 咕嘟咕嘟~ 正在品尝 {0} {1}', chosenDrink.emoji, chosenDrink.zhName);
     this.servedBannerTimer = 4.6;
     this.spawnGlyph('😋', new THREE.Vector3(slot.pos.x, slot.pos.y + 0.34, slot.pos.z), 20);
     this.emitSnapshot(true);
@@ -1945,7 +1946,7 @@ export class CatCafeController3D {
       this.spawnGlyph('😋', new THREE.Vector3(-0.18, 1.42, 0.44), 18);
     } else if (this.phase === 'waiting') {
       this.audio.playPetPurr();
-      this.servedBannerText = `☕ 吧台已摆满 3 杯啦~ 点击右边任意一杯请${baristaLabel}喝！`;
+      this.servedBannerText = tx('☕ 吧台已摆满 3 杯啦~ 点击右边任意一杯请{0}喝！', baristaLabel);
       this.servedBannerTimer = 3.5;
     } else {
       this.audio.playPourDrop();
@@ -2051,7 +2052,7 @@ export class CatCafeController3D {
   }
 
   private getBaristaDisplayName(): string {
-    return this.isNaiwaBarista() ? '奶蛙' : '小猫';
+    return this.isNaiwaBarista() ? tx('奶蛙') : tx('小猫');
   }
 
   /**
@@ -2193,9 +2194,9 @@ export class CatCafeController3D {
         this.bellPress = 1;
         this.audio.playServeBell();
         this.recordServedCup();
-        const artSuffix = this.currentDrink.latteArtZh ? ` · ${this.currentDrink.latteArtZh}拉花` : '';
+        const artSuffix = this.currentDrink.latteArtZh ? ` · ${tx('{0}拉花', this.currentDrink.latteArtZh)}` : '';
         if (this.servedBannerTimer <= 0.1) {
-          this.servedBannerText = `叮咚~ ${this.currentDrink.emoji} ${this.currentDrink.zhName}${artSuffix}（已放右边）`;
+          this.servedBannerText = tx('叮咚~ {0} {1}{2}（已放右边）', this.currentDrink.emoji, this.currentDrink.zhName, artSuffix);
           this.servedBannerTimer = 4.6;
         }
         this.spawnGlyph('🔔', new THREE.Vector3(0.21, 0.72, 0.84), 20);
@@ -2219,7 +2220,7 @@ export class CatCafeController3D {
         if (this.findFirstEmptyTraySlot() === -1) {
           this.phase = 'waiting';
           this.phaseTime = 0;
-          this.servedBannerText = `☕ 右边已摆满 3 杯啦~ 点击任意一杯请${this.getBaristaDisplayName()}喝！`;
+          this.servedBannerText = tx('☕ 右边已摆满 3 杯啦~ 点击任意一杯请{0}喝！', this.getBaristaDisplayName());
           this.servedBannerTimer = 4.8;
         } else {
           this.currentDrink = this.pickNextDrink();
@@ -2912,8 +2913,8 @@ export class CatCafeController3D {
       // Interactive caption pill right beneath the loupe!
       const capText =
         this.phase === 'frothing'
-          ? '🎨 点我放大拉花'
-          : `✨ ${this.currentDrink.latteArtZh || '拉花'}完成!`;
+          ? tx('🎨 点我放大拉花')
+          : tx('✨ {0}完成!', this.currentDrink.latteArtZh || tx('拉花'));
       ctx.font = '700 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
       const cw = ctx.measureText(capText).width + 14;
       const ch = 20;
@@ -2954,7 +2955,7 @@ export class CatCafeController3D {
         this.tmpProj.set(slot.pos.x, slot.pos.y + 0.34, slot.pos.z).project(this.rig.camera);
         const sx = (this.tmpProj.x * 0.5 + 0.5) * rect.width;
         const sy = (-this.tmpProj.y * 0.5 + 0.5) * rect.height;
-        const label = `😋 点我请${this.getBaristaDisplayName()}喝 · ${slot.drink.emoji} ${slot.drink.zhName}`;
+        const label = tx('😋 点我请{0}喝 · {1} {2}', this.getBaristaDisplayName(), slot.drink.emoji, slot.drink.zhName);
         ctx.save();
         ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
         const tw = ctx.measureText(label).width;

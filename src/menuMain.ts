@@ -133,6 +133,7 @@ import {
   setActiveLocaleAsync,
   t,
 } from './i18n';
+import { tx } from './sourceText';
 
 interface AppSettings {
   x: number | null;
@@ -2036,14 +2037,14 @@ function getVisitSoloLockSubText(): string {
   const loc = getActiveLocale();
   if (loc === 'zh-TW') return '聯機中 · 請用「✨ 互動」雙人同玩';
   if (loc.toLowerCase().startsWith('zh')) return '联机中 · 请用「✨ 互动」双人同玩';
-  return 'In Visit · Use Co-op';
+  return tx('In Visit · Use Co-op');
 }
 
 function getVisitSoloLockCtaText(): string {
   const loc = getActiveLocale();
   if (loc === 'zh-TW') return '🔒 聯機中 · 請用「✨ 互動」雙人同玩';
   if (loc.toLowerCase().startsWith('zh')) return '🔒 联机中 · 请用「✨ 互动」双人同玩';
-  return '🔒 In Visit · Use Co-op';
+  return tx('🔒 In Visit · Use Co-op');
 }
 
 function getVisitSoloLockNoticeText(): string {
@@ -2054,7 +2055,7 @@ function getVisitSoloLockNoticeText(): string {
   if (loc.toLowerCase().startsWith('zh')) {
     return '🐾 串门联机中暂不可进入单人玩法，请点击小猫下方「✨ 互动」发起双人同玩~';
   }
-  return '🐾 Solo games are paused during a visit. Tap "✨ Interact" under your cat for Co-op!';
+  return tx('🐾 Solo games are paused during a visit. Tap "✨ Interact" under your cat for Co-op!');
 }
 
 function hideSoloGameVisitLockNotice(): void {
@@ -2123,14 +2124,14 @@ function syncTeaserWandUI(): void {
     btnTileTeaserWandEl.title = lockNotice;
   }
   if (tileTeaserWandTitleEl) {
-    tileTeaserWandTitleEl.textContent = active ? '结束逗猫棒' : '玩逗猫棒';
+    tileTeaserWandTitleEl.textContent = active ? tx('结束逗猫棒') : tx('玩逗猫棒');
   }
   if (tileTeaserWandSubEl) {
     tileTeaserWandSubEl.textContent = active
-      ? `进行中 · 怒气 ${teaserWandState.anger}%`
+      ? tx('进行中 · 怒气 {0}%', teaserWandState.anger)
       : visitLocked
         ? getVisitSoloLockSubText()
-        : '全屏逗猫 · 扑中消气';
+        : tx('全屏逗猫 · 扑中消气');
     tileTeaserWandSubEl.title = lockNotice;
   }
 }
@@ -2163,21 +2164,21 @@ function getTwinCrownLabel(): string {
   const loc = getActiveLocale();
   if (loc === 'zh-TW') return '羈絆貝殼皇冠';
   if (loc.toLowerCase().startsWith('zh')) return '羁绊贝壳皇冠';
-  return 'Pearl Shell Crown';
+  return tx('Pearl Shell Crown');
 }
 
 function getTwinCrownDexPillText(): string {
   const loc = getActiveLocale();
   if (loc === 'zh-TW') return '🐚 貝殼皇冠';
   if (loc.toLowerCase().startsWith('zh')) return '🐚 贝壳皇冠';
-  return '🐚 Pearl Crown';
+  return tx('🐚 Pearl Crown');
 }
 
 function getTwinCrownDexPillTip(): string {
   const loc = getActiveLocale();
   if (loc === 'zh-TW') return '雙人出海專屬 · 可在小貓頭頂佩戴的珍珠貝殼皇冠';
   if (loc.toLowerCase().startsWith('zh')) return '双人出海专属 · 可在小猫头顶佩戴的珍珠贝壳皇冠';
-  return 'Co-op fishing exclusive · Wearable pearl shell crown for your cat';
+  return tx('Co-op fishing exclusive · Wearable pearl shell crown for your cat');
 }
 
 function syncCustomBilingualLabels(): void {
@@ -2536,8 +2537,8 @@ function syncFishingUI(): void {
   if (tilePianoTitleEl) {
     tilePianoTitleEl.textContent =
       pianoActive && !pianoUnsupported
-        ? isZhLoc ? '退出钢琴厅' : 'Exit Piano'
-        : isZhLoc ? '猫猫钢琴厅' : 'Cat Piano';
+        ? isZhLoc ? '退出钢琴厅' : tx('Exit Piano')
+        : isZhLoc ? '猫猫钢琴厅' : tx('Cat Piano');
   }
   if (tilePianoSubEl) {
     const isOpen3DSkin =
@@ -2546,17 +2547,17 @@ function syncFishingUI(): void {
       settings.catBreed === 'dafeiyu' ||
       (settings.renderMode === '2d' && settings.catBreed !== 'naiwa' && !isOpen3DSkin);
     if (pianoUnsupported) {
-      tilePianoSubEl.textContent = isZhLoc ? '暂不支持 2D 开放角色' : '2D open skins unsupported';
+      tilePianoSubEl.textContent = isZhLoc ? '暂不支持 2D 开放角色' : tx('2D open skins unsupported');
     } else if (pianoActive) {
       tilePianoSubEl.textContent = pianoPieceTitle
-        ? isZhLoc ? `演奏中 · ${pianoPieceTitle}` : `Playing · ${pianoPieceTitle}`
-        : isZhLoc ? '演奏中 · 点此退出' : 'Playing · Exit';
+        ? isZhLoc ? `演奏中 · ${pianoPieceTitle}` : tx('Playing · {0}', pianoPieceTitle)
+        : isZhLoc ? '演奏中 · 点此退出' : tx('Playing · Exit');
     } else if (pianoVisitLocked) {
       tilePianoSubEl.textContent = visitLockSub;
     } else {
       tilePianoSubEl.textContent = is2DPianoNow
-        ? isZhLoc ? '2D 沙龙钢琴' : '2D Salon Piano'
-        : isZhLoc ? '3D 三角钢琴' : '3D Grand Piano';
+        ? isZhLoc ? '2D 沙龙钢琴' : tx('2D Salon Piano')
+        : isZhLoc ? '3D 三角钢琴' : tx('3D Grand Piano');
     }
     tilePianoSubEl.title = pianoVisitLocked ? visitLockNotice : '';
   }
@@ -3169,11 +3170,11 @@ function syncUI(): void {
     const isZhLoc = getActiveLocale().toLowerCase().startsWith('zh');
     const lampOn = settings.companionNightLamp !== false && companionEnabled;
     if (!companionEnabled) {
-      tileCompanionSubEl.textContent = isZhLoc ? '已关闭' : 'Off';
+      tileCompanionSubEl.textContent = isZhLoc ? '已关闭' : tx('Off');
     } else if (lampOn) {
-      tileCompanionSubEl.textContent = isZhLoc ? '气泡 · 夜灯' : 'Chat · Lamp';
+      tileCompanionSubEl.textContent = isZhLoc ? '气泡 · 夜灯' : tx('Chat · Lamp');
     } else {
-      tileCompanionSubEl.textContent = isZhLoc ? '仅气泡' : 'Chat only';
+      tileCompanionSubEl.textContent = isZhLoc ? '仅气泡' : tx('Chat only');
     }
   }
   const nightLampBtn = document.getElementById('btn-companion-night-lamp') as HTMLButtonElement | null;
@@ -3887,7 +3888,7 @@ async function bootstrap(): Promise<void> {
           void resolveCanonicalMenuVisitUid(inTauriMode).then((uid) =>
             copyTextToClipboard(uid).then((ok) => {
               if (ok) {
-                showMenuVisitBanner(`✓ 已复制 ${uid}！快发给好友`, 'ok', false);
+                showMenuVisitBanner(tx('✓ 已复制 {0}！快发给好友', uid), 'ok', false);
               }
             }),
           );
@@ -3902,7 +3903,7 @@ async function bootstrap(): Promise<void> {
           const input = document.getElementById('visit-target-uid-input') as HTMLInputElement | null;
           const uid = normalizeUidInput(input?.value || '');
           if (!UID_PATTERN.test(uid)) {
-            showMenuVisitBanner('请输入正确的好友 UID（如 KC-7K9M3P2）', 'error', false);
+            showMenuVisitBanner(tx('请输入正确的好友 UID（如 KC-7K9M3P2）'), 'error', false);
             if (input) {
               input.classList.remove('is-shake');
               void input.offsetWidth;
@@ -3932,7 +3933,7 @@ async function bootstrap(): Promise<void> {
           const uidInput = document.getElementById('visit-target-uid-input') as HTMLInputElement | null;
           const uid = normalizeUidInput(uidInput?.value || '');
           if (!UID_PATTERN.test(uid)) {
-            showMenuVisitBanner('请输入正确的好友 UID（如 KC-7K9M3P2）', 'error', false);
+            showMenuVisitBanner(tx('请输入正确的好友 UID（如 KC-7K9M3P2）'), 'error', false);
             if (uidInput) {
               uidInput.classList.remove('is-shake');
               void uidInput.offsetWidth;
@@ -3944,17 +3945,17 @@ async function bootstrap(): Promise<void> {
           if (uidInput) uidInput.value = uid;
           const myUid = lastMenuVisitSnap?.myUid || readStoredLocalVisitUid();
           if (myUid && uid === myUid) {
-            showMenuVisitBanner('不能加自己为好友哦~', 'warn', false);
+            showMenuVisitBanner(tx('不能加自己为好友哦~'), 'warn', false);
             break;
           }
-          showMenuVisitBanner(`📨 正在向 ${uid} 发送好友申请，等待对方同意…`, 'waiting', false);
+          showMenuVisitBanner(tx('📨 正在向 {0} 发送好友申请，等待对方同意…', uid), 'waiting', false);
           void sendVisitMenuCmd({ action: 'send-uid-friend-req', targetUid: uid, note: '' });
           break;
         }
         case 'visit-save-current-peer': {
           const peer = lastMenuVisitSnap?.room?.peer;
           if (!peer || !UID_PATTERN.test(peer.uid)) break;
-          showMenuVisitBanner(`📨 已向「${peer.nick}」发送好友申请，等待对方同意…`, 'waiting', false);
+          showMenuVisitBanner(tx('📨 已向「{0}」发送好友申请，等待对方同意…', peer.nick), 'waiting', false);
           void sendVisitMenuCmd({ action: 'send-uid-friend-req', targetUid: peer.uid, note: '刚刚一起串门呀~' });
           break;
         }
@@ -3978,10 +3979,10 @@ async function bootstrap(): Promise<void> {
           void sendVisitMenuCmd({ action: 'set-door-policy', policy });
           const label =
             policy === 'friends'
-              ? '⭐ 已切为「仅好友可敲门」，防陌生人打扰'
+              ? tx('⭐ 已切为「仅好友可敲门」，防陌生人打扰')
               : policy === 'dnd'
-                ? '🌙 已开启串门勿扰模式'
-                : '🔓 已允许凭 UID 敲门串门';
+                ? tx('🌙 已开启串门勿扰模式')
+                : tx('🔓 已允许凭 UID 敲门串门');
           if (lastMenuVisitSnap) {
             const nextFriends =
               policy === 'dnd' && lastMenuVisitSnap.phase === 'idle' && !lastMenuVisitSnap.outgoingKnock && !lastMenuVisitSnap.matching
@@ -4000,10 +4001,10 @@ async function bootstrap(): Promise<void> {
           void sendVisitMenuCmd({ action: 'set-door-policy', policy });
           const label =
             policy === 'friends'
-              ? '⭐ 已切为「仅好友可敲门」，防路人打扰'
+              ? tx('⭐ 已切为「仅好友可敲门」，防路人打扰')
               : policy === 'dnd'
-                ? '🌙 已开启串门勿扰模式'
-                : '🔓 已允许凭 UID 敲门串门';
+                ? tx('🌙 已开启串门勿扰模式')
+                : tx('🔓 已允许凭 UID 敲门串门');
           if (lastMenuVisitSnap) {
             const nextFriends =
               policy === 'dnd' && lastMenuVisitSnap.phase === 'idle' && !lastMenuVisitSnap.outgoingKnock && !lastMenuVisitSnap.matching
@@ -4020,7 +4021,7 @@ async function bootstrap(): Promise<void> {
             if (vibe !== selectedMenuMatchVibe) {
               const hintEl = document.getElementById('visit-match-vibe-hint');
               if (hintEl) {
-                hintEl.textContent = '⏳ 正在匹配中，点上方取消后再切换玩法';
+                hintEl.textContent = tx('⏳ 正在匹配中，点上方取消后再切换玩法');
               }
             }
             break;
@@ -4038,8 +4039,8 @@ async function bootstrap(): Promise<void> {
             const picked = resolveMenuMatchVibeOption(selectedMenuMatchVibe);
             const bannerText =
               selectedMenuMatchVibe === 'any'
-                ? '🎲 正在加入全形态匿名盲盒匹配池…'
-                : `${picked.emoji} 正在匹配「${picked.ctaLabel}」，同选玩家将直接开局…`;
+                ? tx('🎲 正在加入全形态匿名盲盒匹配池…')
+                : tx('{0} 正在匹配「{1}」，同选玩家将直接开局…', picked.emoji, picked.ctaLabel);
             showMenuVisitBanner(bannerText, 'waiting', false);
             void sendVisitMenuCmd({ action: 'match-join', vibe: selectedMenuMatchVibe });
           }
@@ -4087,7 +4088,7 @@ async function bootstrap(): Promise<void> {
           break;
         }
         case 'visit-demo-knock':
-          void sendVisitMenuCmd({ action: 'demo-knock', breed: 'orange-tabby', nick: '大橘猫' });
+          void sendVisitMenuCmd({ action: 'demo-knock', breed: 'orange-tabby', nick: tx('大橘猫') });
           closeMenu();
           break;
         case 'open-tail-picker':
@@ -4745,10 +4746,10 @@ async function bootstrap(): Promise<void> {
     // Populate built-in characters (+ optional ?custom=N for multi-skin layout verification outside Tauri)
     catList = [
       ...DEFAULT_BUILTIN_CATS.slice(0, 2),
-      { ...DEFAULT_BUILTIN_CATS[0], id: 'orange-tabby', name: '大橘猫', emoji: '🍊', furColor: '#e89844', accentColor: '#ff9f43', builtin: true },
-      { ...DEFAULT_BUILTIN_CATS[0], id: 'calico', name: '三花猫', emoji: '🌸', furColor: '#fbf7f0', accentColor: '#ff7eb3', builtin: true },
-      { ...DEFAULT_BUILTIN_CATS[0], id: 'tuxedo', name: '奶牛猫', emoji: '🐄', furColor: '#1a1b1f', accentColor: '#d0d7de', builtin: true },
-      { ...DEFAULT_BUILTIN_CATS[0], id: 'siamese', name: '暹罗猫', emoji: '☕', furColor: '#eee5d8', accentColor: '#c9a679', builtin: true },
+      { ...DEFAULT_BUILTIN_CATS[0], id: 'orange-tabby', name: tx('大橘猫'), emoji: '🍊', furColor: '#e89844', accentColor: '#ff9f43', builtin: true },
+      { ...DEFAULT_BUILTIN_CATS[0], id: 'calico', name: tx('三花猫'), emoji: '🌸', furColor: '#fbf7f0', accentColor: '#ff7eb3', builtin: true },
+      { ...DEFAULT_BUILTIN_CATS[0], id: 'tuxedo', name: tx('奶牛猫'), emoji: '🐄', furColor: '#1a1b1f', accentColor: '#d0d7de', builtin: true },
+      { ...DEFAULT_BUILTIN_CATS[0], id: 'siamese', name: tx('暹罗猫'), emoji: '☕', furColor: '#eee5d8', accentColor: '#c9a679', builtin: true },
       ...DEFAULT_BUILTIN_CATS.slice(2),
     ];
     const customN = Math.max(0, Math.min(24, Number(params.get('custom') || '0') || 0));
@@ -4756,7 +4757,7 @@ async function bootstrap(): Promise<void> {
       catList.push({
         ...DEFAULT_BUILTIN_CATS[0],
         id: `custom-pet-${i}`,
-        name: `定制萌宠 ${i}`,
+        name: tx('定制萌宠 {0}', i),
         emoji: i % 2 === 0 ? '🦊' : '🐯',
         furColor: i % 3 === 0 ? '#7ec8e3' : i % 3 === 1 ? '#f4a261' : '#e76f51',
         accentColor: '#c8f538',
@@ -5852,30 +5853,30 @@ function getMenuMatchVibeOptions(): MenuMatchVibeOption[] {
     {
       vibe: 'chill',
       emoji: '🐾',
-      pillLabel: '挂机陪坐',
-      ctaLabel: '挂机陪坐',
-      fullLabel: '挂机陪坐（安静打字/摸鱼）',
+      pillLabel: tx('挂机陪坐'),
+      ctaLabel: tx('挂机陪坐'),
+      fullLabel: tx('挂机陪坐（安静打字/摸鱼）'),
     },
     {
       vibe: 'fishing',
       emoji: '🎣',
-      pillLabel: '钓鱼',
-      ctaLabel: '双猫钓鱼',
-      fullLabel: '双猫钓鱼',
+      pillLabel: tx('钓鱼'),
+      ctaLabel: tx('双猫钓鱼'),
+      fullLabel: tx('双猫钓鱼'),
     },
     {
       vibe: 'cafe',
       emoji: '☕',
-      pillLabel: '咖啡厅',
-      ctaLabel: '双猫咖啡厅',
-      fullLabel: '双猫咖啡厅',
+      pillLabel: tx('咖啡厅'),
+      ctaLabel: tx('双猫咖啡厅'),
+      fullLabel: tx('双猫咖啡厅'),
     },
     {
       vibe: 'piano',
       emoji: '🎹',
-      pillLabel: '4K 音游',
-      ctaLabel: '4K 音游',
-      fullLabel: '双猫 4K 音游',
+      pillLabel: tx('4K 音游'),
+      ctaLabel: tx('4K 音游'),
+      fullLabel: tx('双猫 4K 音游'),
     },
   ];
   const pickCoopSkillEmoji = (id: string): string => {
@@ -5908,9 +5909,9 @@ function resolveMenuMatchVibeOption(vibe: VisitMatchVibe): MenuMatchVibeOption {
     return {
       vibe: 'any',
       emoji: '🎲',
-      pillLabel: '随机匹配',
-      ctaLabel: '随机匹配',
-      fullLabel: '全池随机秒配',
+      pillLabel: tx('随机匹配'),
+      ctaLabel: tx('随机匹配'),
+      fullLabel: tx('全池随机秒配'),
     };
   }
   const options = getMenuMatchVibeOptions();
@@ -5929,9 +5930,9 @@ function resolveMenuMatchVibeOption(vibe: VisitMatchVibe): MenuMatchVibeOption {
   return {
     vibe: 'any',
     emoji: '🎲',
-    pillLabel: '随机匹配',
-    ctaLabel: '随机匹配',
-    fullLabel: '全池随机秒配',
+    pillLabel: tx('随机匹配'),
+    ctaLabel: tx('随机匹配'),
+    fullLabel: tx('全池随机秒配'),
   };
 }
 
@@ -5992,13 +5993,13 @@ function syncMatchToggleButtonAndHint(snap: VisitPublicSnapshot | null): void {
     if (isMatching) {
       matchToggleBtn.textContent =
         selectedMenuMatchVibe === 'any'
-          ? '⏳ 匹配中… 点此取消'
-          : `⏳ 匹配「${cur.pillLabel}」中… 点此取消`;
+          ? tx('⏳ 匹配中… 点此取消')
+          : tx('⏳ 匹配「{0}」中… 点此取消', cur.pillLabel);
     } else {
       matchToggleBtn.textContent =
         selectedMenuMatchVibe === 'any'
-          ? '🎲 随机匹配'
-          : `${cur.emoji} 匹配 · ${cur.ctaLabel}`;
+          ? tx('🎲 随机匹配')
+          : tx('{0} 匹配 · {1}', cur.emoji, cur.ctaLabel);
     }
     matchToggleBtn.classList.toggle('is-waiting', isMatching);
   }
@@ -6007,16 +6008,16 @@ function syncMatchToggleButtonAndHint(snap: VisitPublicSnapshot | null): void {
     if (isMatching) {
       hintEl.textContent =
         selectedMenuMatchVibe === 'any'
-          ? '正在全池寻找有缘猫友，匹配成功立刻见面…'
-          : `优先匹配同选「${cur.pillLabel}」玩家，无同选自动全池偶遇…`;
+          ? tx('正在全池寻找有缘猫友，匹配成功立刻见面…')
+          : tx('优先匹配同选「{0}」玩家，无同选自动全池偶遇…', cur.pillLabel);
     } else if (selectedMenuMatchVibe === 'any') {
-      hintEl.textContent = '直接点上方全池秒配 · 或点选下方指定玩法';
+      hintEl.textContent = tx('直接点上方全池秒配 · 或点选下方指定玩法');
     } else if (selectedMenuMatchVibe === 'chill') {
-      hintEl.textContent = '优先配同样安静挂机陪坐的猫友 · 再点一次取消';
+      hintEl.textContent = tx('优先配同样安静挂机陪坐的猫友 · 再点一次取消');
     } else if (selectedMenuMatchVibe.startsWith('plugin:')) {
-      hintEl.textContent = '优先同选直开 · 再点一次取消回到随机';
+      hintEl.textContent = tx('优先同选直开 · 再点一次取消回到随机');
     } else {
-      hintEl.textContent = `优先同选「${cur.pillLabel}」直开 · 再点一次取消`;
+      hintEl.textContent = tx('优先同选「{0}」直开 · 再点一次取消', cur.pillLabel);
     }
   }
 }
@@ -6052,7 +6053,7 @@ function renderMenuMatchVibeGrid(snap: VisitPublicSnapshot | null): void {
         numEl.textContent = formatCompactMatchCount(totalPlaying);
         const unitEl = document.createElement('span');
         unitEl.className = 'visit-match-online-unit';
-        unitEl.textContent = '猫正在联机';
+        unitEl.textContent = tx('猫正在联机');
         onlineBadgeEl.append(dot, numEl, unitEl);
       } else {
         onlineBadgeEl.classList.add('hidden');
@@ -6090,14 +6091,14 @@ function renderMenuMatchVibeGrid(snap: VisitPublicSnapshot | null): void {
         btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
 
         if (isMatching && !isActive) {
-          btn.title = '正在匹配中，点上方取消后再切换玩法';
+          btn.title = tx('正在匹配中，点上方取消后再切换玩法');
         } else if (isPluginVibe && rooms > 0) {
-          btn.title = `${opt.fullLabel} · 当前 ${rooms} 房热玩中${playing > 0 ? `（${playing} 猫）` : ''}`;
+          btn.title = tx('{0} · 当前 {1} 房热玩中{2}', opt.fullLabel, rooms, playing > 0 ? tx('（{0} 猫）', playing) : '');
         } else if (playing > 0) {
           btn.title =
             opt.vibe === 'chill'
-              ? `${opt.fullLabel} · 当前 ${playing} 猫正在桌面陪坐`
-              : `${opt.fullLabel} · 当前 ${playing} 猫正在同玩${rooms > 0 ? `（${rooms} 房）` : ''}`;
+              ? tx('{0} · 当前 {1} 猫正在桌面陪坐', opt.fullLabel, playing)
+              : tx('{0} · 当前 {1} 猫正在同玩{2}', opt.fullLabel, playing, rooms > 0 ? tx('（{0} 房）', rooms) : '');
         } else {
           btn.title = opt.fullLabel;
         }
@@ -6121,7 +6122,7 @@ function renderMenuMatchVibeGrid(snap: VisitPublicSnapshot | null): void {
           num.textContent = formatCompactMatchCount(rooms);
           const unit = document.createElement('span');
           unit.className = 'visit-vibe-badge-unit';
-          unit.textContent = '房';
+          unit.textContent = tx('房');
           badge.append(num, unit);
           btn.appendChild(badge);
         } else if (playing > 0) {
@@ -6132,7 +6133,7 @@ function renderMenuMatchVibeGrid(snap: VisitPublicSnapshot | null): void {
           num.textContent = formatCompactMatchCount(playing);
           const unit = document.createElement('span');
           unit.className = 'visit-vibe-badge-unit';
-          unit.textContent = '猫';
+          unit.textContent = tx('猫');
           badge.append(num, unit);
           btn.appendChild(badge);
         }
@@ -6154,7 +6155,7 @@ function syncDoorCycleBtn(policy: VisitDoorPolicy): void {
   const labelEl = document.getElementById('visit-door-label');
   const btn = document.getElementById('btn-visit-door-cycle') as HTMLButtonElement | null;
   if (labelEl) {
-    labelEl.textContent = '🚪 敲门权限';
+    labelEl.textContent = tx('🚪 敲门权限');
   }
   if (!btn) return;
   const cleanPolicy = normalizeVisitDoorPolicy(policy);
@@ -6164,14 +6165,14 @@ function syncDoorCycleBtn(policy: VisitDoorPolicy): void {
   btn.tabIndex = 0;
   btn.dataset.policy = cleanPolicy;
   if (cleanPolicy === 'all') {
-    btn.textContent = '🔓 所有人 ▾';
-    btn.title = '敲门权限：任何知道 UID 的人都可敲门（点击切换 勿扰 / 仅好友）';
+    btn.textContent = tx('🔓 所有人 ▾');
+    btn.title = tx('敲门权限：任何知道 UID 的人都可敲门（点击切换 勿扰 / 仅好友）');
   } else if (cleanPolicy === 'dnd') {
-    btn.textContent = '🌙 勿扰 ▾';
-    btn.title = '敲门权限：勿扰模式，拒收全部敲门（点击切换 仅好友 / 所有人）';
+    btn.textContent = tx('🌙 勿扰 ▾');
+    btn.title = tx('敲门权限：勿扰模式，拒收全部敲门（点击切换 仅好友 / 所有人）');
   } else {
-    btn.textContent = '⭐ 仅好友 ▾';
-    btn.title = '敲门权限：仅好友可敲门（默认，点击切换 所有人 / 勿扰）';
+    btn.textContent = tx('⭐ 仅好友 ▾');
+    btn.title = tx('敲门权限：仅好友可敲门（默认，点击切换 所有人 / 勿扰）');
   }
 }
 
@@ -6182,7 +6183,7 @@ function syncVisitTopRow(snap: VisitPublicSnapshot | null): void {
     const labelEl = document.getElementById('visit-door-label');
     const btn = document.getElementById('btn-visit-door-cycle') as HTMLButtonElement | null;
     if (labelEl) {
-      labelEl.textContent = '🌐 匹配范围';
+      labelEl.textContent = tx('🌐 匹配范围');
     }
     if (btn) {
       btn.dataset.mode = 'match-scope';
@@ -6190,8 +6191,8 @@ function syncVisitTopRow(snap: VisitPublicSnapshot | null): void {
       btn.disabled = false;
       btn.setAttribute('aria-disabled', 'true');
       btn.tabIndex = -1;
-      btn.textContent = '🔓 所有玩家';
-      btn.title = '盲盒随机匹配面向所有在线玩家，不影响你的 UID 敲门防骚扰权限';
+      btn.textContent = tx('🔓 所有玩家');
+      btn.title = tx('盲盒随机匹配面向所有在线玩家，不影响你的 UID 敲门防骚扰权限');
     }
     return;
   }
@@ -6219,15 +6220,15 @@ function syncVisitSubtabDom(snap: VisitPublicSnapshot | null): void {
   if (friendsBtn) {
     friendsBtn.textContent =
       reqCount > 0
-        ? `👥 好友 ·${reqCount}新`
+        ? tx('👥 好友 ·{0}新', reqCount)
         : friendsCount > 0
-          ? `👥 好友 ${friendsCount}`
-          : '👥 好友';
+          ? tx('👥 好友 {0}', friendsCount)
+          : tx('👥 好友');
     friendsBtn.classList.toggle('active', visitSubTab === 'friends');
     friendsBtn.classList.toggle('has-req', reqCount > 0);
   }
   if (matchBtn) {
-    matchBtn.textContent = isMatching ? '🎲 匹配中…' : '🎲 盲盒';
+    matchBtn.textContent = isMatching ? tx('🎲 匹配中…') : tx('🎲 盲盒');
     matchBtn.classList.toggle('active', visitSubTab === 'match');
     matchBtn.classList.toggle('is-matching', isMatching);
   }
@@ -6254,7 +6255,7 @@ function renderMenuIncomingFriendRequests(snap: VisitPublicSnapshot): void {
   }
   box.classList.remove('hidden');
   if (titleEl) {
-    titleEl.textContent = `📩 新好友申请 (${reqs.length})`;
+    titleEl.textContent = tx('📩 新好友申请 ({0})', reqs.length);
   }
   listEl.innerHTML = '';
   for (const r of reqs) {
@@ -6279,20 +6280,20 @@ function renderMenuIncomingFriendRequests(snap: VisitPublicSnapshot): void {
     const yesBtn = document.createElement('button');
     yesBtn.type = 'button';
     yesBtn.className = 'visit-mini-btn primary';
-    yesBtn.textContent = '同意';
+    yesBtn.textContent = tx('同意');
     yesBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       void sendVisitMenuCmd({ action: 'reply-uid-friend-req', reqId: r.reqId, fromUid: r.fromUid, accept: true });
-      showMenuVisitBanner(`🎉 已同意「${r.fromNick}」的好友申请！`, 'ok', false);
+      showMenuVisitBanner(tx('🎉 已同意「{0}」的好友申请！', r.fromNick), 'ok', false);
     });
     const noBtn = document.createElement('button');
     noBtn.type = 'button';
     noBtn.className = 'visit-mini-btn';
-    noBtn.textContent = '拒绝';
+    noBtn.textContent = tx('拒绝');
     noBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       void sendVisitMenuCmd({ action: 'reply-uid-friend-req', reqId: r.reqId, fromUid: r.fromUid, accept: false });
-      showMenuVisitBanner(`已拒绝 ${r.fromNick} 的好友申请`, 'info', false);
+      showMenuVisitBanner(tx('已拒绝 {0} 的好友申请', r.fromNick), 'info', false);
     });
     btns.append(yesBtn, noBtn);
     item.append(info, btns);
@@ -6358,21 +6359,21 @@ function renderMenuFriendChatPanel(scrollToBottom = false): void {
   if (titleEl) {
     titleEl.textContent =
       count > 0
-        ? `💬 ${viewingChatFriendName || viewingChatFriendUid} · ${count}条`
+        ? tx('💬 {0} · {1}条', viewingChatFriendName || viewingChatFriendUid, count)
         : `💬 ${viewingChatFriendName || viewingChatFriendUid}`;
   }
   if (privacyEl) {
     privacyEl.textContent = menuChatHistoryEnabled
-      ? '🔒 仅存本机 · 服务端不留存（保留30天）'
-      : '🫥 阅后即焚已开启 · 新消息不写本机';
+      ? tx('🔒 仅存本机 · 服务端不留存（保留30天）')
+      : tx('🫥 阅后即焚已开启 · 新消息不写本机');
     privacyEl.classList.toggle('is-off', !menuChatHistoryEnabled);
   }
   if (toggleBtn) {
     toggleBtn.textContent = menuChatHistoryEnabled ? '💾' : '🫥';
     toggleBtn.classList.toggle('is-off', !menuChatHistoryEnabled);
     toggleBtn.title = menuChatHistoryEnabled
-      ? '本机留存已开启（服务端从不存储）；点击切换为阅后即焚'
-      : '当前为阅后即焚（新消息不写硬盘）；点击恢复本机留存';
+      ? tx('本机留存已开启（服务端从不存储）；点击切换为阅后即焚')
+      : tx('当前为阅后即焚（新消息不写硬盘）；点击恢复本机留存');
   }
   if (clearBtn) {
     clearBtn.disabled = count === 0;
@@ -6382,7 +6383,7 @@ function renderMenuFriendChatPanel(scrollToBottom = false): void {
   if (count === 0) {
     const empty = document.createElement('div');
     empty.className = 'vfcp-empty';
-    empty.textContent = '暂无与该好友的本机聊天记录\n下次串门发气泡或贴小纸条后会自动留在这里';
+    empty.textContent = tx('暂无与该好友的本机聊天记录\n下次串门发气泡或贴小纸条后会自动留在这里');
     listEl.appendChild(empty);
     return;
   }
@@ -6396,13 +6397,13 @@ function renderMenuFriendChatPanel(scrollToBottom = false): void {
     const bubble = document.createElement('button');
     bubble.type = 'button';
     bubble.className = 'vfcp-msg-bubble';
-    bubble.title = '点击复制此消息';
+    bubble.title = tx('点击复制此消息');
     const prefix = rec.kind === 'note' ? `${rec.gift || '📝'} ` : '';
     bubble.textContent = `${prefix}${rec.text}`;
 
     const meta = document.createElement('span');
     meta.className = 'vfcp-msg-meta';
-    const who = rec.dir === 'self' ? '我' : (rec.senderNick || viewingChatFriendName || viewingChatFriendUid);
+    const who = rec.dir === 'self' ? tx('我') : (rec.senderNick || viewingChatFriendName || viewingChatFriendUid);
     const timeStr = formatVisitChatTime(rec.ts, nowMs);
     meta.textContent = timeStr ? `${who} · ${timeStr}` : who;
 
@@ -6412,7 +6413,7 @@ function renderMenuFriendChatPanel(scrollToBottom = false): void {
         if (!ok) return;
         bubble.classList.add('is-copied');
         const prevMeta = meta.textContent;
-        meta.textContent = '✓ 已复制';
+        meta.textContent = tx('✓ 已复制');
         window.setTimeout(() => {
           bubble.classList.remove('is-copied');
           meta.textContent = prevMeta;
@@ -6461,8 +6462,8 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
     const onlineCnt = isDndDisconnected ? 0 : friends.filter((f) => f.online).length;
     titleEl.textContent =
       onlineCnt > 0
-        ? `⭐ 我的好友 (${onlineCnt} 在线 / 共 ${friends.length} 位)`
-        : `⭐ 我的好友 (共 ${friends.length} 位)`;
+        ? tx('⭐ 我的好友 ({0} 在线 / 共 {1} 位)', onlineCnt, friends.length)
+        : tx('⭐ 我的好友 (共 {0} 位)', friends.length);
   }
 
   const q = visitFriendSearchQuery.trim().toLowerCase();
@@ -6506,7 +6507,7 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
     const isFriendOnline = !isDndDisconnected && Boolean(f.online);
     const dot = document.createElement('span');
     dot.className = `visit-friend-dot${isFriendOnline ? ' online' : ''}`;
-    dot.title = isFriendOnline ? '在线' : '离线';
+    dot.title = isFriendOnline ? tx('在线') : tx('离线');
     mainRow.appendChild(dot);
 
     const meta = document.createElement('div');
@@ -6528,18 +6529,18 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
     knockBtn.type = 'button';
     if (isCurrentPeer) {
       knockBtn.className = 'vf-btn knock';
-      knockBtn.textContent = '🐾 串门中';
+      knockBtn.textContent = tx('🐾 串门中');
       knockBtn.disabled = true;
-      knockBtn.title = `正在和 ${displayName} 桌面串门中`;
+      knockBtn.title = tx('正在和 {0} 桌面串门中', displayName);
     } else if (isKnockingThisFriend) {
       knockBtn.className = 'vf-btn cancel-knock';
       knockBtn.dataset.action = 'visit-cancel-knock';
-      knockBtn.textContent = '✕ 取消';
-      knockBtn.title = `取消敲 ${displayName} 的门`;
+      knockBtn.textContent = tx('✕ 取消');
+      knockBtn.title = tx('取消敲 {0} 的门', displayName);
     } else {
       knockBtn.className = 'vf-btn knock';
-      knockBtn.textContent = '🚪 敲门';
-      knockBtn.title = `给 ${displayName} 敲门`;
+      knockBtn.textContent = tx('🚪 敲门');
+      knockBtn.title = tx('给 {0} 敲门', displayName);
       knockBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const uidInp = document.getElementById('visit-target-uid-input') as HTMLInputElement | null;
@@ -6557,8 +6558,8 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
     chatBtn.textContent = '💬';
     chatBtn.title =
       chatCount > 0
-        ? `查看与 ${displayName} 的本机聊天记录（共 ${chatCount} 条，离线可看）`
-        : `查看与 ${displayName} 的本机聊天记录（离线可看，仅存本机）`;
+        ? tx('查看与 {0} 的本机聊天记录（共 {1} 条，离线可看）', displayName, chatCount)
+        : tx('查看与 {0} 的本机聊天记录（离线可看，仅存本机）', displayName);
     chatBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (viewingChatFriendUid === f.uid) {
@@ -6579,7 +6580,7 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
     moreBtn.type = 'button';
     moreBtn.className = `vf-btn more${isExpanded ? ' active' : ''}`;
     moreBtn.textContent = '⋯';
-    moreBtn.title = '更多（改备注 / 复制 UID / 删除好友）';
+    moreBtn.title = tx('更多（改备注 / 复制 UID / 删除好友）');
     moreBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (expandedFriendUid === f.uid) {
@@ -6607,14 +6608,14 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
         inp.maxLength = 16;
         inp.className = 'visit-friend-edit-input';
         inp.value = f.remark === f.uid ? '' : f.remark;
-        inp.placeholder = '输入新备注名…';
+        inp.placeholder = tx('输入新备注名…');
         const commit = () => {
           const nextRemark = inp.value.trim().slice(0, 16);
           editingFriendUid = null;
           expandedFriendUid = null;
           const nextList = updateFriendRemark(f.uid, nextRemark);
           void sendVisitMenuCmd({ action: 'update-friend-remark', uid: f.uid, remark: nextRemark });
-          showMenuVisitBanner(`✏️ 已备注「${nextRemark || f.lastNick || f.uid}」`, 'ok', false);
+          showMenuVisitBanner(tx('✏️ 已备注「{0}」', nextRemark || f.lastNick || f.uid), 'ok', false);
           renderMenuSavedFriendsList({ ...snap, savedFriends: nextList });
         };
         inp.addEventListener('keydown', (e) => {
@@ -6631,7 +6632,7 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
         const saveBtn = document.createElement('button');
         saveBtn.type = 'button';
         saveBtn.className = 'vf-btn knock';
-        saveBtn.textContent = '保存';
+        saveBtn.textContent = tx('保存');
         saveBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           commit();
@@ -6639,7 +6640,7 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
         const cancelBtn = document.createElement('button');
         cancelBtn.type = 'button';
         cancelBtn.className = 'vf-btn';
-        cancelBtn.textContent = '取消';
+        cancelBtn.textContent = tx('取消');
         cancelBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           editingFriendUid = null;
@@ -6656,14 +6657,14 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
         confirmRow.className = 'visit-friend-confirm';
         const lbl = document.createElement('span');
         lbl.className = 'visit-friend-confirm-lbl';
-        lbl.textContent = `移除「${displayName}」？`;
+        lbl.textContent = tx('移除「{0}」？', displayName);
         const btns = document.createElement('span');
         btns.className = 'visit-friend-confirm-btns';
 
         const yesBtn = document.createElement('button');
         yesBtn.type = 'button';
         yesBtn.className = 'vf-btn del is-confirm';
-        yesBtn.textContent = '确认删除';
+        yesBtn.textContent = tx('确认删除');
         yesBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           if (confirmDeleteFriendTimer !== null) {
@@ -6677,14 +6678,14 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
           }
           const nextList = removeSavedFriend(f.uid);
           void sendVisitMenuCmd({ action: 'delete-friend', uid: f.uid });
-          showMenuVisitBanner(`🗑️ 已移除好友「${displayName}」`, 'info', false);
+          showMenuVisitBanner(tx('🗑️ 已移除好友「{0}」', displayName), 'info', false);
           renderMenuVisitSnapshot({ ...snap, savedFriends: nextList });
         });
 
         const noBtn = document.createElement('button');
         noBtn.type = 'button';
         noBtn.className = 'vf-btn';
-        noBtn.textContent = '取消';
+        noBtn.textContent = tx('取消');
         noBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           if (confirmDeleteFriendTimer !== null) {
@@ -6706,7 +6707,7 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
         editBtn.type = 'button';
         editBtn.className = 'vf-btn';
         editBtn.style.flex = '1';
-        editBtn.textContent = '✏️ 改备注';
+        editBtn.textContent = tx('✏️ 改备注');
         editBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           editingFriendUid = f.uid;
@@ -6718,12 +6719,12 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
         copyBtn.type = 'button';
         copyBtn.className = 'vf-btn';
         copyBtn.style.flex = '1';
-        copyBtn.textContent = '📋 复制UID';
+        copyBtn.textContent = tx('📋 复制UID');
         copyBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           void copyTextToClipboard(f.uid).then(() => {
             expandedFriendUid = null;
-            showMenuVisitBanner(`✓ 已复制 ${displayName} 的 UID (${f.uid})`, 'ok', false);
+            showMenuVisitBanner(tx('✓ 已复制 {0} 的 UID ({1})', displayName, f.uid), 'ok', false);
             renderMenuSavedFriendsList(snap);
           });
         });
@@ -6731,7 +6732,7 @@ function renderMenuSavedFriendsList(snap: VisitPublicSnapshot): void {
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'vf-btn del';
-        delBtn.textContent = '🗑️ 删除';
+        delBtn.textContent = tx('🗑️ 删除');
         delBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           confirmDeleteFriendUid = f.uid;
@@ -6771,12 +6772,12 @@ function renderMenuRecentFriends(snap: VisitPublicSnapshot): void {
       if (isKnockingThisRecent) {
         chip.className = 'visit-recent-chip is-knocking-cancel';
         chip.dataset.action = 'visit-cancel-knock';
-        chip.textContent = `✕ 取消 · ${f.nick}`;
-        chip.title = `正在敲 ${f.nick} (${f.uid}) 的门，点击取消`;
+        chip.textContent = tx('✕ 取消 · {0}', f.nick);
+        chip.title = tx('正在敲 {0} ({1}) 的门，点击取消', f.nick, f.uid);
       } else {
         chip.className = 'visit-recent-chip';
         chip.textContent = `🕘 ${f.nick} (${f.uid})`;
-        chip.title = `给 ${f.nick} (${f.uid}) 敲门`;
+        chip.title = tx('给 {0} ({1}) 敲门', f.nick, f.uid);
         chip.addEventListener('click', (e) => {
           e.stopPropagation();
           const inp = document.getElementById('visit-target-uid-input') as HTMLInputElement | null;
@@ -6796,8 +6797,8 @@ function setMenuKnockButtonWaiting(waiting: boolean): void {
   const knockBtn = document.getElementById('btn-visit-knock') as HTMLButtonElement | null;
   if (!knockBtn) return;
   knockBtn.classList.toggle('is-waiting', waiting);
-  knockBtn.textContent = waiting ? '✕ 取消' : '🚪敲门';
-  knockBtn.title = waiting ? '取消本次敲门' : '敲好友的门一起桌面串门';
+  knockBtn.textContent = waiting ? tx('✕ 取消') : tx('🚪敲门');
+  knockBtn.title = waiting ? tx('取消本次敲门') : tx('敲好友的门一起桌面串门');
 }
 
 function startOptimisticMenuKnock(targetUid: string, targetLabel?: string): void {
@@ -6828,7 +6829,7 @@ function cancelMenuOutgoingKnock(): void {
     renderMenuSavedFriendsList(lastMenuVisitSnap);
     renderMenuRecentFriends(lastMenuVisitSnap);
   }
-  showMenuVisitBanner('已取消本次敲门', 'info', false);
+  showMenuVisitBanner(tx('已取消本次敲门'), 'info', false);
   void sendVisitMenuCmd({ action: 'cancel-knock' });
 }
 
@@ -6886,12 +6887,12 @@ function renderMenuVisitSnapshot(snap: VisitPublicSnapshot): void {
     netDotEl.className = `visit-net-dot ${snap.status === 'online' ? 'online' : snap.status === 'offline' ? 'offline' : ''}`;
   }
   if (netTextEl) {
-    if (snap.status === 'online') netTextEl.textContent = `已连线 · ${snap.rttMs}ms`;
-    else if (snap.status === 'reconnecting') netTextEl.textContent = '重连中…';
-    else netTextEl.textContent = '连接中继…';
+    if (snap.status === 'online') netTextEl.textContent = tx('已连线 · {0}ms', snap.rttMs);
+    else if (snap.status === 'reconnecting') netTextEl.textContent = tx('重连中…');
+    else netTextEl.textContent = tx('连接中继…');
   }
   if (onlineEl) {
-    onlineEl.textContent = `在线 ${snap.onlineCount} 猫`;
+    onlineEl.textContent = tx('在线 {0} 猫', snap.onlineCount);
   }
   const incomingReqCount = snap.incomingFriendRequests?.length ?? 0;
   const isVisitLive = snap.phase !== 'idle' || isWaitingOutgoing || Boolean(snap.matching);
@@ -6943,8 +6944,8 @@ function renderMenuVisitSnapshot(snap: VisitPublicSnapshot): void {
       friendReqBar?.classList.add('hidden');
       activeLabel.textContent =
         snap.phase === 'visiting' && snap.room
-          ? `🚪 ${disp} (${snap.pendingKnock.fromUid}) 来敲门啦（开门将切换串门对象）`
-          : `🚪 ${disp} (${snap.pendingKnock.fromUid}) 正在桌面探头敲门！`;
+          ? tx('🚪 {0} ({1}) 来敲门啦（开门将切换串门对象）', disp, snap.pendingKnock.fromUid)
+          : tx('🚪 {0} ({1}) 正在桌面探头敲门！', disp, snap.pendingKnock.fromUid);
     } else if (snap.phase === 'visiting' && snap.room) {
       const isAnon = Boolean(snap.room.anonymous);
       const freeUnlocked = snap.room.freeChatUnlocked !== false;
@@ -6962,16 +6963,16 @@ function renderMenuVisitSnapshot(snap: VisitPublicSnapshot): void {
         reqFriendBtn.classList.toggle('hidden', !showReq);
         if (showReq) {
           if (fState === 'sent') {
-            reqFriendBtn.textContent = '⏳ 待同意';
+            reqFriendBtn.textContent = tx('⏳ 待同意');
             reqFriendBtn.disabled = true;
           } else if (fState === 'declined' || snap.room.friendReqUsed) {
-            reqFriendBtn.textContent = '已申请(1/1)';
+            reqFriendBtn.textContent = tx('已申请(1/1)');
             reqFriendBtn.disabled = true;
           } else if (fState === 'received') {
-            reqFriendBtn.textContent = '⭐ 同意互加';
+            reqFriendBtn.textContent = tx('⭐ 同意互加');
             reqFriendBtn.disabled = false;
           } else {
-            reqFriendBtn.textContent = '⭐ 加好友';
+            reqFriendBtn.textContent = tx('⭐ 加好友');
             reqFriendBtn.disabled = false;
           }
         }
@@ -6980,16 +6981,16 @@ function renderMenuVisitSnapshot(snap: VisitPublicSnapshot): void {
         const showIncoming = isAnon && fState === 'received' && !snap.demoMode;
         friendReqBar.classList.toggle('hidden', !showIncoming);
         if (showIncoming && friendReqText) {
-          friendReqText.textContent = `⭐ ${snap.room.incomingFriendReqNick || disp} 想和你互加好友`;
+          friendReqText.textContent = tx('⭐ {0} 想和你互加好友', snap.room.incomingFriendReqNick || disp);
         }
       }
       presetChatBox?.classList.toggle('hidden', freeUnlocked || snap.demoMode);
       bubbleRow?.classList.toggle('hidden', !freeUnlocked && !snap.demoMode);
       activeLabel.textContent = snap.demoMode
-        ? `🐾 ${disp}（本地试看 · 可拖窗/叠叠乐）`
+        ? tx('🐾 {0}（本地试看 · 可拖窗/叠叠乐）', disp)
         : isAnon
-          ? `🎲 ${disp}（匿名盲盒 · UID 隐藏）`
-          : `🐾 ${disp} (${snap.room.peer.uid}) 正在桌面串门`;
+          ? tx('🎲 {0}（匿名盲盒 · UID 隐藏）', disp)
+          : tx('🐾 {0} ({1}) 正在桌面串门', disp, snap.room.peer.uid);
     } else {
       activeBox.classList.add('hidden');
       peekActions.classList.add('hidden');
@@ -7100,7 +7101,7 @@ async function initMenuVisitDrawer(inTauri: boolean): Promise<void> {
       menuChatHistoryEnabled = next;
       renderMenuFriendChatPanel(false);
       showMenuVisitBanner(
-        next ? '💾 已开启本机留存（仅存本机，服务端不留存）' : '🫥 已开启阅后即焚（新消息不写入本机）',
+        next ? tx('💾 已开启本机留存（仅存本机，服务端不留存）') : tx('🫥 已开启阅后即焚（新消息不写入本机）'),
         'info',
         false,
       );
@@ -7115,7 +7116,7 @@ async function initMenuVisitDrawer(inTauri: boolean): Promise<void> {
       const clearBtn = document.getElementById('btn-vfcp-clear') as HTMLButtonElement | null;
       if (clearBtn) {
         clearBtn.classList.add('is-confirm');
-        clearBtn.textContent = '确认?';
+        clearBtn.textContent = tx('确认?');
       }
       if (menuChatClearConfirmTimer !== null) window.clearTimeout(menuChatClearConfirmTimer);
       menuChatClearConfirmTimer = window.setTimeout(() => {
@@ -7131,7 +7132,7 @@ async function initMenuVisitDrawer(inTauri: boolean): Promise<void> {
       delete menuChatPeerCounts[targetUid];
       renderMenuFriendChatPanel(false);
       if (lastMenuVisitSnap) renderMenuSavedFriendsList(lastMenuVisitSnap);
-      showMenuVisitBanner(`🗑️ 已清空与「${targetName}」的本机聊天记录`, 'info', false);
+      showMenuVisitBanner(tx('🗑️ 已清空与「{0}」的本机聊天记录', targetName), 'info', false);
     });
   });
 

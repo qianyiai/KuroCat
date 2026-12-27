@@ -14,6 +14,7 @@ import {
 } from './pianoArranger';
 import { resolvePianoLocale } from './pianoPieceI18n';
 import { pt } from './pianoUiI18n';
+import { tx } from '../sourceText';
 
 // =============================================================================
 // KuroCat Standalone Piano Score Importer & Exporter
@@ -379,14 +380,14 @@ export function parseKcScoreJson(
       parsed = JSON.parse(stripJsonCommentsAndTrailingCommas(jsonStr));
     } catch {
       const msg = strictErr instanceof Error ? strictErr.message : String(strictErr);
-      throw new Error(isZhLoc ? `JSON 格式解析失败：${msg}` : `Invalid JSON score: ${msg}`);
+      throw new Error(isZhLoc ? `JSON 格式解析失败：${msg}` : tx('Invalid JSON score: {0}', msg));
     }
   }
   if (!parsed || typeof parsed !== 'object') {
     throw new Error(
       isZhLoc
         ? '曲谱 JSON 必须是一个对象（支持 kurocat-piano-v2 的 bars 或 v1 的 steps）'
-        : 'Score JSON must be an object (kurocat-piano-v2 "bars" or v1 "steps")',
+        : tx('Score JSON must be an object (kurocat-piano-v2 "bars" or v1 "steps")'),
     );
   }
 
@@ -421,7 +422,7 @@ export function parseKcScoreJson(
     throw new Error(
       isZhLoc
         ? '曲谱缺少有效的 bars（v2 和弦旋律）或 steps（v1 音符）数组'
-        : 'Score is missing a valid "bars" (v2) or "steps" (v1) array',
+        : tx('Score is missing a valid "bars" (v2) or "steps" (v1) array'),
     );
   }
 
@@ -493,7 +494,7 @@ export function parseKcScoreJson(
     throw new Error(
       isZhLoc
         ? 'steps 中没有解析到有效音符（请检查 r / l 音名如 "E5"、"A3"）'
-        : 'No valid notes found in "steps" (check r / l pitches like "E5", "A3")',
+        : tx('No valid notes found in "steps" (check r / l pitches like "E5", "A3")'),
     );
   }
 
@@ -563,26 +564,26 @@ class BinaryCursor {
   }
 
   public readU8(): number {
-    if (this.pos >= this.bytes.length) throw new Error('MIDI 文件意外截断');
+    if (this.pos >= this.bytes.length) throw new Error(tx('MIDI 文件意外截断'));
     return this.bytes[this.pos++];
   }
 
   public readU16(): number {
-    if (this.pos + 2 > this.bytes.length) throw new Error('MIDI 文件意外截断');
+    if (this.pos + 2 > this.bytes.length) throw new Error(tx('MIDI 文件意外截断'));
     const v = this.view.getUint16(this.pos, false);
     this.pos += 2;
     return v;
   }
 
   public readU32(): number {
-    if (this.pos + 4 > this.bytes.length) throw new Error('MIDI 文件意外截断');
+    if (this.pos + 4 > this.bytes.length) throw new Error(tx('MIDI 文件意外截断'));
     const v = this.view.getUint32(this.pos, false);
     this.pos += 4;
     return v;
   }
 
   public readAscii(n: number): string {
-    if (this.pos + n > this.bytes.length) throw new Error('MIDI 文件头截断');
+    if (this.pos + n > this.bytes.length) throw new Error(tx('MIDI 文件头截断'));
     let s = '';
     for (let i = 0; i < n; i++) s += String.fromCharCode(this.bytes[this.pos + i]);
     this.pos += n;
@@ -608,7 +609,7 @@ export function parseStandardMidiFile(buf: ArrayBuffer, fileName = 'imported.mid
   const cur = new BinaryCursor(buf);
   const magic = cur.readAscii(4);
   if (magic !== 'MThd') {
-    throw new Error('不是标准的 MIDI (.mid) 文件（缺少 MThd 文件头）');
+    throw new Error(tx('不是标准的 MIDI (.mid) 文件（缺少 MThd 文件头）'));
   }
   const hdrLen = cur.readU32();
   const format = cur.readU16();
@@ -617,10 +618,10 @@ export function parseStandardMidiFile(buf: ArrayBuffer, fileName = 'imported.mid
   if (hdrLen > 6) cur.skip(hdrLen - 6);
 
   if (format !== 0 && format !== 1) {
-    throw new Error(`暂不支持的 MIDI 格式 Type ${format}（支持标准 Type 0 / Type 1）`);
+    throw new Error(tx('暂不支持的 MIDI 格式 Type {0}（支持标准 Type 0 / Type 1）', format));
   }
   if ((division & 0x8000) !== 0) {
-    throw new Error('暂不支持 SMPTE 时间码 MIDI（请使用常规节拍 MIDI）');
+    throw new Error(tx('暂不支持 SMPTE 时间码 MIDI（请使用常规节拍 MIDI）'));
   }
   const tpq = Math.max(1, division);
 
@@ -731,7 +732,7 @@ export function parseStandardMidiFile(buf: ArrayBuffer, fileName = 'imported.mid
   }
 
   if (!allNotes.length) {
-    throw new Error('该 MIDI 文件中未检测到钢琴音符（可能仅含打击乐或为空轨）');
+    throw new Error(tx('该 MIDI 文件中未检测到钢琴音符（可能仅含打击乐或为空轨）'));
   }
 
   // Sort chronologically and normalize start tick to 0

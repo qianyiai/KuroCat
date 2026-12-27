@@ -2837,10 +2837,12 @@ pub async fn open_visit_coop_window(
     peer_nick: Option<String>,
 ) -> Result<(), String> {
     let tab = if game == "cafe" { "cafe" } else { "fishing" };
-    let title = if tab == "cafe" {
-        "☕ KuroCat 双猫咖啡厅"
-    } else {
-        "🎣 KuroCat 双猫钓鱼"
+    let ko = crate::i18n::effective_locale(&crate::config::load_settings().language) == "ko-KR";
+    let title = match (tab, ko) {
+        ("cafe", true) => "☕ KuroCat 두 고양이 카페",
+        ("cafe", false) => "☕ KuroCat 双猫咖啡厅",
+        (_, true) => "🎣 KuroCat 두 고양이 낚시",
+        (_, false) => "🎣 KuroCat 双猫钓鱼",
     };
     let (win_w, win_h) = if tab == "cafe" {
         (560.0_f64, 650.0_f64)

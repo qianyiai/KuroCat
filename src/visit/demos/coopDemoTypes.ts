@@ -4,6 +4,7 @@ import type { CatSkinConfig } from '../../catSkins';
 import type { FishingCatchId } from '../../fishingTypes';
 import type { CustomCatParts2D } from '../../wardrobeTypes';
 import type { VisitCatAppearance } from '../visitTypes';
+import { tx } from '../../sourceText';
 
 export type CoopDemoTabId = 'social' | 'tail' | 'fishing' | 'cafe';
 
@@ -60,13 +61,13 @@ export interface DemoBreedOption {
 }
 
 export const DEMO_BREED_OPTIONS: readonly DemoBreedOption[] = [
-  { id: 'black', label: '🖤 小黑猫' },
-  { id: 'orange-tabby', label: '🍊 大橘猫' },
-  { id: 'white', label: '🤍 白团子' },
-  { id: 'tuxedo', label: '🎩 奶牛猫' },
-  { id: 'calico', label: '🌸 三花猫' },
-  { id: 'siamese', label: '☕ 暹罗猫' },
-  { id: 'ragdoll', label: '💎 布偶猫' },
+  { id: 'black', get label() { return tx('🖤 小黑猫'); } },
+  { id: 'orange-tabby', get label() { return tx('🍊 大橘猫'); } },
+  { id: 'white', get label() { return tx('🤍 白团子'); } },
+  { id: 'tuxedo', get label() { return tx('🎩 奶牛猫'); } },
+  { id: 'calico', get label() { return tx('🌸 三花猫'); } },
+  { id: 'siamese', get label() { return tx('☕ 暹罗猫'); } },
+  { id: 'ragdoll', get label() { return tx('💎 布偶猫'); } },
 ];
 
 export function resolveDemoCatSkin(breedId: string): CatSkinConfig {
