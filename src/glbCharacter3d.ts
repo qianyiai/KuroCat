@@ -77,6 +77,8 @@ export interface GlbHumanoidRig {
   viewerRightArm: ArmChainRig | null;
   /** Ordered secondary bone chains (tip `*End` helper bones excluded). */
   tailChains: THREE.Bone[][];
+  /** Animal ear root bones (`Ear_L`, `LeftEar`, ...). */
+  earBones: THREE.Bone[];
   ahogeChains: THREE.Bone[][];
   hairChains: THREE.Bone[][];
   skirtChains: THREE.Bone[][];
@@ -117,6 +119,7 @@ export interface ExpressionWeights {
   angry?: number;
   sad?: number;
   surprised?: number;
+  crossEyed?: number;
   mouthOpen?: number;
   mouthOh?: number;
   mouthEe?: number;
@@ -572,6 +575,8 @@ function buildArmChain(
   return { side, shoulder, upperArm, lowerArm, hand, upperLen, lowerLen, restSideSign };
 }
 
+const EAR_BONE_PATTERN = /^(?:ear[_.\s]?(?:l|r|left|right)|(?:l|r|left|right)[_.\s]?ear)$/i;
+
 /**
  * Inspects a loaded GLB scene to resolve humanoid bones, arm IK chains,
  * secondary spring chains (tail, ahoge, hair, skirt, ribbons), and morph meshes.
@@ -643,6 +648,7 @@ export function resolveGlbHumanoidRig(scene: THREE.Group): GlbHumanoidRig {
   }
 
   const tailChains = collectNumberedChains(allBones, /tail(?!_?[lr])|whale_tail/);
+  const earBones = allBones.filter((b) => EAR_BONE_PATTERN.test(b.name));
   const ahogeChains = collectNumberedChains(allBones, /ahoge/);
   const hairChains = collectNumberedChains(allBones, /hair/);
   const skirtChains = collectNumberedChains(allBones, /skirt/);
@@ -660,6 +666,7 @@ export function resolveGlbHumanoidRig(scene: THREE.Group): GlbHumanoidRig {
     viewerLeftArm,
     viewerRightArm,
     tailChains,
+    earBones,
     ahogeChains,
     hairChains,
     skirtChains,
@@ -897,6 +904,7 @@ type ChannelId =
   | 'surprisedEye'
   | 'surprisedBrow'
   | 'surprisedMouth'
+  | 'crossEyed'
   | 'mouthAa'
   | 'mouthOh'
   | 'mouthEe';
@@ -920,6 +928,7 @@ const MORPH_CHANNEL_PATTERNS: Record<ChannelId, { patterns: RegExp[]; scale?: nu
   surprisedEye: { patterns: [/^ea_surprised_eye$/i, /^surprised$/i, /^fcl_eye_surprised$/i] },
   surprisedBrow: { patterns: [/^ea_brow_surprised$/i, /^fcl_brw_surprised$/i], scale: 0.65 },
   surprisedMouth: { patterns: [/^ea_surprised_mouth$/i, /^fcl_mth_surprised$/i] },
+  crossEyed: { patterns: [/^ea_cross_eyed$/i, /^cross_?eyed?$/i] },
   mouthAa: { patterns: [/^ea_aa$/i, /^aa$/i, /^fcl_mth_a$/i, /^jawopen$/i] },
   mouthOh: { patterns: [/^ea_oh$/i, /^oh$/i, /^ea_ou$/i, /^ou$/i, /^fcl_mth_o$/i] },
   mouthEe: { patterns: [/^ea_ee$/i, /^ee$/i, /^ea_ih$/i, /^ih$/i, /^fcl_mth_e$/i] },
@@ -980,6 +989,7 @@ export class GlbExpressionDriver {
     const angry = clamp01(w.angry);
     const sad = clamp01(w.sad);
     const surprised = clamp01(w.surprised);
+    const crossEyed = clamp01(w.crossEyed);
     const mouthOpen = clamp01(w.mouthOpen);
     const mouthOh = clamp01(w.mouthOh);
     const mouthEe = clamp01(w.mouthEe);
@@ -1015,6 +1025,8 @@ export class GlbExpressionDriver {
     this.setChannel('surprisedEye', surprised * eyeGuard);
     this.setChannel('surprisedBrow', surprised);
     this.setChannel('surprisedMouth', surprised * mouthGuard);
+
+    this.setChannel('crossEyed', crossEyed * eyeGuard);
 
     this.setChannel('mouthAa', mouthOpen);
     this.setChannel('mouthOh', mouthOh);

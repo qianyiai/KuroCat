@@ -10,6 +10,7 @@ import {
   CharacterSpaceBoneRotator,
   createScopedAnimeLights,
   disposeGlbObject,
+  GlbExpressionDriver,
   loadGlbModel,
   TwoBoneIKSolver,
   type ArmChainRig,
@@ -743,6 +744,12 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
   private leftArmIkWeight = 0;
   private rightArmIkWeight = 0;
   private thinkAmt = 0;
+
+  // Mood reactions: morph-target expressions, tail thump and flattened ears
+  private expressionDriver: GlbExpressionDriver | null = null;
+  private moodAmt = 0;
+  private readonly tailLifts: { chain: THREE.Bone[]; dirX: number; dirZ: number }[] = [];
+  private readonly earSides: { bone: THREE.Bone; side: -1 | 1 }[] = [];
   private readonly leftTargetSmooth = new THREE.Vector3(-0.6, 0.25, 0.72);
   private readonly rightTargetSmooth = new THREE.Vector3(0.45, 0.25, 0.72);
 
@@ -817,8 +824,10 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
 
       if (rig.bones.head || rig.viewerLeftArm || rig.viewerRightArm) {
         this.humanoidRig = rig;
+        this.initMoodBones(rig);
         this.initProceduralBaseQuats(rig);
       }
+      this.initExpressions(rig, gltf.animations?.[0]);
 
       // Measure post-scale / post-yaw bounds in modelHolder local space (before parenting under root)
       scene.updateMatrixWorld(true);
@@ -888,7 +897,8 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
       this.mousePress > 0.02 ||
       this.leftArmIkWeight > 0.02 ||
       this.rightArmIkWeight > 0.02 ||
-      this.thinkAmt > 0.02
+      this.thinkAmt > 0.02 ||
+      this.moodAmt > 0.02
     );
   }
 
@@ -916,6 +926,59 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
     return clampNum(0.46 - localArmReach * 0.30, 0.06, 0.36);
   }
 
+  /** Morph targets the model already poses or animates itself are left untouched. */
+  private initExpressions(rig: GlbHumanoidRig, clip: THREE.AnimationClip | undefined): void {
+    if (clip?.tracks.some((track) => track.name.includes('morphTargetInfluences'))) return;
+    const meshes = rig.morphMeshes.filter((m) => m.morphTargetInfluences?.every((v) => v === 0));
+    if (meshes.length > 0) this.expressionDriver = new GlbExpressionDriver(meshes);
+  }
+
+  private initMoodBones(rig: GlbHumanoidRig): void {
+    const from = new THREE.Vector3();
+    const to = new THREE.Vector3();
+    for (const chain of rig.tailChains) {
+      if (chain.length < 2) continue;
+      chain[0].getWorldPosition(from);
+      chain[chain.length - 1].getWorldPosition(to);
+      to.sub(from).setY(0);
+      if (to.lengthSq() < 1e-6) to.set(0, 0, -1);
+      to.normalize();
+      this.tailLifts.push({ chain, dirX: to.x, dirZ: to.z });
+    }
+    rig.scene.getWorldPosition(from);
+    for (const bone of rig.earBones) {
+      this.earSides.push({ bone, side: bone.getWorldPosition(to).x >= from.x ? 1 : -1 });
+    }
+  }
+
+  private applyExpressions(state: Character3DFrameState): void {
+    const cross = clampNum(state.crossAmt, 0, 1);
+    const closed = clampNum(Math.max(state.blinkAmt, state.sleepAmt, state.privacyAmt), 0, 1);
+    const crossEyed = clampNum(state.crossEyeAmt ?? state.boopAmt, 0, 1);
+    const happy = clampNum(state.happyAmt, 0, 1) * (1 - cross) * (1 - crossEyed);
+    const surprised =
+      clampNum(Math.max(state.curiousAmt, state.scruffAmt * 0.55), 0, 1) * (1 - cross) * (1 - crossEyed);
+    this.moodAmt = Math.max(cross, closed, crossEyed, happy, surprised);
+    this.expressionDriver?.apply({ blink: closed, angry: cross, happy, surprised, crossEyed });
+  }
+
+  /** Grumpy mood: thump the tail like the built-in cat and flatten the ears outward. */
+  private applyMoodBones(rig: GlbHumanoidRig, state: Character3DFrameState): void {
+    const cross = clampNum(state.crossAmt, 0, 1);
+    if (cross <= 0.01) return;
+    const lift = cross * ((state.thumpLift ?? 0) * 1.25 - 0.3);
+    const lash = cross * (state.thumpLash ?? 0) * 0.3;
+    for (const { chain, dirX, dirZ } of this.tailLifts) {
+      const a = lift / chain.length;
+      for (const bone of chain) {
+        this.headRotator.apply(rig, this.modelHolder, bone, -dirZ * a, lash / chain.length, dirX * a, true);
+      }
+    }
+    for (const { bone, side } of this.earSides) {
+      this.headRotator.apply(rig, this.modelHolder, bone, -0.22 * cross, 0, -side * 0.5 * cross, true);
+    }
+  }
+
   private initProceduralBaseQuats(rig: GlbHumanoidRig): void {
     this.proceduralBaseQuats.clear();
     const bones: (THREE.Bone | undefined)[] = [
@@ -924,6 +987,8 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
       rig.viewerLeftArm?.lowerArm,
       rig.viewerRightArm?.upperArm,
       rig.viewerRightArm?.lowerArm,
+      ...this.tailLifts.flatMap((t) => t.chain),
+      ...this.earSides.map((e) => e.bone),
     ];
     for (const bone of bones) {
       if (!bone || this.proceduralBaseQuats.has(bone)) continue;
@@ -1098,6 +1163,8 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
         (0.065 + Math.sin(thinkPhase) * 0.02) * holderThinkTilt,
     );
 
+    this.applyExpressions(state);
+
     // Humanoid head gaze & 2-bone arm IK for real mouse grip + key pressing + thinking chin-lift
     if (this.humanoidRig) {
       this.root.updateMatrixWorld(true);
@@ -1113,6 +1180,8 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
         const rollZ = (0.11 + Math.sin(thinkPhase) * 0.032) * ta;
         this.headRotator.apply(this.humanoidRig, this.modelHolder, head, pitchX, yawY, rollZ, true);
       }
+
+      this.applyMoodBones(this.humanoidRig, state);
 
       const leftArm = this.humanoidRig.viewerLeftArm;
       const rightArm = this.humanoidRig.viewerRightArm;
@@ -1240,6 +1309,9 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
       this.mixer = null;
     }
     this.proceduralBaseQuats.clear();
+    this.expressionDriver = null;
+    this.tailLifts.length = 0;
+    this.earSides.length = 0;
     this.framingBounds = null;
     this.lights.dispose();
     if (this.loadedScene) {

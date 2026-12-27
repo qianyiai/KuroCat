@@ -53,6 +53,11 @@ export interface Character3DFrameState {
   boopAmt: number;
   chinAmt: number;
   dizzyAmt: number;
+  /** Nose-boop cross-eyed weight [0, 1]; fades out earlier than `boopAmt`. */
+  crossEyeAmt?: number;
+  /** Grumpy tail desk-thump: lift [0, 1] and sideways lash [-1, 1]. */
+  thumpLift?: number;
+  thumpLash?: number;
   scruffAmt: number;
   scruffSwing: number;
   peekEdge: 'none' | 'left' | 'right';

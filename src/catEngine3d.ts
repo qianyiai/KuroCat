@@ -12690,6 +12690,9 @@ export class KuroCatEngine3D {
       fs.boopAmt = this.boopAmt;
       fs.chinAmt = this.chinAmt;
       fs.dizzyAmt = dizzy;
+      fs.crossEyeAmt = this.boopCrossEye;
+      fs.thumpLift = this.thumpLift;
+      fs.thumpLash = this.thumpLash;
       fs.scruffAmt = scruff;
       fs.scruffSwing = this.scruffSwing;
       fs.peekEdge = this.peekEdge;
