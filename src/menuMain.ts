@@ -1,7 +1,7 @@
 import './style.css';
 import douyinFollowQrUrl from './assets/douyin-follow-qr.png';
 import { copyTextToClipboard } from './clipboardText';
-import { syncDeskOptions } from './deskOptions';
+import { syncDeskOptions, type MouseSide } from './deskOptions';
 import { invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
 import { CAT_PIANO_SKILL_ID } from './piano/catPianoSkillMeta';
@@ -165,6 +165,7 @@ interface AppSettings {
   trackpadEnabled?: boolean;
   whiteKeyboard?: boolean;
   keyboardOrientation: KeyboardOrientation;
+  mouseSide?: MouseSide;
   privacyPasswordGuard: boolean;
   hideFromCapture?: boolean;
   tailKeyMode: TailKeyMode;
@@ -366,6 +367,7 @@ let settings: AppSettings = {
   trackpadEnabled: false,
   whiteKeyboard: false,
   keyboardOrientation: 'cat',
+  mouseSide: 'left',
   privacyPasswordGuard: true,
   hideFromCapture: false,
   tailKeyMode: 'smart',
@@ -3529,7 +3531,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-emotion], [data-treatflavor], [data-fishrule], [data-fishreel], [data-fishplay], [data-breed], [data-rendermode], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-hoverfade], [data-hudmode], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-livechroma]',
+      '[data-action], [data-emotion], [data-treatflavor], [data-fishrule], [data-fishreel], [data-fishplay], [data-breed], [data-rendermode], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-hoverfade], [data-hudmode], [data-kblayout], [data-kborient], [data-mouse-side], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-livechroma]',
     );
     if (!target) return;
 
@@ -3670,6 +3672,12 @@ async function bootstrap(): Promise<void> {
             },
           });
         }
+        return;
+      }
+
+      const mouseSide = target.dataset.mouseSide;
+      if (mouseSide === 'left' || mouseSide === 'right') {
+        void applySettingsPatch({ mouseSide });
         return;
       }
 

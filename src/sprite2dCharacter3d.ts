@@ -267,7 +267,8 @@ export class Sprite2DCharacter3DAdapter implements Character3DAdapter {
 
     const leftActive =
       state.leftPawDown || state.leftPawMode === 'key' || state.leftPawMode === 'mouse' || now < this.leftKickUntil;
-    const rightActive = state.rightPawDown || state.rightPawMode === 'key' || now < this.rightKickUntil;
+    const rightActive =
+      state.rightPawDown || state.rightPawMode === 'key' || state.rightPawMode === 'mouse' || now < this.rightKickUntil;
 
     const rise = Math.min(1, dt * 34);
     const fall = Math.min(1, dt * 14);

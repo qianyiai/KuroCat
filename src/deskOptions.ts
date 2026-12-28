@@ -1,4 +1,7 @@
+export type MouseSide = 'left' | 'right';
+
 interface DeskOptions {
+  mouseSide?: MouseSide;
   keyboardLayout: string;
   whiteKeyboard?: boolean;
   trackpadEnabled?: boolean;
@@ -16,11 +19,14 @@ export function syncDeskOptions(settings: DeskOptions, mac: boolean, unavailable
   document.querySelectorAll('[data-pad-error]').forEach((el) => {
     el.classList.toggle('hidden', !mac || !trackpad || !unavailable);
   });
-  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-finish], [data-pointer]')) {
+  const mouseSide = settings.mouseSide === 'right' ? 'right' : 'left';
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-finish], [data-pointer], [data-mouse-side]')) {
     const active =
       button.dataset.finish !== undefined
         ? button.dataset.finish === (white ? 'white' : 'black')
-        : button.dataset.pointer === (trackpad ? 'trackpad' : 'mouse');
+        : button.dataset.pointer !== undefined
+          ? button.dataset.pointer === (trackpad ? 'trackpad' : 'mouse')
+          : button.dataset.mouseSide === mouseSide;
     button.classList.toggle('active', active);
     button.setAttribute('aria-pressed', String(active));
   }

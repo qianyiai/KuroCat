@@ -1,3 +1,4 @@
+import type { MouseSide } from './deskOptions';
 import * as THREE from 'three';
 import {
   isNonCatBreedId,
@@ -1739,6 +1740,8 @@ function createNoopDesk3D(): KeyboardAndMouse3D {
     },
     setTrackpad(): void {},
     setContacts(): void {},
+    mouseSign: -1,
+    boardHomeX: 0.24,
     rebuildBoard(): void {},
     getLayoutId(): KeyboardLayoutId {
       return '65';
@@ -1774,6 +1777,9 @@ function createNoopDesk3D(): KeyboardAndMouse3D {
     },
     setMouseNormalized(): void {},
     pulseScrollWheel(): void {},
+    mouseRestWorld(): THREE.Vector3 {
+      return this.mouseTopWorld();
+    },
     mouseTopWorld(out = new THREE.Vector3()): THREE.Vector3 {
       return out.set(-0.9, 0.12, 1.08);
     },
@@ -5688,7 +5694,7 @@ export class KuroCatEngine3D {
     }
     this.desk.deskGroup.scale.setScalar(1);
     this.desk.deskGroup.position.set(0, 0, 0);
-    this.desk.boardGroup.position.set(0.24, 0.015, 1.08);
+    this.desk.boardGroup.position.set(this.desk.boardHomeX, 0.015, 1.08);
     this.syncDeskFloorShadows();
     const plazaReady = Boolean(this.plazaCustomAdapter && this.plazaCustomAdapter.isReady?.() !== false);
     this.setSeatedCatVisible(!plazaReady);
@@ -7028,12 +7034,64 @@ export class KuroCatEngine3D {
     }
   }
 
-  public setKeyboardConfig(layout: KeyboardLayoutId, orient: KeyboardOrientation, white = false): void {
-    this.desk.rebuildBoard(layout, orient, white);
+  public setKeyboardConfig(
+    layout: KeyboardLayoutId,
+    orient: KeyboardOrientation,
+    white = false,
+    mouseSide: MouseSide = 'left',
+  ): void {
+    const layoutChanged = this.desk.getLayoutId() !== layout;
+    const changed = layoutChanged || this.desk.getOrientation() !== orient ||
+      this.desk.mouseSign !== (mouseSide === 'right' ? 1 : -1);
+    this.desk.rebuildBoard(layout, orient, white, mouseSide);
     this.syncDeskFloorShadows();
-    this.paws.L.keyId = null;
-    this.paws.R.keyId = null;
-    this.tailTap.keyId = null;
+    if (!changed) return;
+
+    // Rebind held keys without another typing impulse, popup, or key-down event.
+    const paws = [this.paws.L, this.paws.R];
+    const held = layoutChanged ? [] : paws
+      .filter((p) => p.down && p.keyId)
+      .sort((a, b) => a.t0 - b.t0)
+      .map((p) => p.keyId!);
+    for (const paw of paws) {
+      paw.keyId = null;
+      paw.down = false;
+    }
+    for (const id of held) {
+      const key = this.desk.getKeyById(id);
+      if (!key) continue;
+      const paw = this.typingPawForKey(key.x);
+      paw.keyId = id;
+      paw.down = true;
+      paw.from.copy(paw.pos);
+    }
+    if (layoutChanged) {
+      // Invalidate queued tail releases only when key mappings change.
+      this.tailTap = { ...this.tailTap, keyId: null, down: false, reach: 0, landAt: -100 };
+    }
+    this.clearKeyPopups();
+    this.lastCamKey = '';
+    this.wakeRendering();
+  }
+
+  private typingPawForKey(x: number): PawTrack3D {
+    // Naiwa centers the letter keys on the body. A numpad moves the board's
+    // geometric center a long way from the gap between the two hands.
+    // Shift paw L/R split center cleanly in co-type mode so both paws alternate naturally on the cat's assigned half!
+    let splitX = (this.desk.mouseSign > 0 ? -0.05 : 0.05) + (this.coTypeShiftCurr || 0) - (this.coTypeBoardOffsetX || 0);
+    if (this.currentSkin?.id === 'naiwa') {
+      const f = this.desk.getKeyById('f');
+      const j = this.desk.getKeyById('j');
+      if (f && j) splitX = (f.x + j.x) * 0.5;
+      // Let the mouse hand take its own keys immediately after a move.
+      // Maintain a real drag until the button is released.
+      const onMouseSide = this.desk.mouseSign < 0 ? x < splitX : x >= splitX;
+      if (onMouseSide && !this.leftMouseDown && !this.rightMouseDown) this.lastMouse = -100;
+    }
+    const mousingNow = this.isMousing();
+    const isLeftSideScreen = x < splitX;
+    const useLeft = mousingNow ? this.desk.mouseSign > 0 : isLeftSideScreen;
+    return useLeft ? this.paws.L : this.paws.R;
   }
 
   public setTrackpad(enabled: boolean): void {
@@ -7054,7 +7112,7 @@ export class KuroCatEngine3D {
     if (points.length) {
       this.wake('abrupt');
       this.lastMouse = this.elapsed;
-      this.paws.L.lastActive = this.elapsed;
+      this.mousePaw.lastActive = this.elapsed;
     }
     this.wakeRendering();
   }
@@ -7161,11 +7219,7 @@ export class KuroCatEngine3D {
       this.tailYowlAmt = 0;
       this.tailYowlWidth = 1;
       this.resetScruffShakeDetector();
-      for (const popup of this.popups) {
-        this.scene.remove(popup.sprite);
-        popup.sprite.material.dispose();
-      }
-      this.popups.length = 0;
+      this.clearKeyPopups();
     }
     this.wakeRendering();
   }
@@ -7258,8 +7312,9 @@ export class KuroCatEngine3D {
     this.isCross = false;
     const targetId = this.desk.getKeyById('enter') ? 'enter' : 'space';
     this.triggerTailKey(targetId, targetId === 'enter' ? 'Enter' : 'Space');
+    const tap = this.tailTap;
     window.setTimeout(() => {
-      if (this.tailTap.keyId === targetId) this.tailTap.down = false;
+      if (tap.keyId === targetId) tap.down = false;
     }, 180);
   }
 
@@ -8122,7 +8177,7 @@ export class KuroCatEngine3D {
     const k = this.desk.resolveKey(vk);
     if (!k) return;
     if (fromDirectClick && !repeat) {
-      // User clicked a key directly on KuroCat's desktop keyboard: free the left paw from the mouse
+      // User clicked a key directly on KuroCat's desktop keyboard: free the mouse paw
       // so both paws and tail animate naturally just like real typing.
       this.lastMouse = -100;
       this.leftMouseDown = false;
@@ -8158,22 +8213,7 @@ export class KuroCatEngine3D {
       return;
     }
 
-    // Naiwa centers the letter keys on the body. A numpad moves the board's
-    // geometric center a long way from the gap between the two hands.
-    // Shift paw L/R split center cleanly in co-type mode so both paws alternate naturally on the cat's assigned half!
-    let splitX = 0.05 + (this.coTypeShiftCurr || 0) - (this.coTypeBoardOffsetX || 0);
-    if (this.currentSkin?.id === 'naiwa') {
-      const f = this.desk.getKeyById('f');
-      const j = this.desk.getKeyById('j');
-      if (f && j) splitX = (f.x + j.x) * 0.5;
-      // Let the mouse hand take its own keys immediately after a move.
-      // Maintain a real drag until the button is released.
-      if (k.x < splitX && !this.leftMouseDown && !this.rightMouseDown) this.lastMouse = -100;
-    }
-    const mousingNow = this.isMousing();
-    const isLeftSideScreen = k.x < splitX;
-    const pawKey: 'L' | 'R' = mousingNow ? 'R' : isLeftSideScreen ? 'L' : 'R';
-    const paw = this.paws[pawKey];
+    const paw = this.typingPawForKey(k.x);
     paw.from.copy(paw.pos);
     paw.keyId = k.spec.id;
     paw.t0 = this.elapsed;
@@ -8239,7 +8279,7 @@ export class KuroCatEngine3D {
     this.wakeRendering();
   }
 
-  /** Moves the visible 3D mouse without engaging this cat's left paw (used when the partner cat sits on the mouse side). */
+  /** Moves the visible 3D mouse without engaging this cat's mouse paw (used when the partner cat sits on the mouse side). */
   public setDeskMouseMoveOnly(nx: number, ny: number): void {
     if (this.externalRenderHook) return;
     this.desk.setMouseNormalized(clamp(nx, 0, 1), clamp(ny, 0, 1));
@@ -8303,7 +8343,7 @@ export class KuroCatEngine3D {
 
     this.desk.setMouseNormalized(clamp(nx, 0, 1), clamp(ny, 0, 1));
     this.lastMouse = this.elapsed;
-    this.paws.L.lastActive = this.elapsed;
+    this.mousePaw.lastActive = this.elapsed;
   }
 
   private resetPetRub(): void {
@@ -8421,7 +8461,7 @@ export class KuroCatEngine3D {
     if (this.desk.pad.enabled) this.desk.pad.press(point);
     this.wake('abrupt');
     this.lastMouse = this.elapsed;
-    this.paws.L.lastActive = this.elapsed;
+    this.mousePaw.lastActive = this.elapsed;
     if (btn === 'left') this.leftMouseDown = true;
     if (btn === 'right') this.rightMouseDown = true;
     if (btn === 'middle') this.desk.pulseScrollWheel();
@@ -8440,7 +8480,7 @@ export class KuroCatEngine3D {
     if (this.externalRenderHook) return;
     this.wake('abrupt');
     this.lastMouse = this.elapsed;
-    this.paws.L.lastActive = this.elapsed;
+    this.mousePaw.lastActive = this.elapsed;
     this.desk.pulseScrollWheel(delta);
   }
 
@@ -8479,7 +8519,7 @@ export class KuroCatEngine3D {
       this.desk.setMouseNormalized(clamp(nx, 0, 1), clamp(ny, 0, 1));
       if (this.elapsed - this.lastKey > 0.45) {
         this.lastMouse = this.elapsed;
-        this.paws.L.lastActive = this.elapsed;
+        this.mousePaw.lastActive = this.elapsed;
       }
     }
 
@@ -8692,11 +8732,7 @@ export class KuroCatEngine3D {
       this.sShift.v = 0;
       this.sHunch.x = 0;
       this.sHunch.v = 0;
-      for (const popup of this.popups) {
-        this.scene.remove(popup.sprite);
-        popup.sprite.material.dispose();
-      }
-      this.popups.length = 0;
+      this.clearKeyPopups();
       this.resetPetRub();
       this.wake('gentle');
       this.wakeRendering();
@@ -9920,6 +9956,10 @@ export class KuroCatEngine3D {
     }
   }
 
+  private get mousePaw(): PawTrack3D {
+    return this.desk.mouseSign > 0 ? this.paws.R : this.paws.L;
+  }
+
   private isMousing(): boolean {
     return (
       !this.privacyMode &&
@@ -9950,9 +9990,18 @@ export class KuroCatEngine3D {
     if (this.showKeyBubbles) {
       this.spawnKeyPopup(keyId, bubbleLabel, 1);
     }
+    const tap = this.tailTap;
     window.setTimeout(() => {
-      if (!this.tailTap.down) this.desk.setKeyDown(keyId, false);
+      if (tap === this.tailTap && !tap.down) this.desk.setKeyDown(keyId, false);
     }, 170);
+  }
+
+  private clearKeyPopups(): void {
+    for (const popup of this.popups) {
+      this.scene.remove(popup.sprite);
+      popup.sprite.material.dispose();
+    }
+    this.popups.length = 0;
   }
 
   private spawnKeyPopup(keyId: string, label: string, side: -1 | 1): void {
@@ -10065,7 +10114,8 @@ export class KuroCatEngine3D {
       if (fb) {
         const rootScale = 0.90;
         const worldLeft = this.homePos.x - 0.11 - fb.leftExtent * rootScale;
-        const worldRight = this.homePos.x + fb.rightExtent * rootScale;
+        const rightMargin = this.desk.mouseSign > 0 ? 0.11 + (fb.rightMouseShift ?? 0) * rootScale : 0;
+        const worldRight = this.homePos.x + fb.rightExtent * rootScale + rightMargin;
         const maxAnchorSpan = Math.max(this.camAnchor.x - worldLeft, worldRight - this.camAnchor.x);
         // Character plane sits slightly behind camAnchor.z (z ≈ -0.02 vs +0.36), giving ~4% natural perspective relief
         customReqHalfW = clamp(maxAnchorSpan * 0.96 + 0.03, 0, 3.4);
@@ -10096,7 +10146,7 @@ export class KuroCatEngine3D {
         this.camAnchor.z + Math.cos(effAz) * Math.cos(el) * dist,
       );
       this.camera.lookAt(this.camAnchor);
-      // Extend the image on the left for the Magic Trackpad (and optional horizontal aprons) without moving the viewpoint.
+      // Extend the image on the device side for the Magic Trackpad (and optional horizontal aprons) without moving the viewpoint.
       // Preserve desktopStage's extended right-hand frustum whenever a handover stage is open.
       if (!this.stageViewActive) {
         const hasApron =
@@ -10106,7 +10156,7 @@ export class KuroCatEngine3D {
         if (padVisible) {
           const aspect = this.camera.aspect;
           const margin = 0.20 / deskReqHalfW;
-          const baseX0 = -aspect * margin;
+          const baseX0 = this.desk.mouseSign > 0 ? 0 : -aspect * margin;
           const baseW0 = aspect * (1 + margin);
           if (hasApron) {
             const pxScale = baseW0 / this.apronBaseW;
@@ -10764,6 +10814,7 @@ export class KuroCatEngine3D {
 
     // 3) Keyboard & cordless mouse / drawing tablet update (smoothly slides away & hides in Edge Peek Mode!)
     const mousing = this.isMousing();
+    const mouseSign = this.desk.mouseSign;
     const deskHopY = this.sDeskHop.step(0, dt);
     if (this.privacyClose > 0.01 || this.privacyMode) {
       this.desk.syncPrivacyLabel(this.currentSkin?.id === 'dafeiyu');
@@ -10787,7 +10838,7 @@ export class KuroCatEngine3D {
       this.desk.deskGroup.updateMatrixWorld(true);
     } else if (!isNaiwaStanding) {
       if (this.desk.deskGroup.scale.x !== 1) this.desk.deskGroup.scale.setScalar(1);
-      const targetBoardX = 0.24 + this.coTypeBoardOffsetX;
+      const targetBoardX = this.desk.boardHomeX + this.coTypeBoardOffsetX;
       if (
         Math.abs(this.desk.boardGroup.position.x - targetBoardX) > 1e-4 ||
         this.desk.boardGroup.position.y !== 0.015 ||
@@ -10803,7 +10854,7 @@ export class KuroCatEngine3D {
     this.catShadow.visible = !isNaiwaStanding && this.chromaKeyBg === null && peek < 0.35;
 
     // 3.5) Cozy vintage 3D pull-chain night lamp in front of the mouse + adorable paw-pull choreography!
-    this.nightLamp.setDeskLayout(layoutId);
+    this.nightLamp.setDeskLayout(layoutId, mouseSign);
     const lampSuppressed = this.isNightLampSuppressedNow() || this.deskPeripheralsHidden;
 
     let lampLookWeight = 0;
@@ -10821,7 +10872,7 @@ export class KuroCatEngine3D {
     } else if (this.lampPullMode === 'on') {
       this.lampPullElapsed += dt;
       const e = this.lampPullElapsed;
-      // 0.00-0.22s: lamp rises unlit & cat turns head; 0.18-0.52s: left paw reaches brass acorn;
+      // 0.00-0.22s: lamp rises unlit & cat turns head; 0.18-0.52s: mouse paw reaches brass acorn;
       // 0.52-0.78s: gentle downward tug; 0.75s: crisp brass click + filament ignition!;
       // 0.78-1.36s: chain pendulum rebound + cozy warm squint + paw returns smoothly.
       lampLookWeight = smoothstep(0.0, 0.18, e) * (1 - smoothstep(1.12, 1.38, e));
@@ -10958,11 +11009,11 @@ export class KuroCatEngine3D {
     if (scruff > 0.08) targetShift = -this.scruffSwing * 0.19 * scruff;
     else if (peekWanted) targetShift = 0;
     else if (gamepadHolding) targetShift = clamp(this.gpStickX * 0.15, -0.18, 0.18);
-    else if (lampLookWeight > 0.05) targetShift = -0.22 * lampLookWeight;
-    else if (mousing) targetShift = -0.30;
+    else if (lampLookWeight > 0.05) targetShift = mouseSign * 0.22 * lampLookWeight;
+    else if (mousing) targetShift = mouseSign * 0.30;
     else if (striking && striking.keyId) {
       const kt = this.desk.keyTopWorld(striking.keyId, this.tmpV1);
-      targetShift = clamp((kt.x - 0.14) * 0.15, -0.22, 0.22) * typingMotionAtten;
+      targetShift = clamp((kt.x + mouseSign * 0.14) * 0.15, -0.22, 0.22) * typingMotionAtten;
     } else if (this.tailTap.reach > 0.1) {
       targetShift = 0.08 * this.tailTap.reach * typingMotionAtten;
     } else if (this.kneadAmt > 0.05) {
@@ -11014,8 +11065,8 @@ export class KuroCatEngine3D {
     // Lift gently within top frustum headroom & true scruff-pivoted pendulum-swing when scruffed,
     // lean subtly & scoot slightly toward mouse while mousing (keeps posture upright while cutting arm stretch!), OR dock flush when peeking!
     const scruffRotZ = clamp(scruff * this.scruffSwing * 0.21, -0.38, 0.38);
-    const mouseTiltZ = 0.022 * mouseLean;
-    const mouseScootX = -0.11 * mouseLean;
+    const mouseTiltZ = -mouseSign * 0.022 * mouseLean;
+    const mouseScootX = mouseSign * 0.11 * mouseLean;
     this.coTypeShiftCurr = this.sCoTypeShift.step(this.coTypeCatShiftX * (1 - chinRest) * peekCalm, dt);
     const baseRotZ = clamp(scruffRotZ + mouseTiltZ + twPose.rootRoll * twW, -0.45, 0.45);
     const baseRootX =
@@ -11196,11 +11247,11 @@ export class KuroCatEngine3D {
       targetPitch = -0.10;
       targetRoll = Math.sin(this.rub) * 0.14;
     } else if (lampLookWeight > 0.04) {
-      // Lean & glance down-left toward the vintage desk lamp in front of the mouse while pulling the chain!
-      targetYaw = -0.28 * lampLookWeight;
+      // Lean & glance toward the vintage desk lamp in front of the mouse while pulling the chain!
+      targetYaw = mouseSign * 0.28 * lampLookWeight;
       targetPitch = 0.06 + lampPullDown * 0.65 - (lampCozySquint ? 0.08 : 0);
-      targetRoll = 0.08 * lampLookWeight;
-      targetGazeX = -0.82 * lampLookWeight;
+      targetRoll = -mouseSign * 0.08 * lampLookWeight;
+      targetGazeX = mouseSign * 0.82 * lampLookWeight;
       targetGazeY = (lampCozySquint ? -0.12 : -0.34 - lampPullDown * 1.2) * lampLookWeight;
     } else if (gamepadHolding && (this.gpInputLive || t - this.lastGamepadInput < 2.2)) {
       targetYaw = clamp(this.gpStickX * 0.16, -0.20, 0.20);
@@ -11216,7 +11267,7 @@ export class KuroCatEngine3D {
       targetGazeY = gy;
     } else if (striking && striking.keyId) {
       const kt = this.desk.keyTopWorld(striking.keyId, this.tmpV1);
-      const bias = clamp((kt.x - 0.12) * 0.42, -1, 1);
+      const bias = clamp((kt.x + mouseSign * 0.12) * 0.42, -1, 1);
       targetYaw = bias * 0.18 * typingMotionAtten;
       targetPitch = 0.04;
       targetRoll = bias * 0.07 * typingMotionAtten;
@@ -11952,7 +12003,7 @@ export class KuroCatEngine3D {
         twW > 0.05 &&
         twPose.pawActive;
       const activeForMouse =
-        !activeForPrivacy && !activeForTreat && !activeForTeaserWand && !gamepadHolding && isLeft && mousing && scruff < 0.12 && peek < 0.25;
+        !activeForPrivacy && !activeForTreat && !activeForTeaserWand && !gamepadHolding && paw.side === mouseSign && mousing && scruff < 0.12 && peek < 0.25;
       const activeForKey =
         !activeForPrivacy &&
         !activeForTreat &&
@@ -12030,7 +12081,7 @@ export class KuroCatEngine3D {
         !activeForKnit &&
         this.thinkAmt > 0.08;
       const activeForLampPull =
-        isLeft &&
+        paw.side === mouseSign &&
         lampPawWeight > 0.05 &&
         !activeForPrivacy &&
         !activeForTreat &&
@@ -12232,7 +12283,7 @@ export class KuroCatEngine3D {
       }
 
       if (activeForWave) {
-        // Friendly right-paw wave right beside the cheek (away from the left-side lamp!)
+        // Friendly right-paw wave right beside the cheek
         const w = Math.sin(this.wavePhase);
         this.tmpV1
           .set(0.54 + w * 0.14, 0.02 + Math.cos(this.wavePhase) * 0.06, 0.36)
@@ -12329,10 +12380,10 @@ export class KuroCatEngine3D {
       }
 
       if (activeForLampPull) {
-        // Left paw reaches forward-left over the mouse to grasp and gently tug the vintage brass pull-chain finial!
+        // Mouse paw reaches over the mouse to grasp and gently tug the vintage brass pull-chain finial!
         const approachOffset = (1 - lampPawWeight) * 0.12;
         this.tmpV1.set(
-          this.tmpLampHandle.x + 0.03 + approachOffset,
+          this.tmpLampHandle.x - mouseSign * (0.03 + approachOffset),
           this.tmpLampHandle.y + (1 - lampPawWeight) * 0.06,
           this.tmpLampHandle.z - 0.03 - approachOffset * 0.4,
         );
@@ -12377,7 +12428,7 @@ export class KuroCatEngine3D {
     for (const arm of this.arms) {
       const pawTrack = arm.s < 0 ? this.paws.L : this.paws.R;
       const tuck = pawTrack.tuckWeight;
-      const onMouse = arm.s < 0 && mousing;
+      const onMouse = arm.s === mouseSign && mousing;
       arm.mouseBlend += ((onMouse ? 1 : 0) - arm.mouseBlend) * approach(14, dt);
       const mb = arm.mouseBlend;
 
@@ -12639,8 +12690,11 @@ export class KuroCatEngine3D {
       fs.rightPawWorld.copy(this.paws.R.pos);
       const lKeyAct = Boolean(this.paws.L.keyId && (this.paws.L.down || t - this.paws.L.t0 < 0.52));
       const rKeyAct = Boolean(this.paws.R.keyId && (this.paws.R.down || t - this.paws.R.t0 < 0.52));
-      fs.leftPawActive = lKeyAct || mousing || gamepadHolding;
-      fs.rightPawActive = rKeyAct || gamepadHolding;
+      const mouseLeft = mousing && mouseSign < 0;
+      const mouseRight = mousing && mouseSign > 0;
+      fs.mouseSide = mouseSign > 0 ? 'right' : 'left';
+      fs.leftPawActive = lKeyAct || mouseLeft || gamepadHolding;
+      fs.rightPawActive = rKeyAct || mouseRight || gamepadHolding;
       fs.leftPawDown = this.paws.L.down;
       fs.rightPawDown = this.paws.R.down;
       const customKnitting =
@@ -12656,7 +12710,7 @@ export class KuroCatEngine3D {
           ? 'privacy'
           : gamepadHolding
             ? 'gamepad'
-            : mousing
+            : mouseLeft
               ? 'mouse'
               : lKeyAct
                 ? 'key'
@@ -12668,11 +12722,13 @@ export class KuroCatEngine3D {
           ? 'privacy'
           : gamepadHolding
             ? 'gamepad'
-            : rKeyAct
-              ? 'key'
-              : customKnitting
-                ? 'knit'
-                : 'rest';
+            : mouseRight
+              ? 'mouse'
+              : rKeyAct
+                ? 'key'
+                : customKnitting
+                  ? 'knit'
+                  : 'rest';
 
       fs.tailTargetWorld.copy(this.tailTap.tip);
       fs.tailActive = tailActive;

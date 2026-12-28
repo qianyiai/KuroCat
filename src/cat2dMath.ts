@@ -106,6 +106,6 @@ export interface Sprite2DPawOffsetParams {
 export function computeSprite2DPawOffsetX(params: Sprite2DPawOffsetParams): number {
   const { pawX, pawMode, catCenterX, side } = params;
   const anchorX = side === 'left' ? catCenterX - 24 : catCenterX + 24;
-  const effectiveX = side === 'left' && pawMode === 'mouse' ? catCenterX - 19 : pawX;
+  const effectiveX = pawMode === 'mouse' ? catCenterX + (side === 'left' ? -19 : 19) : pawX;
   return Math.max(-22, Math.min(22, (effectiveX - anchorX) * 0.14));
 }

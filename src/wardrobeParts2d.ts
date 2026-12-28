@@ -2245,11 +2245,12 @@ export function drawCustomParts2D(
       if (!armImg || !paw) return;
       const sign = partId === 'leftArm' ? -1 : 1;
 
-      // 6a) Seated idle vertical front leg OR planted diagonal supporting right leg while left paw holds mouse!
+      // 6a) Seated idle vertical front leg OR planted diagonal supporting leg while the other paw holds the mouse.
       if (paw.idleWeight > 0.05) {
-        if (paw.side === 'right' && raw.leftPaw?.mode === 'mouse' && typeof raw.getLiveShoulder === 'function') {
+        const other = paw.side === 'right' ? raw.leftPaw : raw.rightPaw;
+        if (other?.mode === 'mouse' && typeof raw.getLiveShoulder === 'function') {
           const sh = raw.getLiveShoulder(paw, breath);
-          drawExactPlumpCustomArm(partId, armImg, sh.x, sh.y + 4, basePt.x + 30, basePt.y - 2, 0, true, paw.idleWeight);
+          drawExactPlumpCustomArm(partId, armImg, sh.x, sh.y + 4, basePt.x + sign * 30, basePt.y - 2, 0, true, paw.idleWeight);
         } else {
           // 1:1 exact seated front leg silhouette from engine/catEngine.ts:7948-8003 & 9605-9626
           const topSp = raw.spinePoint(0.66, breath);

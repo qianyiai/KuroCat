@@ -15,7 +15,7 @@ import {
   type ArmChainRig,
   type GlbHumanoidRig,
 } from './glbCharacter3d';
-import { getKeyboardLayout, type KeyboardLayoutId } from './keyboardLayout';
+import type { KeyboardLayoutId } from './keyboardLayout';
 import {
   KeyboardAndMouse3D,
   Spring1D,
@@ -129,6 +129,7 @@ class DeskDigits {
   readonly toes: Toe[];
   readonly gripMidpoint = new THREE.Vector3();
   readonly gripSpan = new THREE.Vector3();
+  private readonly middleOnLeftButton: boolean;
   readonly clickTarget = new THREE.Vector3();
   active: Toe | null = null;
   private key = '';
@@ -162,7 +163,11 @@ class DeskDigits {
     const middle = pressed(this.toes[1]);
     const outer = pressed(this.toes[2]);
     this.gripMidpoint.lerpVectors(middle, outer, 0.5);
+    // The classic shell's left switch is at +X. Keep the grip span pointing
+    // toward it on either hand so changing arms never rolls the wrist by π.
     this.gripSpan.subVectors(middle, outer);
+    this.middleOnLeftButton = this.gripSpan.x >= 0;
+    if (!this.middleOnLeftButton) this.gripSpan.negate();
   }
 
   reset(): void {
@@ -194,7 +199,7 @@ class DeskDigits {
 
   mouse(button: 'left' | 'right' | null, dt: number, onShell = true): void {
     this.key = '';
-    this.active = button ? this.toes[button === 'left' ? 1 : 2] : null;
+    this.active = button ? this.toes[(button === 'left') === this.middleOnLeftButton ? 1 : 2] : null;
     for (const toe of this.toes) {
       const press = toe === this.active;
       const steady = toe.name === 'Inner';
@@ -661,6 +666,7 @@ class DeskArm {
     fastTrack = false,
     cradle = 0,
     peekAmt = 0,
+    mouseSide: Side = -1,
   ): void {
     const { chain, host } = this;
     const snapTrack = fastTrack || peekAmt > 0.02;
@@ -702,7 +708,7 @@ class DeskArm {
     if (firstFrame || laugh > 0.05 || snapTrack) {
       this.crossingDesk = false;
       this.transferForward = 0;
-    } else if (this.side < 0 && this.wasOnKeyboard !== onKeyboard) {
+    } else if (this.side === mouseSide && this.wasOnKeyboard !== onKeyboard) {
       // Continue from visible wrist if user changes direction mid-reach
       this.spring.x.z += this.transferForward;
       this.transferForward = 0;
@@ -830,10 +836,10 @@ class DeskArm {
         firstFrame || clearanceGoal >= this.flankClearance
           ? clearanceGoal
           : THREE.MathUtils.damp(this.flankClearance, clearanceGoal, 9, dt);
-      const seatedPalm = this.side > 0 ? this.keyboardWeight * (1 - laugh) * (1 - peekAmt) : 0;
+      const seatedPalm = this.side !== mouseSide ? this.keyboardWeight * (1 - laugh) * (1 - peekAmt) : 0;
       this.offset
         .set(
-          this.side * 0.036 * this.flankClearance + 0.008 * seatedPalm,
+          this.side * 0.036 * this.flankClearance + this.side * 0.008 * seatedPalm,
           0,
           0.028 * this.flankClearance + 0.006 * seatedPalm,
         )
@@ -858,7 +864,7 @@ class DeskArm {
     // Keep the mouse elbow outside the wrist, then let it settle down as
     // the torso scoots over. Let the other elbow open gradually on a reach.
     const mouseSwivel = 54 + 16 * THREE.MathUtils.smoothstep(-inward, 0.025, 0.16);
-    const restSwivel = fastTrack ? (this.side < 0 ? 56 : 55) : (this.side < 0 ? mouseSwivel : 62);
+    const restSwivel = fastTrack ? (this.side < 0 ? 56 : 55) : (this.side === mouseSide ? mouseSwivel : 62);
     const inboardKey = THREE.MathUtils.smoothstep(inward, 0.055, 0.18) * this.keyboardWeight;
     const reachSwivel = 65 + 16 * across + 8 * nearCenter;
     const deskSwivel = THREE.MathUtils.lerp(restSwivel, reachSwivel, inboardKey);
@@ -2529,6 +2535,7 @@ export class NaiwaDeskGlbDevOverlay {
   // Recalibrate when switching layouts or flipping the letter rows.
   private calibratedLayout: KeyboardLayoutId | null = null;
   private calibratedFacingCat = true;
+  private calibratedMouseSign: Side = -1;
   private readonly deskScale = 0.54;
   private deskY = 0.56;
   private boardOffsetX = 0;
@@ -2760,7 +2767,7 @@ export class NaiwaDeskGlbDevOverlay {
         this.modelHost.updateMatrixWorld(true);
       }
       this.calibratedLayout = null;
-      this.host.desk.boardGroup.position.set(0.24, 0.015, 1.08);
+      this.host.desk.boardGroup.position.set(this.host.desk.boardHomeX, 0.015, 1.08);
     } else if (!this.rig && !this.loading && !this.failed && !this.disposed) {
       this.startLoading();
     }
@@ -2787,10 +2794,10 @@ export class NaiwaDeskGlbDevOverlay {
       if (this.palmStanceActive && !this.stanceRelease) this.stanceRelease = 1;
     }
     this.bobSpring.kick(-0.56);
+    if (side === this.host.desk.mouseSign) this.bothHandsOnKeys = true;
     if (side < 0) {
       this.leftTapStart = this.lastElapsed;
       this.leftLandedAt = -1;
-      this.bothHandsOnKeys = true;
     } else {
       this.rightTapStart = this.lastElapsed;
       this.rightLandedAt = -1;
@@ -3110,52 +3117,46 @@ export class NaiwaDeskGlbDevOverlay {
     this.calibratedLayout = layoutId;
     this.calibratedFacingCat = desk.getOrientation() === 'cat';
     this.refreshMouseSwitches();
-    this.singleHandHome = this.calibratedFacingCat ? 'a' : 'l';
+    const sign = desk.mouseSign;
+    this.calibratedMouseSign = sign;
+    this.singleHandHome = this.calibratedFacingCat === (sign < 0) ? 'a' : 'l';
+    // The two controllers stay bound to their original bones for non-desk poses.
+    const pointer = sign < 0 ? this.mouseArm : this.keyboardArm;
+    const typing = sign < 0 ? this.keyboardArm : this.mouseArm;
 
     // Calibrate in the neutral standing frame. At first load the adapter root
     // has not been posed yet. Later it may already be leaning over the mouse.
     const worldScale = this.hostScale * this.host.rootScale;
     const hostOrigin = this.tmpOrigin.set(this.baseHostX, this.baseHostY, this.baseHostZ)
       .multiplyScalar(this.host.rootScale).add(this.host.homePos);
-    const fingerWorld = this.keyboardArm.contacts.finger.rest.clone().multiplyScalar(worldScale).add(hostOrigin);
-    const heelWorld = this.mouseArm.contacts.palm.rest.clone().multiplyScalar(worldScale).add(hostOrigin);
+    const fingerWorld = typing.contacts.finger.rest.clone().multiplyScalar(worldScale).add(hostOrigin);
+    const heelWorld = pointer.contacts.palm.rest.clone().multiplyScalar(worldScale).add(hostOrigin);
 
     // Sample unshifted desk at DESK_SCALE
-    const savedMousePos = desk.mouseGroup.position.clone();
     desk.deskGroup.scale.setScalar(this.deskScale);
     desk.deskGroup.position.set(0, 0, 0);
-    desk.boardGroup.position.set(0.24, 0.015, 1.08);
+    desk.boardGroup.position.set(desk.boardHomeX, 0.015, 1.08);
     desk.deskGroup.updateMatrixWorld(true);
 
-    const keyF = desk.keyTopWorld('f', new THREE.Vector3());
-    const keyJ = desk.keyTopWorld('j', new THREE.Vector3());
+    // The home row must stay level even if F or J is depressed during a side switch.
+    const keyF = desk.keyTopWorld('f', new THREE.Vector3(), true);
+    const keyJ = desk.keyTopWorld('j', new THREE.Vector3(), true);
     const homeCenterX = (keyF.x + keyJ.x) * 0.5;
     const homeCenterZ = (keyF.z + keyJ.z) * 0.5;
-    this.boardOffsetX = (hostOrigin.x + 0.010 * worldScale - homeCenterX) / this.deskScale;
+    this.boardOffsetX = (hostOrigin.x - sign * 0.010 * worldScale - homeCenterX) / this.deskScale;
     this.boardOffsetZ = (fingerWorld.z - homeCenterZ + worldScale * 0.283) / this.deskScale;
 
-    const mouseW = desk.mouseTopWorld(new THREE.Vector3());
+    const mouseW = desk.mouseRestWorld();
     this.mouseOffsetX = (heelWorld.x - mouseW.x) / this.deskScale;
     this.mouseOffsetZ = (heelWorld.z - mouseW.z + worldScale * 0.053 - 0.065) / this.deskScale;
 
-    // Apply tentative offsets to verify bezel separation (exact 5189 formula)
-    desk.boardGroup.position.set(0.24 + this.boardOffsetX, 0.015, 1.08 + this.boardOffsetZ);
-    desk.mouseGroup.position.set(
-      savedMousePos.x + this.mouseOffsetX,
-      savedMousePos.y,
-      savedMousePos.z + this.mouseOffsetZ,
-    );
-    desk.deskGroup.updateMatrixWorld(true);
-
-    const pitch = layoutId === '108' ? 0.122 : layoutId === '98' ? 0.134 : 0.150;
-    const width = getKeyboardLayout(layoutId).totalUnits * pitch + 0.14;
-    const edge = desk.boardGroup.localToWorld(new THREE.Vector3(-width / 2, 0, 0));
-    const separation = Math.max(0, desk.mouseTopWorld(new THREE.Vector3()).x + 0.10 - edge.x);
-    this.mouseOffsetX -= separation / this.deskScale;
+    // The neutral shell contact now lies at heelWorld. Keep it clear of the keyboard bezel.
+    desk.boardGroup.position.set(desk.boardHomeX + this.boardOffsetX, 0.015, 1.08 + this.boardOffsetZ);
+    const edge = desk.boardGroup.localToWorld(new THREE.Vector3(sign * desk.getBoardWidth() / 2, 0, 0));
+    const separation = Math.max(0, sign * (edge.x - heelWorld.x) + 0.10);
+    this.mouseOffsetX += sign * separation / this.deskScale;
     this.deskY = fingerWorld.y - keyF.y + 0.023 * worldScale;
 
-    // Restore mouse position before per-frame syncDeskTransform applies final offset
-    desk.mouseGroup.position.copy(savedMousePos);
     this.mouseArm.restart();
     this.keyboardArm.restart();
   }
@@ -3175,25 +3176,33 @@ export class NaiwaDeskGlbDevOverlay {
     }
     const desk = this.host.desk;
     const layoutId = desk.getLayoutId();
-    if (this.calibratedLayout !== layoutId || this.calibratedFacingCat !== (desk.getOrientation() === 'cat')) {
+    if (
+      this.calibratedLayout !== layoutId ||
+      this.calibratedFacingCat !== (desk.getOrientation() === 'cat') ||
+      this.calibratedMouseSign !== desk.mouseSign
+    ) {
       this.calibrateDeskPlacement();
     }
 
     desk.deskGroup.scale.setScalar(this.deskScale);
     desk.deskGroup.position.set(0, this.deskY + deskHopY - peek * 1.65, 0);
-    desk.boardGroup.position.set(0.24 + this.boardOffsetX, 0.015, 1.08 + this.boardOffsetZ);
+    desk.boardGroup.position.set(desk.boardHomeX + this.boardOffsetX, 0.015, 1.08 + this.boardOffsetZ);
     desk.setGamepadHome(this.boardOffsetX * 0.45, 1.08 + this.boardOffsetZ);
 
-    // 5217 mouse travel outward arc extension (kept cleanly within arm reach on 108 full-size)
-    if (layoutId !== 'macbook') {
-      const homeX = layoutId === '108' ? -1.42 : layoutId === '98' ? -1.33 : -1.16;
-      const outward = Math.min(0, desk.mouseGroup.position.x - homeX);
-      if (layoutId !== '108') {
-        desk.mouseGroup.position.x += 1.8 * outward;
+    if (desk.pad.enabled) {
+      // padHome already includes the pad's half-width and the bezel gap. Only the
+      // fingers follow the live touch, never the pad itself.
+      desk.mouseGroup.position.x += this.boardOffsetX;
+      desk.mouseGroup.position.z += this.boardOffsetZ;
+    } else {
+      if (layoutId !== 'macbook' && layoutId !== '108') {
+        const homeX = layoutId === '98' ? 1.33 : 1.16;
+        const outward = Math.max(0, desk.mouseSign * desk.mouseGroup.position.x - homeX);
+        desk.mouseGroup.position.x += desk.mouseSign * 1.8 * outward;
       }
+      desk.mouseGroup.position.x += this.mouseOffsetX;
+      desk.mouseGroup.position.z += this.mouseOffsetZ;
     }
-    desk.mouseGroup.position.x += this.mouseOffsetX;
-    desk.mouseGroup.position.z += this.mouseOffsetZ;
     desk.deskGroup.updateMatrixWorld(true);
     return true;
   }
@@ -3969,11 +3978,12 @@ export class NaiwaDeskGlbDevOverlay {
       this.onTapZone('body');
     }
 
-    // Track whether viewer-left hand returned to mouse vs both hands on keyboard
+    // Track whether the pointer hand returned to the mouse or both hands are typing.
     if (state.privacyAmt <= 0.08) {
-      if (state.leftPawMode === 'mouse' || state.mouseLeftDown || state.mouseRightDown) {
+      const mode = this.host.desk.mouseSign < 0 ? state.leftPawMode : state.rightPawMode;
+      if (mode === 'mouse' || state.mouseLeftDown || state.mouseRightDown) {
         this.bothHandsOnKeys = false;
-      } else if (state.leftPawMode === 'key') {
+      } else if (mode === 'key') {
         this.bothHandsOnKeys = true;
       }
     }
@@ -4303,7 +4313,7 @@ export class NaiwaDeskGlbDevOverlay {
     const typing = !privacyActive && !holdingStance && peekAmt < 0.15 && mode === 'key' && Boolean(keyId);
     const gamepad = mode === 'gamepad' && !holdingStance;
     const mousing =
-      isLeftViewer &&
+      side === this.host.desk.mouseSign &&
       peekAmt < 0.15 &&
       (holdingStance || (!privacyActive && mode === 'mouse') ||
         (!this.bothHandsOnKeys && (mode === 'rest' || mode === 'privacy')));
@@ -4425,7 +4435,7 @@ export class NaiwaDeskGlbDevOverlay {
       roll = mouseLeftDown ? 0.034 : mouseRightDown ? -0.034 : 0;
       if (digits && this.mouseSwitches) {
         digitButton = mouseLeftDown ? 'left' : mouseRightDown ? 'right' : null;
-        if (this.mouseSwitches.visible) {
+        if (!desk.pad.enabled && this.mouseSwitches.visible) {
           useGrip = true;
           pitch = this.mouseSwitches.pitch;
           roll = this.mouseSwitches.place(digits, worldScale, digitButton, this.tmpTarget);
@@ -4578,6 +4588,8 @@ export class NaiwaDeskGlbDevOverlay {
       !mousing && !gamepad,
       gamepad && !laughingNow && embrace < 0.001,
       cradle,
+      0,
+      desk.mouseSign,
     );
 
     if (typing && landedAt < 0 && age >= 0.080 && activeKey && desk.getKeyById(activeKey)) {

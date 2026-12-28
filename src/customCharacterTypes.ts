@@ -60,6 +60,8 @@ export interface Character3DFrameState {
   typingEnergy: number;
   squash: number;
   bodyBob: number;
+  /** Viewer side, including while the mouse paw is returning to rest. */
+  mouseSide?: 'left' | 'right';
   mouseActive: boolean;
   mouseLeftDown: boolean;
   mouseRightDown: boolean;
@@ -171,6 +173,8 @@ export interface Character3DFramingBounds {
   leftExtent: number;
   /** Maximum horizontal reach toward viewer-right (+X) from adapter root origin, in adapter local units. */
   rightExtent: number;
+  /** Additional reach on the right when the mouse is placed there. */
+  rightMouseShift?: number;
   /** Topmost Y above floor (y = 0) in adapter local units. */
   topY: number;
 }

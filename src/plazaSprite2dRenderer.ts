@@ -1,3 +1,4 @@
+import type { MouseSide } from './deskOptions';
 import type { Sprite2DLayerKey, Sprite2DSpec } from './wardrobeTypes';
 
 export interface PlazaSprite2DFrameState {
@@ -26,9 +27,10 @@ export interface PlazaSprite2DFrameState {
   privacyMode: boolean;
   /** True while user is actively moving or clicking the desk mouse/trackpad. */
   mouseActive?: boolean;
+  mouseSide?: MouseSide;
   mouseLeftDown?: boolean;
   mouseRightDown?: boolean;
-  /** Current logical canvas position of the desk mouse top (viewer-left). */
+  /** Current logical canvas position of the desk mouse top. */
   mouseTarget?: { x: number; y: number } | null;
   /** Resting logical canvas home position of the desk mouse (for delta tracking on custom leftPawMouse layers). */
   mouseHome?: { x: number; y: number } | null;
@@ -67,10 +69,10 @@ interface ComputedSpriteTransform {
  * scruff drag, pet/boop/sleep/privacy modes, and strictly uses phase-accumulated timers.
  *
  * Mouse grip works in two automatic tiers:
- * 1. If the skin supplies an optional `leftPawMouse` pose layer, it switches smoothly to that
+ * 1. On the left, if the skin supplies an optional `leftPawMouse` pose layer, it switches smoothly to that
  *    layer while tracking live mouse displacement & clicks.
  * 2. Otherwise (all existing 12-slot skins), the engine automatically blends a natural body
- *    side-lean + leftPaw reach straight onto KuroCat's left-side desk mouse!
+ *    side-lean and reach with the paw on the selected side.
  */
 export class PlazaSprite2DRenderer {
   private spec: Sprite2DSpec | null = null;
@@ -204,11 +206,14 @@ export class PlazaSprite2DRenderer {
     // Smooth snappy rise + natural spring decay for left & right paw strikes
     const riseRate = Math.min(1, dt * 36);
     const fallRate = Math.min(1, dt * 15);
-    const effectiveLeftTap = mouseWanted ? 0 : state.leftTapTarget;
+    const right = state.mouseSide === 'right';
+    const direction = right ? -1 : 1;
+    const effectiveLeftTap = mouseWanted && !right ? 0 : state.leftTapTarget;
+    const effectiveRightTap = mouseWanted && right ? 0 : state.rightTapTarget;
     this.leftTap +=
       (effectiveLeftTap - this.leftTap) * (effectiveLeftTap > this.leftTap ? riseRate : fallRate);
     this.rightTap +=
-      (state.rightTapTarget - this.rightTap) * (state.rightTapTarget > this.rightTap ? riseRate : fallRate);
+      (effectiveRightTap - this.rightTap) * (effectiveRightTap > this.rightTap ? riseRate : fallRate);
 
     const amp = this.spec?.breathAmp ?? 0.025;
     const breath = Math.sin(this.breathPhase) * amp * (1 + state.sleepAmount * 0.45);
@@ -228,19 +233,19 @@ export class PlazaSprite2DRenderer {
 
     const showKb = this.shouldShowKeyboard();
     const mouseCfg = this.spec?.mouse;
-    const hasCustomMouseLayer = this.images.has('leftPawMouse');
+    const hasCustomMouseLayer = !right && this.images.has('leftPawMouse');
     const bodyShiftRatio = clampNum(
       mouseCfg?.bodyShiftRatio ?? (hasCustomMouseLayer ? 0.22 : 0.58),
       0,
       0.72,
     );
 
-    const restPawX = state.catCenterX - boxSize * 0.22;
+    const restPawX = state.catCenterX - direction * boxSize * 0.22;
     const restPawY = kbTop + 8;
     const mouseDxTotal = showKb
       ? state.mouseTarget
-        ? clampNum(state.mouseTarget.x - restPawX, -boxSize * 0.34, boxSize * 0.14)
-        : -boxSize * 0.28
+        ? direction * clampNum(direction * (state.mouseTarget.x - restPawX), -boxSize * 0.34, boxSize * 0.14)
+        : -direction * boxSize * 0.28
       : 0;
     const mouseDyTotal = showKb
       ? state.mouseTarget
@@ -276,7 +281,7 @@ export class PlazaSprite2DRenderer {
       state.headTilt * 0.28 +
       state.scruffSwing * 0.24 * Math.max(0.25, state.scruffAmount) +
       (this.rightTap - this.leftTap) * 0.028 -
-      this.mouseBlend * 0.055 +
+      direction * this.mouseBlend * 0.055 +
       (0.055 + Math.sin(thinkPhase) * 0.024) * thinkAmt;
 
     return {
@@ -376,8 +381,9 @@ export class PlazaSprite2DRenderer {
     const extraReachY = clampNum(mouseCfg?.reachY ?? 0, -0.25, 0.25) * tf.boxSize * 0.35;
     const clickDrop = this.mousePress * tf.boxSize * 0.024;
 
-    const lpRef = this.spec.layers.leftPaw;
-    if (mb > 0.25 && this.images.has('leftPawMouse')) {
+    const right = state.mouseSide === 'right';
+    // The optional authored grip is left-only. Use the right shoulder layer for right-side pointing.
+    if (!right && mb > 0.25 && this.images.has('leftPawMouse')) {
       // Tier 1: Author-drawn dedicated mouse-holding paw layer with bounded live mouse delta tracking
       const mRef = this.spec.layers.leftPawMouse;
       const baseDeg = mRef?.restDeg ?? 0;
@@ -387,30 +393,42 @@ export class PlazaSprite2DRenderer {
       const followDy = clampNum(tf.mouseMoveDy * 0.55 + extraReachY, -tf.boxSize * 0.045, tf.boxSize * 0.045) + clickDrop;
       this.drawLayer(ctx, 'leftPawMouse', tf.boxSize, deg, followDx, followDy);
     } else if (mb > 0.01) {
-      // Tier 2: Shoulder-pinned rotation + tightly bounded micro-reach so leftPaw NEVER detaches from torso
-      const restDeg = lpRef?.restDeg ?? 0;
-      const tapDeg = lpRef?.tapDeg ?? -16;
-      const keyDeg = restDeg + (tapDeg - restDeg) * this.leftTap;
+      const dir = right ? -1 : 1;
+      const paw = right ? 'rightPaw' : 'leftPaw';
+      const ref = this.spec.layers[paw];
+      const tap = right ? this.rightTap : this.leftTap;
+      // Tier 2: Shoulder-pinned rotation + tightly bounded micro-reach so the paw NEVER detaches from torso
+      const restDeg = ref?.restDeg ?? 0;
+      const tapDeg = ref?.tapDeg ?? -16 * dir;
+      const keyDeg = restDeg + (tapDeg - restDeg) * tap;
       const mouseTilt = showKb
-        ? clampNum(mouseCfg?.tiltDeg ?? 16, -45, 45)
+        ? dir * clampNum(mouseCfg?.tiltDeg ?? 16, -45, 45)
         : clampNum(tf.mouseMoveDx * 0.35, -8, 8);
-      const mouseDeg = restDeg + mouseTilt - this.mousePress * 5;
+      const mouseDeg = restDeg + mouseTilt - dir * this.mousePress * 5;
       const deg = keyDeg * (1 - mb) + mouseDeg * mb;
 
-      const rawPawX = showKb ? tf.mouseDxTotal * (1 - tf.bodyShiftRatio) + extraReachX : tf.mouseMoveDx * 0.45;
+      const rawPawX = showKb ? tf.mouseDxTotal * (1 - tf.bodyShiftRatio) + dir * extraReachX : tf.mouseMoveDx * 0.45;
       const rawPawY = showKb ? tf.mouseDyTotal * 0.38 + extraReachY : tf.mouseMoveDy * 0.45;
-      const pawReachX = clampNum(rawPawX, -tf.boxSize * 0.055, tf.boxSize * 0.04);
+      const pawReachX = dir * clampNum(dir * rawPawX, -tf.boxSize * 0.055, tf.boxSize * 0.04);
       const pawReachY = clampNum(rawPawY, -tf.boxSize * 0.035, tf.boxSize * 0.045) + clickDrop;
-      const dx = safeLeftKeyOx * (1 - mb) + pawReachX * mb;
-      const dy = this.leftTap * strikeDrop * (1 - mb) + pawReachY * mb;
-      this.drawLayer(ctx, 'leftPaw', tf.boxSize, deg, dx, dy);
-    } else if (this.leftTap > 0.35 && this.images.has('leftPawDown')) {
-      this.drawLayer(ctx, 'leftPawDown', tf.boxSize, 0, safeLeftKeyOx, this.leftTap * tf.boxSize * 0.02);
-    } else {
-      const restDeg = lpRef?.restDeg ?? 0;
-      const tapDeg = lpRef?.tapDeg ?? -16;
-      const deg = restDeg + (tapDeg - restDeg) * this.leftTap;
-      this.drawLayer(ctx, 'leftPaw', tf.boxSize, deg, safeLeftKeyOx, this.leftTap * strikeDrop);
+      const dx = (right ? safeRightKeyOx : safeLeftKeyOx) * (1 - mb) + pawReachX * mb;
+      const dy = tap * strikeDrop * (1 - mb) + pawReachY * mb;
+      this.drawLayer(ctx, paw, tf.boxSize, deg, dx, dy);
+    }
+    if (right || mb <= 0.01) {
+      if (this.leftTap > 0.35 && this.images.has('leftPawDown')) {
+        this.drawLayer(ctx, 'leftPawDown', tf.boxSize, 0, safeLeftKeyOx, this.leftTap * tf.boxSize * 0.02);
+      } else {
+        const lpRef = this.spec.layers.leftPaw;
+        const restDeg = lpRef?.restDeg ?? 0;
+        const tapDeg = lpRef?.tapDeg ?? -16;
+        const deg = restDeg + (tapDeg - restDeg) * this.leftTap;
+        this.drawLayer(ctx, 'leftPaw', tf.boxSize, deg, safeLeftKeyOx, this.leftTap * strikeDrop);
+      }
+    }
+    if (right && mb > 0.01) {
+      ctx.restore();
+      return;
     }
 
     const rpRef = this.spec.layers.rightPaw;

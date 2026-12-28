@@ -1,3 +1,4 @@
+import type { MouseSide } from './deskOptions';
 import type { DaFeiYuFishingMetrics, DaFeiYuFishingPose, DaFeiYuLayout } from './dafeiyuRenderer';
 import type {
   PeripheralKeyboardTheme,
@@ -290,19 +291,21 @@ export class AnimeChibi2DRenderer {
     this.bodyBob = Math.min(0.65, this.bodyBob + 0.42);
   }
 
-  public resetLeftHandForMouse(): void {
-    this.leftHand.lastAt = -10000;
+  public resetMouseHand(side: MouseSide): void {
+    const hand = side === 'right' ? this.rightHand : this.leftHand;
+    hand.lastAt = -10000;
   }
 
   public onMouseAction(now: number = performance.now()): void {
     this.lastMouseClickAt = now;
   }
 
-  public getHandBusyState(now: number): { leftHeld: number; rightHeld: number; rightBusy: boolean } {
+  public getHandBusyState(now: number, side: MouseSide): { leftHeld: number; rightHeld: number; typingBusy: boolean } {
     const leftHeld = this.leftHand.heldVks.size;
     const rightHeld = this.rightHand.heldVks.size;
-    const rightBusy = rightHeld > 0 || now - this.rightHand.lastAt < 135;
-    return { leftHeld, rightHeld, rightBusy };
+    const hand = side === 'right' ? this.leftHand : this.rightHand;
+    const typingBusy = hand.heldVks.size > 0 || now - hand.lastAt < 135;
+    return { leftHeld, rightHeld, typingBusy };
   }
 
   public triggerTailPreview(pt: { x: number; y: number }, layout: DaFeiYuLayout): void {
@@ -356,8 +359,32 @@ export class AnimeChibi2DRenderer {
     this.keyTimes.push(now);
     this.bodyBob = Math.min(1.05, this.bodyBob + 0.62);
 
+    if (useTail) {
+      this.ripples.push({ x: pt.x, y: pt.y, r: 5, life: 1 });
+      this.spawnParticles(pt.x, pt.y - 8, 2, true);
+    }
+
+    this.aimAtKey(vk, pt, layout, now);
+  }
+
+  public rebindHeldKeys(
+    layout: DaFeiYuLayout,
+    point: (vk: number, tail: boolean) => { x: number; y: number } | null,
+  ): void {
+    const held = [...this.leftHand.heldVks, ...this.rightHand.heldVks];
+    this.leftHand.heldVks.clear();
+    this.rightHand.heldVks.clear();
+    this.leftHand.lastAt = this.rightHand.lastAt = -10000;
+    const now = performance.now();
+    for (const vk of held) {
+      const pt = point(vk, false);
+      if (pt) this.aimAtKey(vk, pt, layout, now);
+    }
+  }
+
+  private aimAtKey(vk: number, pt: { x: number; y: number }, layout: DaFeiYuLayout, now: number): void {
     const metrics = resolveAnimeChibiLayoutMetrics(layout);
-    const charX = metrics.charX;
+    const charX = layout.mouseSide === 'right' ? layout.logicalW - metrics.charX : metrics.charX;
     const normX = Math.max(-1, Math.min(1, (pt.x - layout.kbCenterX) / (layout.kbWidth * 0.46)));
     const mouseBusy =
       layout.mouseLeft ||
@@ -366,20 +393,19 @@ export class AnimeChibi2DRenderer {
     const splitX = this.resolveAlphaSplitX(layout);
     const isLeftSide = pt.x < splitX;
 
-    if (useTail) {
-      this.ripples.push({ x: pt.x, y: pt.y, r: 5, life: 1 });
-      this.spawnParticles(pt.x, pt.y - 8, 2, true);
-    }
-
     if (mouseBusy) {
-      const curCharX = charX + metrics.mouseShiftTyping;
-      const comfortX = Math.max(curCharX - 24, Math.min(curCharX + 140, pt.x));
+      const right = layout.mouseSide === 'right';
+      const hand = right ? this.leftHand : this.rightHand;
+      const curCharX = charX + (right ? -1 : 1) * metrics.mouseShiftTyping;
+      const comfortX = right
+        ? Math.max(curCharX - 140, Math.min(curCharX + 24, pt.x))
+        : Math.max(curCharX - 24, Math.min(curCharX + 140, pt.x));
       const comfortY = Math.min(layout.kbCenterY + 18, pt.y);
-      this.rightHand.tx = comfortX;
-      this.rightHand.ty = comfortY;
-      this.rightHand.lastAt = now;
-      this.rightHand.squash = 1;
-      this.rightHand.heldVks.add(vk);
+      hand.tx = comfortX;
+      hand.ty = comfortY;
+      hand.lastAt = now;
+      hand.squash = 1;
+      hand.heldVks.add(vk);
     } else {
       this.bodyTiltTarget = normX * 0.065;
       this.bodyShiftTarget = normX * metrics.typingShiftAmp;
@@ -486,7 +512,7 @@ export class AnimeChibi2DRenderer {
     }
 
     const metrics = resolveAnimeChibiLayoutMetrics(layout);
-    const charX = metrics.charX;
+    const charX = layout.mouseSide === 'right' ? layout.logicalW - metrics.charX : metrics.charX;
     if (isHappy && Math.random() < 0.065) {
       this.spawnParticles(charX + this.bodyShiftX, 108, 1, false);
     } else if (!layout.privacyMode && this.moodTier === 2 && Math.random() < 0.025) {
@@ -520,8 +546,8 @@ export class AnimeChibi2DRenderer {
       this.bodyDiveY += (6 - this.bodyDiveY) * (1 - Math.exp(-10 * safeDt));
     } else if (mouseMode && !layout.gamepadActive) {
       const baseShift = isTyping ? metrics.mouseShiftTyping : metrics.mouseShiftIdle;
-      this.bodyShiftTarget = baseShift + (layout.mouseNX - 0.5) * 10;
-      this.bodyTiltTarget = -0.055;
+      this.bodyShiftTarget = (layout.mouseSide === 'right' ? -baseShift : baseShift) + (layout.mouseNX - 0.5) * 10;
+      this.bodyTiltTarget = (layout.mouseSide === 'right' ? 1 : -1) * 0.055;
       this.bodyDiveTarget = 4;
       this.bodyDiveY += (4 - this.bodyDiveY) * (1 - Math.exp(-10 * safeDt));
     } else if (!isTyping) {
@@ -687,10 +713,11 @@ export class AnimeChibi2DRenderer {
   ): { lTargetX: number; lTargetY: number; rTargetX: number; rTargetY: number } {
     const leftTyping =
       !layout.privacyMode &&
-      !mouseMode &&
+      (!mouseMode || layout.mouseSide === 'right') &&
       (now - this.leftHand.lastAt < 550 || this.leftHand.heldVks.size > 0);
     const rightTyping =
       !layout.privacyMode &&
+      (!mouseMode || layout.mouseSide === 'left') &&
       (now - this.rightHand.lastAt < 550 || this.rightHand.heldVks.size > 0);
     const inTypingSession =
       !layout.privacyMode &&
@@ -727,7 +754,7 @@ export class AnimeChibi2DRenderer {
       rTargetX = layout.gamepadRightHand.x;
       rTargetY = layout.gamepadRightHand.y;
     } else {
-      if (mouseMode) {
+      if (mouseMode && layout.mouseSide === 'left') {
         const pressOff = layout.mouseLeft || layout.mouseRight ? 2.5 : 0;
         lTargetX = layout.mouseBtnX + 2;
         lTargetY = layout.mouseBtnY - 4 + pressOff;
@@ -737,16 +764,25 @@ export class AnimeChibi2DRenderer {
       } else if (inTypingSession) {
         lTargetX = Math.max(kbMinX, Math.min(splitX - 24, shL.x - 16));
         lTargetY = kbHomeY;
-      } else {
+      } else if (layout.mouseSide === 'left') {
         lTargetX = layout.mouseBtnX + 2;
         lTargetY = layout.mouseBtnY - 5;
+      } else {
+        lTargetX = shL.x - 36;
+        lTargetY = layout.kbCenterY - layout.kbHeight * 0.16;
       }
-      if (rightTyping) {
+      if (mouseMode && layout.mouseSide === 'right') {
+        rTargetX = layout.mouseBtnX - 2;
+        rTargetY = layout.mouseBtnY - 4 + (layout.mouseLeft || layout.mouseRight ? 2.5 : 0);
+      } else if (rightTyping) {
         rTargetX = this.rightHand.tx;
         rTargetY = this.rightHand.ty;
       } else if (inTypingSession) {
         rTargetX = Math.min(kbMaxX, Math.max(splitX + 24, shR.x + 22));
         rTargetY = kbHomeY;
+      } else if (layout.mouseSide === 'right') {
+        rTargetX = layout.mouseBtnX - 2;
+        rTargetY = layout.mouseBtnY - 5;
       } else {
         rTargetX = shR.x + 36;
         rTargetY = layout.kbCenterY - layout.kbHeight * 0.16;
@@ -757,7 +793,7 @@ export class AnimeChibi2DRenderer {
 
   private computeGeom(layout: DaFeiYuLayout) {
     const metrics = resolveAnimeChibiLayoutMetrics(layout);
-    const charX = metrics.charX;
+    const charX = layout.mouseSide === 'right' ? layout.logicalW - metrics.charX : metrics.charX;
     const baseCharY = metrics.baseCharY;
     const breath = Math.sin(this.breathPhase) * 1.8 + this.bodyBob * 3.2 + this.bodyDiveY;
     const charCenterX = charX + this.bodyShiftX;
@@ -1121,10 +1157,11 @@ export class AnimeChibi2DRenderer {
         this.rightHand.heldVks.size > 0);
     const leftTyping =
       !layout.privacyMode &&
-      !mouseMode &&
+      (!mouseMode || layout.mouseSide === 'right') &&
       (now - this.leftHand.lastAt < 550 || this.leftHand.heldVks.size > 0);
     const rightTyping =
       !layout.privacyMode &&
+      (!mouseMode || layout.mouseSide === 'left') &&
       (now - this.rightHand.lastAt < 550 || this.rightHand.heldVks.size > 0);
 
     for (const rp of this.ripples) {
@@ -1162,18 +1199,10 @@ export class AnimeChibi2DRenderer {
     }
 
     const maxMouseReach = resolveAnimeChibiLayoutMetrics(layout).maxMouseReach;
-    const leftPose: 'mouse' | 'key' | 'privacy' | 'cheer' = layout.privacyMode
-      ? 'privacy'
-      : isHappy
-        ? 'cheer'
-        : layout.gamepadActive || inTypingSession
-          ? 'key'
-          : 'mouse';
-    const rightPose: 'mouse' | 'key' | 'privacy' | 'cheer' = layout.privacyMode
-      ? 'privacy'
-      : isHappy
-        ? 'cheer'
-        : 'key';
+    const pose = layout.privacyMode ? 'privacy' : isHappy ? 'cheer' : 'key';
+    const onMouse = pose === 'key' && !layout.gamepadActive && !inTypingSession;
+    const leftPose = onMouse && layout.mouseSide === 'left' ? 'mouse' : pose;
+    const rightPose = onMouse && layout.mouseSide === 'right' ? 'mouse' : pose;
 
     this.drawAnimeSleeveAndHand(
       ctx,
@@ -1198,8 +1227,10 @@ export class AnimeChibi2DRenderer {
       'right',
       rightPose,
       this.rightHand.squash,
-      146,
-      rightTyping && (this.rightHand.squash > 0.15 || this.rightHand.heldVks.size > 0),
+      rightPose === 'mouse' ? maxMouseReach : 146,
+      rightPose === 'mouse'
+        ? layout.mouseLeft || layout.mouseRight
+        : rightTyping && (this.rightHand.squash > 0.15 || this.rightHand.heldVks.size > 0),
     );
 
     if (!layout.privacyMode) {
@@ -1430,7 +1461,8 @@ export class AnimeChibi2DRenderer {
     } else if (pose === 'mouse') {
       ctx.save();
       ctx.translate(wx + ux * 4.2, wy + uy * 4.2 + tapDip * 0.5);
-      ctx.scale(1.18, 1.18);
+      // This path draws only the cupped fingers. The sprite and desk keep their own orientation.
+      ctx.scale(side === 'right' ? -1.18 : 1.18, 1.18);
       ctx.fillStyle = pal.skin;
       ctx.strokeStyle = pal.outline;
       ctx.lineWidth = 1.85;
