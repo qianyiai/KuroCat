@@ -67,6 +67,7 @@ export function decodeCustomPieceFromRelay(raw: string): ImportedPianoPiece | nu
       return null;
     }
     const steps: ScoreStep[] = [];
+    let hasNotes = false;
     for (const st of p.steps.slice(0, 8000)) {
       if (!Array.isArray(st) || st.length < 3 || !Array.isArray(st[2])) continue;
       const notes: ScoreNote[] = [];
@@ -81,7 +82,9 @@ export function decodeCustomPieceFromRelay(raw: string): ImportedPianoPiece | nu
         if (typeof n[4] === 'number' && n[4] > 0) note.durSec = n[4] / 1000;
         notes.push(note);
       }
-      if (notes.length === 0) continue;
+      // Keep note-less steps: they are rests, and dropping one would
+      // shift every following note earlier by its beats.
+      if (notes.length > 0) hasNotes = true;
       const step: ScoreStep = {
         beats: Math.max(0.02, (Number(st[0]) || 500) / 1000),
         notes,
@@ -91,7 +94,7 @@ export function decodeCustomPieceFromRelay(raw: string): ImportedPianoPiece | nu
       if (st[4] === 1) step.phraseEnd = true;
       steps.push(step);
     }
-    if (steps.length === 0) return null;
+    if (!hasNotes) return null;
     return {
       id: 'canon' as ClassicalPieceId,
       customId: p.cid,

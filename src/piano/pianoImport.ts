@@ -439,6 +439,7 @@ export function parseKcScoreJson(
     obj.timeSig === '3/4' || obj.timeSig === '3/8' ? obj.timeSig : '4/4';
 
   const steps: ScoreStep[] = [];
+  let hasNotes = false;
   let rollingHarmony = [64, 67, 72, 76];
 
   for (const rawStep of obj.steps.slice(0, MAX_IMPORT_STEPS)) {
@@ -470,7 +471,9 @@ export function parseKcScoreJson(
         n.hand = 'R';
       }
     }
-    if (!notes.length) continue;
+    // A step with no notes is a rest: keep it so its beats still delay
+    // every following step instead of shifting the rest of the piece earlier.
+    if (notes.length) hasNotes = true;
 
     const explicitH = normalizeTokenList(rawStep.h);
     const harmonyMidis = explicitH.length
@@ -489,7 +492,7 @@ export function parseKcScoreJson(
     });
   }
 
-  if (!steps.length) {
+  if (!hasNotes) {
     throw new Error(
       isZhLoc
         ? 'steps 中没有解析到有效音符（请检查 r / l 音名如 "E5"、"A3"）'
