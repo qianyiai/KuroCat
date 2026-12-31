@@ -314,7 +314,15 @@ export interface VisitPublicSnapshot {
   noticeKind?: VisitNoticeKind;
 }
 
+export type VisitHudMode = 'auto' | 'always' | 'hidden';
+
+// Only hover mode can hand the toolbar off to a distant guest. Always pins it to the host.
+export function canShowGuestPill(mode: VisitGuestDockMode, nearMain: boolean, hudMode: VisitHudMode): boolean {
+  return hudMode === 'auto' && !nearMain && (mode === 'free' || mode === 'edge-left' || mode === 'edge-right');
+}
+
 export interface VisitGuestSyncPayload {
+  desktopHudMode?: VisitHudMode;
   active: boolean;
   demoMode: boolean;
   dockMode: VisitGuestDockMode;

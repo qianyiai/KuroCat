@@ -367,7 +367,7 @@
     "skill_update_all_ok": "{count} skill(s) mis à jour",
     "skill_update_failed": "Échec de la mise à jour du skill : {err}",
     "desktop_hud_short": "Boutons",
-    "desktop_hud_title": "Contrôle les boutons flottants de l'Aquarium, de la Pêche, du Cat Cafe et du Piano (au survol par défaut)",
+    "desktop_hud_title": "Contrôle la barre de visite et les boutons flottants de l'Aquarium, de la Pêche, du Cat Cafe et du Piano (au survol par défaut)",
     "desktop_hud_auto": "Survol",
     "desktop_hud_auto_title": "Masque les boutons au repos pour un bureau épuré ; ils apparaissent au survol",
     "desktop_hud_always": "Toujours",

@@ -367,7 +367,7 @@
     "skill_update_all_ok": "스킬 {count}개를 업데이트했습니다",
     "skill_update_failed": "스킬 업데이트 실패: {err}",
     "desktop_hud_short": "바탕 버튼",
-    "desktop_hud_title": "어항·낚시·고양이 카페·피아노의 플로팅 버튼 표시 방식 설정 (기본: 호버)",
+    "desktop_hud_title": "방문 도구 모음과 어항·낚시·고양이 카페·피아노의 플로팅 버튼 표시 방식 설정 (기본: 호버)",
     "desktop_hud_auto": "호버",
     "desktop_hud_auto_title": "평소엔 깔끔하게 숨기고 마우스를 올리면 표시",
     "desktop_hud_always": "항상",

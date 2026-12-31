@@ -367,7 +367,7 @@
     "skill_update_all_ok": "{count} habilidad(es) actualizada(s)",
     "skill_update_failed": "Error al actualizar habilidad: {err}",
     "desktop_hud_short": "Botones",
-    "desktop_hud_title": "Controla los botones flotantes del Acuario, Pesca, Cat Café y Piano (al pasar el ratón por defecto)",
+    "desktop_hud_title": "Controla la barra de visitas y los botones flotantes del Acuario, Pesca, Cat Café y Piano (al pasar el ratón por defecto)",
     "desktop_hud_auto": "Flotar",
     "desktop_hud_auto_title": "Oculta los botones en reposo y los muestra al pasar el ratón",
     "desktop_hud_always": "Siempre",

@@ -367,7 +367,7 @@
     "skill_update_all_ok": "{count} Skill(s) aktualisiert",
     "skill_update_failed": "Skill-Update fehlgeschlagen: {err}",
     "desktop_hud_short": "Buttons",
-    "desktop_hud_title": "Steuert schwebende Buttons für Aquarium, Angeln, Katzencafé & Klavier (Standard: Hover)",
+    "desktop_hud_title": "Steuert die Besuchsleiste und schwebende Buttons für Aquarium, Angeln, Katzencafé & Klavier (Standard: Hover)",
     "desktop_hud_auto": "Hover",
     "desktop_hud_auto_title": "Im Leerlauf ausblenden und beim Überfahren einblenden",
     "desktop_hud_always": "Immer",

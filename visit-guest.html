@@ -144,6 +144,9 @@
         opacity: 0.94;
       }
 
+      .vg-root.vg-pill-suppressed .vg-pill {
+        display: none;
+      }
       .vg-pill {
         position: absolute;
         left: 50%;
@@ -570,7 +573,7 @@
     </style>
   </head>
   <body>
-    <div class="vg-root" id="vg-root" data-mode="beside">
+    <div class="vg-root vg-pill-suppressed" id="vg-root" data-mode="beside">
       <div class="vg-friend-banner hidden" id="vg-friend-banner">
         <span id="vg-friend-banner-text">⭐ 申请互加好友</span>
         <button class="vg-btn active" id="vg-btn-friend-accept" type="button">同意</button>

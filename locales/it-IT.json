@@ -367,7 +367,7 @@
     "skill_update_all_ok": "Aggiornate {count} skill",
     "skill_update_failed": "Aggiornamento della skill non riuscito: {err}",
     "desktop_hud_short": "Pulsanti",
-    "desktop_hud_title": "Controlla i pulsanti flottanti di Acquario, Pesca, Cat Cafe e Pianoforte (di default al passaggio)",
+    "desktop_hud_title": "Controlla la barra delle visite e i pulsanti flottanti di Acquario, Pesca, Cat Cafe e Pianoforte (di default al passaggio)",
     "desktop_hud_auto": "Passaggio",
     "desktop_hud_auto_title": "Nasconde i pulsanti a riposo per un desktop pulito; compaiono al passaggio del mouse",
     "desktop_hud_always": "Sempre",

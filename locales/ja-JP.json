@@ -367,7 +367,7 @@
     "skill_update_all_ok": "{count} 件のスキルを更新しました",
     "skill_update_failed": "スキル更新に失敗しました：{err}",
     "desktop_hud_short": "ボタン表示",
-    "desktop_hud_title": "水槽・釣り・猫カフェ・ピアノの操作ボタン表示を設定（既定：ホバー表示）",
+    "desktop_hud_title": "訪問時のツールバーと水槽・釣り・猫カフェ・ピアノの操作ボタン表示を設定（既定：ホバー表示）",
     "desktop_hud_auto": "ホバー",
     "desktop_hud_auto_title": "通常時は非表示ですっきり、マウスを重ねると表示",
     "desktop_hud_always": "常時",

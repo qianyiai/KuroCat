@@ -24,6 +24,7 @@ import {
   VISIT_GUEST_EVENT_RIDE,
   VISIT_GUEST_EVENT_SYNC,
   VISIT_GUEST_PROP_META,
+  canShowGuestPill,
   normalizeVisitGuestProp,
   type VisitFriendExchangeState,
   type VisitGuestActionPayload,
@@ -63,9 +64,6 @@ if (!document.getElementById('vg-dynamic-coordination-style')) {
       visibility: hidden !important;
       pointer-events: none !important;
     }
-    .vg-root.vg-pill-suppressed .vg-pill,
-    .vg-root.vg-pill-suppressed:hover .vg-pill,
-    .vg-root.vg-pill-suppressed .vg-pill.is-awake,
     .vg-root.vg-pill-yielded .vg-pill,
     .vg-root.vg-pill-yielded:hover .vg-pill,
     .vg-root.vg-pill-yielded .vg-pill.is-awake {
@@ -351,10 +349,7 @@ function emitActionToMain(payload: VisitGuestActionPayload): void {
 }
 
 function isGuestPillSuppressed(): boolean {
-  if (currentMode !== 'free' && currentMode !== 'edge-left' && currentMode !== 'edge-right') {
-    return true;
-  }
-  return guestNearMain;
+  return !lastSyncPayload || !canShowGuestPill(currentMode, guestNearMain, lastSyncPayload.desktopHudMode ?? 'auto');
 }
 
 function isGuestInteractiveUiOpen(): boolean {
@@ -375,6 +370,7 @@ function syncGuestInteractiveUiState(force = false): void {
 }
 
 function syncGuestPillSuppression(): void {
+  const wasSuppressed = rootEl.classList.contains('vg-pill-suppressed');
   const suppressed = isGuestPillSuppressed();
   rootEl.classList.toggle('vg-pill-suppressed', suppressed);
   if (suppressed) {
@@ -387,6 +383,10 @@ function syncGuestPillSuppression(): void {
     if (activePopover !== 'none') {
       setActivePopover('none');
     }
+  } else if (wasSuppressed && guestPointerHovered && !isDraggingGuest) {
+    // A hotkey can restore hover mode without a new pointerenter.
+    notifyMainGuestHover(false);
+    wakePill();
   }
   syncGuestInteractiveUiState();
 }

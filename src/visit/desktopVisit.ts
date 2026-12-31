@@ -112,6 +112,7 @@ import {
   type VisitGuestProp,
   type VisitGuestRidePayload,
   type VisitGuestSyncPayload,
+  type VisitHudMode,
   type VisitIncomingFriendRequest,
   type VisitIncomingKnock,
   type VisitMatchVibe,
@@ -750,6 +751,7 @@ export class DesktopVisitManager {
   private guestBubbleTimer: number | null = null;
   private hostBubbleTimer: number | null = null;
   private purrTimer: number | null = null;
+  private desktopHudMode: VisitHudMode = 'auto';
   private hoverFadeTimer: number | null = null;
   private polaroidHideTimer: number | null = null;
   private coopRemoteExitFailsafeTimer: number | null = null;
@@ -1581,7 +1583,6 @@ export class DesktopVisitManager {
     const msg = `🐾 联机中不可开单人${cleanLabel ? `「${cleanLabel}」` : '玩法'}，点「✨ 互动」双人同玩~`;
     this.showHostBubble(msg, 3800);
     if (this.phase === 'visiting' && !this.isExclusiveOverlayActive()) {
-      this.hoverPillEl.classList.remove('hidden');
       this.syncHostHoverPillUI();
       this.wakeHoverPill(false);
     }
@@ -2095,6 +2096,7 @@ export class DesktopVisitManager {
       dockMode: this.guestDockMode,
       dockSide: this.guestDockSide,
       nearMain: this.guestNearMain,
+      desktopHudMode: this.desktopHudMode,
       mainHasInviteCard: shouldHideGuestBadge,
       peerUid: this.room.peer.uid,
       peerNick: this.room.peer.nick,
@@ -2310,7 +2312,6 @@ export class DesktopVisitManager {
       return;
     }
     if (hovered) {
-      this.hoverPillEl.classList.remove('hidden');
       this.syncHostHoverPillUI();
       this.wakeHoverPill(true);
     } else {
@@ -2679,7 +2680,6 @@ export class DesktopVisitManager {
       this.guestStageHovered = hovered;
       if (this.phase !== 'visiting' || this.isExclusiveOverlayActive()) return;
       if (hovered) {
-        this.hoverPillEl.classList.remove('hidden');
         this.syncHostHoverPillUI();
         this.wakeHoverPill(true);
       } else {
@@ -2689,7 +2689,7 @@ export class DesktopVisitManager {
 
     // Mutual exclusion when cats are far apart in `free` mode: if guest wakes its pill, fade main's pill immediately!
     void listen<{ owner?: 'main' | 'guest' | 'none' }>(VISIT_GUEST_EVENT_PILL_OWNER, (ev) => {
-      if (ev.payload?.owner !== 'guest') return;
+      if (this.desktopHudMode !== 'auto' || ev.payload?.owner !== 'guest') return;
       if (this.phase !== 'visiting') return;
       if (this.hoverFadeTimer !== null) {
         window.clearTimeout(this.hoverFadeTimer);
@@ -3583,18 +3583,14 @@ export class DesktopVisitManager {
 
     if (this.usesIndependentGuestWindow()) {
       // Guest cat renders inside its own free-floating transparent Tauri window (`visit-guest`)!
-      // Keep host cat's hover action pill available too so hovering EITHER cat opens 姿势/道具/互动/聊天/送客!
       document.documentElement.style.setProperty('--visit-host-shift-x', '0%');
       this.syncHostCoTypeShift();
       this.guestCanvasEl.classList.add('hidden');
       this.peekSeamEl.classList.add('hidden');
       this.hitBoxEl.classList.add('hidden');
       if (this.phase === 'visiting') {
-        this.hoverPillEl.classList.remove('hidden');
+        this.syncHoverPillVisibility(this.isHoverPillActive() ? undefined : false);
         this.syncHostHoverPillUI();
-        if (!this.hostStageHovered && !this.guestStageHovered && !this.hoverPillHovered && !this.hasAnyPopoverOpen()) {
-          this.hoverPillEl.classList.add('is-faded');
-        }
       } else {
         this.hoverPillEl.classList.add('hidden');
       }
@@ -3634,7 +3630,7 @@ export class DesktopVisitManager {
     }
     this.hitBoxEl.classList.remove('hidden');
     if (this.phase === 'visiting') {
-      this.hoverPillEl.classList.remove('hidden');
+      this.syncHoverPillVisibility();
     }
     this.renderStickyNoteUI();
 
@@ -4665,7 +4661,6 @@ export class DesktopVisitManager {
       this.pianoPickerSearchEl.value = '';
       this.renderPianoPickerList('');
       this.syncPianoPickerOptionPills();
-      this.hoverPillEl.classList.remove('hidden');
       this.wakeHoverPill(true);
       // Freshly load Rust/MCP saved scores (e.g. AI-learned songs like 《曹操》) on every open!
       void this.refreshBackendPianoScores(true);
@@ -5047,6 +5042,8 @@ export class DesktopVisitManager {
       }
     });
     this.hitBoxEl.addEventListener('pointerleave', () => {
+      this.guestStageHovered = false;
+      this.scheduleHoverPillFade();
       this.lastHoverPt = null;
       this.sendCursorLeaveGuest();
     });
@@ -5081,7 +5078,10 @@ export class DesktopVisitManager {
     };
     this.hitBoxEl.addEventListener('pointerup', endGuestPointer);
     this.hitBoxEl.addEventListener('pointercancel', endGuestPointer);
-    this.hitBoxEl.addEventListener('pointerenter', () => this.wakeHoverPill(true));
+    this.hitBoxEl.addEventListener('pointerenter', () => {
+      this.guestStageHovered = true;
+      this.wakeHoverPill(true);
+    });
     this.hitBoxEl.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       this.closeAllPopovers();
@@ -6802,15 +6802,13 @@ export class DesktopVisitManager {
 
     if (this.isIndependentGuestWindowAllowed()) {
       // Plan A: spawn independent transparent free-floating Guest Cat Window!
-      // Keep host cat's hover action pill ready too (starts faded until hovered over host cat!).
       this.disposeGuestEngine();
       this.layerEl.dataset.phase = 'visiting';
       this.guestCanvasEl.classList.add('hidden');
       this.peekSeamEl.classList.add('hidden');
       this.knockCardEl.classList.add('hidden');
       this.hitBoxEl.classList.add('hidden');
-      this.hoverPillEl.classList.remove('hidden');
-      this.hoverPillEl.classList.toggle('is-faded', !this.hostStageHovered);
+      this.syncHoverPillVisibility(this.hostStageHovered);
       this.syncHostHoverPillUI();
       this.syncIndependentGuestWindow();
     } else {
@@ -6830,7 +6828,6 @@ export class DesktopVisitManager {
       this.peekSeamEl.classList.add('hidden');
       this.knockCardEl.classList.add('hidden');
       this.hitBoxEl.classList.toggle('hidden', !eng);
-      this.hoverPillEl.classList.remove('hidden');
       this.syncHostHoverPillUI();
       this.wakeHoverPill();
     }
@@ -8808,9 +8805,41 @@ export class DesktopVisitManager {
     }
   }
 
+  public setDesktopHudMode(mode: VisitHudMode): void {
+    if (this.desktopHudMode === mode) return;
+    this.desktopHudMode = mode;
+    if (this.hoverFadeTimer !== null) {
+      window.clearTimeout(this.hoverFadeTimer);
+      this.hoverFadeTimer = null;
+    }
+    if (this.phase !== 'visiting' || this.isExclusiveOverlayActive()) return;
+    if (mode === 'hidden') {
+      this.hoverPillHovered = false;
+      this.closeAllPopovers();
+    }
+    this.syncHoverPillVisibility(this.isHoverPillActive());
+    this.repositionVisitFloatingControls();
+    this.scheduleHitRectSync();
+    this.host.requestLayoutRefresh();
+    if (this.guestWindowOpen) this.syncIndependentGuestWindow();
+  }
+
+  private isHoverPillActive(): boolean {
+    return this.hostStageHovered || this.guestStageHovered || this.hoverPillHovered || this.hasAnyPopoverOpen();
+  }
+
+  private syncHoverPillVisibility(awake?: boolean): void {
+    // Both native hit testing and the Win7 overlay skip hidden/faded pills.
+    this.hoverPillEl.classList.toggle('hidden', this.desktopHudMode === 'hidden');
+    // A layout refresh alone must not reclaim a toolbar yielded to the guest.
+    if (this.desktopHudMode === 'auto' && awake === undefined) return;
+    this.hoverPillEl.classList.toggle('is-faded', this.desktopHudMode === 'auto' && !awake);
+  }
+
   private wakeHoverPill(stayWhileHovered = false): void {
+    if (this.desktopHudMode === 'hidden' || this.phase !== 'visiting' || this.isExclusiveOverlayActive()) return;
     const wasFaded = this.hoverPillEl.classList.contains('is-faded');
-    this.hoverPillEl.classList.remove('is-faded');
+    this.syncHoverPillVisibility(true);
     this.repositionVisitFloatingControls();
     if (wasFaded) {
       if ((this.host.getHostEngine3D()?.getPeekEdge() ?? 'none') !== 'none') {
@@ -8818,7 +8847,7 @@ export class DesktopVisitManager {
       }
       this.scheduleHitRectSync();
     }
-    if (this.usesIndependentGuestWindow() && !this.guestNearMain) {
+    if (this.desktopHudMode === 'auto' && this.usesIndependentGuestWindow() && !this.guestNearMain) {
       // Guarantee AT MOST ONE hover menu bar is ever visible when cats are far apart in `free` mode!
       void emit(VISIT_GUEST_EVENT_PILL_OWNER, { owner: 'main' }).catch(() => {});
     }
@@ -8832,16 +8861,11 @@ export class DesktopVisitManager {
   }
 
   private scheduleHoverPillFade(delayMs = 550): void {
+    if (this.desktopHudMode !== 'auto') return;
     if (this.hoverFadeTimer !== null) window.clearTimeout(this.hoverFadeTimer);
     this.hoverFadeTimer = window.setTimeout(() => {
       this.hoverFadeTimer = null;
-      if (
-        !this.hostStageHovered &&
-        !this.guestStageHovered &&
-        !this.hoverPillHovered &&
-        !this.hasAnyPopoverOpen() &&
-        this.phase === 'visiting'
-      ) {
+      if (!this.isHoverPillActive() && this.phase === 'visiting') {
         const wasVisible = !this.hoverPillEl.classList.contains('is-faded');
         this.hoverPillEl.classList.add('is-faded');
         if (wasVisible && (this.host.getHostEngine3D()?.getPeekEdge() ?? 'none') !== 'none') {
