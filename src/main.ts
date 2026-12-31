@@ -1,7 +1,7 @@
 import './pet.css';
 import { copyTextToClipboard as copyPlainTextToClipboard } from './clipboardText';
 import type { PadPoint } from './trackpad';
-import { syncDeskOptions } from './deskOptions';
+import { syncDeskOptions, type MouseSide } from './deskOptions';
 import { invoke } from '@tauri-apps/api/core';
 import { emit, emitTo, listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -217,6 +217,7 @@ interface AppSettings {
   trackpadEnabled?: boolean;
   whiteKeyboard?: boolean;
   keyboardOrientation: KeyboardOrientation;
+  mouseSide?: MouseSide;
   privacyPasswordGuard: boolean;
   hideFromCapture?: boolean;
   tailKeyMode: TailKeyMode;
@@ -382,6 +383,7 @@ let settings: AppSettings = {
   trackpadEnabled: false,
   whiteKeyboard: false,
   keyboardOrientation: 'cat',
+  mouseSide: 'left',
   privacyPasswordGuard: true,
   hideFromCapture: false,
   tailKeyMode: 'smart',
@@ -5653,6 +5655,7 @@ async function ensureDesktopVisitInitialized(): Promise<DesktopVisitManager> {
     getHostEngine3D: () => (active3d ? engine3d : null),
     getHostEngine2D: () => (!active3d ? engine : null),
     getKeyboardOrientation: () => settings.keyboardOrientation,
+    getMouseSide: () => settings.mouseSide ?? 'left',
     isPianoActive: () => pianoModeActive,
     getActiveCoopGame: () => activeVisitCoopGame ?? visitCoopLoadingGame,
     onRequestOpenCoopGame: (game: VisitCoopGameId) => {
@@ -8015,7 +8018,7 @@ function syncEngine3DState(): void {
   if (!settings.trackpadEnabled) lastPadPoints = [];
   engine3d.setTrackpad(settings.trackpadEnabled === true);
   engine3d.onTrackpad(lastPadPoints);
-  engine3d.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard === true);
+  engine3d.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard === true, settings.mouseSide);
   engine3d.setTailKeyConfig(tailMode, tailIds);
   engine3d.setPrivacyMode(privacyActive);
   engine3d.setCrownVisible(isGoldenCrownActive(), getActiveCrownVariant());
@@ -8112,7 +8115,7 @@ function syncEngine2DState(): void {
   if (!settings.trackpadEnabled) lastPadPoints = [];
   engine.setTrackpad(settings.trackpadEnabled === true);
   engine.onTrackpad(lastPadPoints);
-  engine.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard === true);
+  engine.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard === true, settings.mouseSide);
   engine.setTailKeyConfig(tailMode, tailIds);
   engine.setPrivacyMode(privacyActive);
   engine.setCrownVisible(isGoldenCrownActive(), getActiveCrownVariant());
@@ -9291,7 +9294,8 @@ function syncMenuUI(): void {
   if (!settings.trackpadEnabled) lastPadPoints = [];
   engine?.setTrackpad(settings.trackpadEnabled === true);
   engine?.onTrackpad(lastPadPoints);
-  engine?.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard === true);
+  engine?.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard === true, settings.mouseSide);
+  desktopVisit?.syncGuestDeskLayout();
   engine?.setTailKeyConfig(tailMode, tailIds);
   engine?.setEyeGazeMode(eyeGazeMode);
   engine3d?.setEyeGazeMode(eyeGazeMode);
@@ -12951,7 +12955,7 @@ async function bootstrap(): Promise<void> {
 
   menuEl?.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-scale], [data-breed], [data-rendermode], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-hoverfade], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-lang]',
+      '[data-action], [data-scale], [data-breed], [data-rendermode], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-hoverfade], [data-kblayout], [data-kborient], [data-mouse-side], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-lang]',
     );
     if (!target) return;
 
@@ -13039,6 +13043,12 @@ async function bootstrap(): Promise<void> {
           },
         });
       }
+      return;
+    }
+
+    const mouseSide = target.dataset.mouseSide;
+    if (mouseSide === 'left' || mouseSide === 'right') {
+      void applySettingsPatch({ mouseSide });
       return;
     }
 

@@ -1,3 +1,4 @@
+import type { MouseSide } from './deskOptions';
 import idleUrl from './assets/dafeiyu/notail_idle.webp';
 import blinkUrl from './assets/dafeiyu/notail_blink.webp';
 import shyUrl from './assets/dafeiyu/notail_shy.webp';
@@ -18,6 +19,7 @@ export interface DaFeiYuLayout {
   kbWidth: number;
   kbHeight: number;
   kbTiltRad: number;
+  mouseSide: MouseSide;
   mouseBtnX: number;
   mouseBtnY: number;
   cursor: { x: number; y: number } | null;
@@ -346,19 +348,21 @@ export class DaFeiYuRenderer {
     this.bodyBob = Math.min(0.65, this.bodyBob + 0.42);
   }
 
-  public resetLeftHandForMouse(): void {
-    this.leftHand.lastAt = -10000;
+  public resetMouseHand(side: MouseSide): void {
+    const hand = side === 'right' ? this.rightHand : this.leftHand;
+    hand.lastAt = -10000;
   }
 
   public onMouseAction(now: number = performance.now()): void {
     this.lastMouseClickAt = now;
   }
 
-  public getHandBusyState(now: number): { leftHeld: number; rightHeld: number; rightBusy: boolean } {
+  public getHandBusyState(now: number, side: MouseSide): { leftHeld: number; rightHeld: number; typingBusy: boolean } {
     const leftHeld = this.leftHand.heldVks.size;
     const rightHeld = this.rightHand.heldVks.size;
-    const rightBusy = rightHeld > 0 || now - this.rightHand.lastAt < 135;
-    return { leftHeld, rightHeld, rightBusy };
+    const hand = side === 'right' ? this.leftHand : this.rightHand;
+    const typingBusy = hand.heldVks.size > 0 || now - hand.lastAt < 135;
+    return { leftHeld, rightHeld, typingBusy };
   }
 
   public triggerTailPreview(pt: { x: number; y: number }, layout: DaFeiYuLayout): void {
@@ -397,13 +401,9 @@ export class DaFeiYuRenderer {
     this.keyTimes.push(now);
     this.bodyBob = Math.min(1.1, this.bodyBob + 0.72);
 
-    const metrics = resolveBigFishLayoutMetrics(layout);
-    const charX = metrics.charX;
-    const normX = Math.max(-1, Math.min(1, (pt.x - layout.kbCenterX) / (layout.kbWidth * 0.46)));
-    const mouseBusy = layout.mouseLeft || layout.mouseRight || now - layout.mouseActiveAt < 900;
-    const isLeftSide = pt.x < layout.kbCenterX - 2;
-
     if (useTail) {
+      const normX = pt.x - layout.kbCenterX;
+      const mouseBusy = layout.mouseLeft || layout.mouseRight || now - layout.mouseActiveAt < 900;
       // Animated ocean-blue whale tail slap onto any configured/smart key!
       this.tail.slapAt = now;
       this.tail.releaseAt = -10000;
@@ -418,17 +418,55 @@ export class DaFeiYuRenderer {
       this.ripples.push({ x: pt.x, y: pt.y, r: 6, life: 1 });
       this.ripples.push({ x: pt.x, y: pt.y, r: 2, life: 0.85 });
       this.spawnParticles(pt.x, pt.y - 8, 3, true);
-    } else if (mouseBusy) {
-      // Simultaneous mouse + keyboard: left hand stays glued on mouse, right hand taps main keyboard!
-      const shiftBase = metrics.mouseShiftTyping;
-      const curCharX = charX + shiftBase;
-      const comfortX = Math.max(curCharX - 10, Math.min(curCharX + 92, pt.x));
+      return;
+    }
+    this.aimAtKey(vk, pt, layout, now);
+  }
+
+  public rebindHeldKeys(
+    layout: DaFeiYuLayout,
+    point: (vk: number, tail: boolean) => { x: number; y: number } | null,
+  ): void {
+    const held = [...this.leftHand.heldVks, ...this.rightHand.heldVks];
+    this.leftHand.heldVks.clear();
+    this.rightHand.heldVks.clear();
+    this.leftHand.lastAt = this.rightHand.lastAt = -10000;
+    const now = performance.now();
+    for (const vk of held) {
+      const pt = point(vk, false);
+      if (pt) this.aimAtKey(vk, pt, layout, now);
+    }
+    for (const vk of this.tail.heldVks) {
+      const pt = point(vk, true);
+      if (!pt) this.tail.heldVks.delete(vk);
+      else {
+        this.tail.slapTargetX = pt.x;
+        this.tail.slapTargetY = pt.y;
+      }
+    }
+    if (!this.tail.heldVks.size) this.tail.slapAt = -10000;
+  }
+
+  private aimAtKey(vk: number, pt: { x: number; y: number }, layout: DaFeiYuLayout, now: number): void {
+    const metrics = resolveBigFishLayoutMetrics(layout);
+    const charX = layout.mouseSide === 'right' ? layout.logicalW - metrics.charX : metrics.charX;
+    const normX = Math.max(-1, Math.min(1, (pt.x - layout.kbCenterX) / (layout.kbWidth * 0.46)));
+    const mouseBusy = layout.mouseLeft || layout.mouseRight || now - layout.mouseActiveAt < 900;
+    const isLeftSide = pt.x < layout.kbCenterX - 2;
+
+    if (mouseBusy) {
+      const right = layout.mouseSide === 'right';
+      const hand = right ? this.leftHand : this.rightHand;
+      const curCharX = charX + (right ? -1 : 1) * metrics.mouseShiftTyping;
+      const comfortX = right
+        ? Math.max(curCharX - 92, Math.min(curCharX + 10, pt.x))
+        : Math.max(curCharX - 10, Math.min(curCharX + 92, pt.x));
       const comfortY = Math.min(layout.kbCenterY + 6, pt.y);
-      this.rightHand.tx = comfortX;
-      this.rightHand.ty = comfortY;
-      this.rightHand.lastAt = now;
-      this.rightHand.squash = 1;
-      this.rightHand.heldVks.add(vk);
+      hand.tx = comfortX;
+      hand.ty = comfortY;
+      hand.lastAt = now;
+      hand.squash = 1;
+      hand.heldVks.add(vk);
     } else {
       // Cozy two-handed typing with gentle micro-sway (±5.5°)
       this.bodyTiltTarget = normX * 0.095;
@@ -546,7 +584,7 @@ export class DaFeiYuRenderer {
     }
 
     const metrics = resolveBigFishLayoutMetrics(layout);
-    const charX = metrics.charX;
+    const charX = layout.mouseSide === 'right' ? layout.logicalW - metrics.charX : metrics.charX;
     if (isHappy && Math.random() < 0.06) {
       this.spawnParticles(charX + this.bodyShiftX, 120, 1, false);
     } else if (!layout.privacyMode && this.moodTier === 2 && Math.random() < 0.025) {
@@ -588,8 +626,8 @@ export class DaFeiYuRenderer {
       this.bodyDiveY += (10 - this.bodyDiveY) * (1 - Math.exp(-10 * dt));
     } else if (mouseMode) {
       const baseShift = metrics.mouseShiftIdle;
-      this.bodyShiftTarget = baseShift + (layout.mouseNX - 0.5) * 12;
-      this.bodyTiltTarget = -0.10;
+      this.bodyShiftTarget = (layout.mouseSide === 'right' ? -baseShift : baseShift) + (layout.mouseNX - 0.5) * 12;
+      this.bodyTiltTarget = (layout.mouseSide === 'right' ? 1 : -1) * 0.10;
       this.bodyDiveTarget = 8;
       this.bodyDiveY += (8 - this.bodyDiveY) * (1 - Math.exp(-10 * dt));
     } else if (thinkAmt > 0.005) {
@@ -880,10 +918,11 @@ export class DaFeiYuRenderer {
   ): { lTargetX: number; lTargetY: number; rTargetX: number; rTargetY: number } {
     const leftTyping =
       !layout.privacyMode &&
-      !mouseMode &&
+      (!mouseMode || layout.mouseSide === 'right') &&
       (now - this.leftHand.lastAt < 380 || this.leftHand.heldVks.size > 0);
     const rightTyping =
       !layout.privacyMode &&
+      (!mouseMode || layout.mouseSide === 'left') &&
       (now - this.rightHand.lastAt < 380 || this.rightHand.heldVks.size > 0);
 
     let lTargetX: number;
@@ -910,7 +949,7 @@ export class DaFeiYuRenderer {
       rTargetX = layout.gamepadRightHand.x;
       rTargetY = layout.gamepadRightHand.y;
     } else {
-      if (mouseMode) {
+      if (mouseMode && layout.mouseSide === 'left') {
         const pressOff = layout.mouseLeft || layout.mouseRight ? 2.5 : 0;
         lTargetX = layout.mouseBtnX;
         lTargetY = layout.mouseBtnY + pressOff;
@@ -921,7 +960,10 @@ export class DaFeiYuRenderer {
         lTargetX = shL.x - 15;
         lTargetY = shL.y + 34;
       }
-      if (rightTyping) {
+      if (mouseMode && layout.mouseSide === 'right') {
+        rTargetX = layout.mouseBtnX;
+        rTargetY = layout.mouseBtnY + (layout.mouseLeft || layout.mouseRight ? 2.5 : 0);
+      } else if (rightTyping) {
         rTargetX = this.rightHand.tx;
         rTargetY = this.rightHand.ty;
       } else {
@@ -952,7 +994,7 @@ export class DaFeiYuRenderer {
 
   private computeGeom(now: number, layout: DaFeiYuLayout) {
     const metrics = resolveBigFishLayoutMetrics(layout);
-    const charX = metrics.charX;
+    const charX = layout.mouseSide === 'right' ? layout.logicalW - metrics.charX : metrics.charX;
     const baseCharY = metrics.baseCharY;
     const breath = Math.sin(now * 0.0034) * 2.2 + this.bodyBob * 3.8 + this.bodyDiveY;
     const charCenterX = charX + this.bodyShiftX;
@@ -1397,7 +1439,7 @@ export class DaFeiYuRenderer {
       this.leftHand.y,
       'left',
       this.leftHand.squash,
-      gamepadMode ? 118 : mouseMode ? maxMouseReach : 72,
+      gamepadMode ? 118 : !mouseMode ? 72 : layout.mouseSide === 'left' ? maxMouseReach : 86,
     );
     this.drawChubbyArm(
       ctx,
@@ -1407,7 +1449,7 @@ export class DaFeiYuRenderer {
       this.rightHand.y,
       'right',
       this.rightHand.squash,
-      gamepadMode ? 118 : mouseMode ? 86 : 72,
+      gamepadMode ? 118 : !mouseMode ? 72 : layout.mouseSide === 'right' ? maxMouseReach : 86,
     );
 
     // 4) Water droplets & hearts

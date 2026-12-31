@@ -125,6 +125,7 @@ export class NightLamp3D {
 
   private readonly bulbMat: THREE.MeshBasicMaterial;
   private readonly haloMat: THREE.SpriteMaterial;
+  private readonly poolMesh: THREE.Mesh;
   private readonly poolMat: THREE.MeshBasicMaterial;
   private readonly shadowMat: THREE.MeshBasicMaterial;
   private readonly haloSprite: THREE.Sprite;
@@ -195,11 +196,11 @@ export class NightLamp3D {
       blending: THREE.AdditiveBlending,
       opacity: 0,
     });
-    const poolMesh = new THREE.Mesh(poolGeo, this.poolMat);
-    poolMesh.rotation.x = -Math.PI / 2;
+    this.poolMesh = new THREE.Mesh(poolGeo, this.poolMat);
+    this.poolMesh.rotation.x = -Math.PI / 2;
     // Biased forward-right across the mouse, left keyboard keys & cat with zero left/bottom window-edge clip (#310).
-    poolMesh.position.set(0.38, 0.004, 0.34);
-    this.lampRig.add(poolMesh);
+    this.poolMesh.position.set(0.38, 0.004, 0.34);
+    this.lampRig.add(this.poolMesh);
     this.geometries.push(poolGeo);
     this.materials.push(this.poolMat);
 
@@ -635,8 +636,11 @@ export class NightLamp3D {
   }
 
   /** Keeps lamp positioned neatly behind the desk mouse across 65%/98%/108%/MacBook layouts (#310). */
-  public setDeskLayout(layoutId: string): void {
-    const x = layoutId === '108' ? -1.24 : layoutId === '98' ? -1.16 : -1.04;
+  public setDeskLayout(layoutId: string, mouseSign: -1 | 1 = -1): void {
+    const x = mouseSign * (layoutId === '108' ? 1.24 : layoutId === '98' ? 1.16 : 1.04);
+    this.chainPivot.position.x = -mouseSign * CHAIN_ANCHOR_X;
+    this.root.rotation.y = -mouseSign * 0.14;
+    this.poolMesh.position.x = -mouseSign * 0.38;
     const z = -0.18;
     if (this.root.position.x !== x || this.root.position.z !== z) {
       this.root.position.set(x, 0, z);

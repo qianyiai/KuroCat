@@ -1,3 +1,4 @@
+import type { MouseSide } from './deskOptions';
 import type { PadPoint } from './trackpad';
 import {
   DEFAULT_TAIL_KEY_IDS,
@@ -97,6 +98,7 @@ interface ObsAppSettings {
   trackpadEnabled?: boolean;
   whiteKeyboard?: boolean;
   keyboardOrientation?: KeyboardOrientation;
+  mouseSide?: MouseSide;
   tailKeyMode?: TailKeyMode;
   tailKeyIds?: string[];
   renderMode?: ObsRenderMode;
@@ -829,6 +831,7 @@ let currentSettings: ObsAppSettings = {
   catBreed: 'black',
   keyboardLayout: '65',
   keyboardOrientation: 'cat',
+  mouseSide: 'left',
   tailKeyMode: 'smart',
   tailKeyIds: [...DEFAULT_TAIL_KEY_IDS],
   renderMode: '3d',
@@ -1206,7 +1209,7 @@ function syncObs3D(
     if (!currentSettings.trackpadEnabled) lastPadPoints = [];
     engine3d.setTrackpad(currentSettings.trackpadEnabled === true);
     engine3d.onTrackpad(lastPadPoints);
-    engine3d.setKeyboardConfig(layout, orient, currentSettings.whiteKeyboard === true);
+    engine3d.setKeyboardConfig(layout, orient, currentSettings.whiteKeyboard === true, currentSettings.mouseSide);
     engine3d.setTailKeyConfig(tailMode, tailIds);
     engine3d.setRenderScale(overrideScale ?? 1.0);
     engine3d.setPrivacyMode(privacyActive);
@@ -1383,7 +1386,7 @@ function applyState(): void {
   if (!currentSettings.trackpadEnabled) lastPadPoints = [];
   engine.setTrackpad(currentSettings.trackpadEnabled === true);
   engine.onTrackpad(lastPadPoints);
-  engine.setKeyboardConfig(layout, orient, currentSettings.whiteKeyboard === true);
+  engine.setKeyboardConfig(layout, orient, currentSettings.whiteKeyboard === true, currentSettings.mouseSide);
   engine.setTailKeyConfig(tailMode, tailIds);
   engine.setRenderScale(overrideScale ?? 1.0);
   engine.setGameActive(gameActive || gpuEcoActive);

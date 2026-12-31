@@ -155,6 +155,7 @@ export interface DesktopVisitHostApi {
     captureArmPawDataUrl?: (side?: 'left' | 'right') => string | null;
   } | null;
   getKeyboardOrientation?: () => 'cat' | 'viewer';
+  getMouseSide?: () => 'left' | 'right';
   isPianoActive: () => boolean;
   getActiveCoopGame?: () => VisitCoopGameId | null;
   onRequestOpenCoopGame?: (game: VisitCoopGameId) => void;
@@ -825,6 +826,7 @@ export class DesktopVisitManager {
   private hoverPillHovered = false;
   private lastMainPriorityOnTop: boolean | null = null;
   private lastSyncedMainHasInviteCard = false;
+  private lastGuestDeskLayout = '';
   private pianoInvitePopoverEl!: HTMLElement;
   private pianoPickerSearchEl!: HTMLInputElement;
   private pianoPickerListEl!: HTMLElement;
@@ -2082,6 +2084,22 @@ export class DesktopVisitManager {
     }
   }
 
+  /** Only the local guest viewport shares the host's desk geometry. */
+  public syncGuestDeskLayout(): void {
+    const orientation = this.host.getKeyboardOrientation?.() ?? 'cat';
+    const side = this.host.getMouseSide?.() ?? 'left';
+    const layout = `${orientation}:${side}`;
+    if (layout === this.lastGuestDeskLayout) return;
+    this.lastGuestDeskLayout = layout;
+    if (this.usesIndependentGuestWindow() && this.guestWindowOpen) {
+      this.syncIndependentGuestWindow();
+    } else if (!this.isIndependentGuestWindowAllowed() && this.guestEngine3d) {
+      disposeCatDeskOccluderCache(this.guestEngine3d);
+      this.guestEngine3d.setKeyboardConfig('65', orientation, false, side);
+      setCatDeskRenderMode(this.guestEngine3d, this.isSharedDeskActive() ? 'occluder' : 'hidden');
+    }
+  }
+
   private buildIndependentGuestSyncPayload(): ExtendedVisitGuestSyncPayload | null {
     if (!this.room || this.phase !== 'visiting' || this.isExclusiveOverlayActive()) {
       return null;
@@ -2104,6 +2122,7 @@ export class DesktopVisitManager {
       peerCustomParts3D: this.getMatchedPeerCustomParts3D(),
       headphones: this.focusActive,
       keyboardOrientation: this.host.getKeyboardOrientation?.() ?? 'cat',
+      mouseSide: this.host.getMouseSide?.() ?? 'left',
       guestProp: this.peerGuestProp,
       anonymous: Boolean(this.room.anonymous),
       freeChatUnlocked: this.room.freeChatUnlocked !== false,
@@ -2928,7 +2947,7 @@ export class DesktopVisitManager {
   /** Host cat ALWAYS owns the mouse in independent-window mode (guest cat never tracks host's mouse!). */
   public getSharedDeskMouseOwner(): 'host' | 'guest' {
     if (!this.isSharedDeskActive() || this.usesIndependentGuestWindow()) return 'host';
-    return this.peekSide === 'left' ? 'guest' : 'host';
+    return this.peekSide === (this.host.getMouseSide?.() ?? 'left') ? 'guest' : 'host';
   }
 
   public handleSharedGuestKeyDown(vk: number, repeat: boolean, layoutId: KeyboardLayoutId): void {
@@ -2971,12 +2990,12 @@ export class DesktopVisitManager {
   }
 
   public handleSharedGuestMouseMove(nx: number, ny: number): void {
-    if (!this.isSharedDeskActive() || this.usesIndependentGuestWindow() || this.peekSide !== 'left' || !this.guestEngine3d) return;
+    if (this.getSharedDeskMouseOwner() !== 'guest' || !this.guestEngine3d) return;
     this.guestEngine3d.onGlobalMouseMove(nx, ny);
   }
 
   public handleSharedGuestMouseDown(btn: string): void {
-    if (!this.isSharedDeskActive() || this.usesIndependentGuestWindow() || this.peekSide !== 'left' || !this.guestEngine3d) return;
+    if (this.getSharedDeskMouseOwner() !== 'guest' || !this.guestEngine3d) return;
     this.guestEngine3d.onMouseDown(btn);
   }
 
@@ -2986,7 +3005,7 @@ export class DesktopVisitManager {
   }
 
   public handleSharedGuestMouseWheel(delta: number): void {
-    if (!this.isSharedDeskActive() || this.usesIndependentGuestWindow() || this.peekSide !== 'left' || !this.guestEngine3d) return;
+    if (this.getSharedDeskMouseOwner() !== 'guest' || !this.guestEngine3d) return;
     this.guestEngine3d.onMouseWheel(delta);
   }
 
@@ -5906,6 +5925,10 @@ export class DesktopVisitManager {
           skipDesk,
           maxDprCap: 1.25,
         });
+        if (!skipDesk) {
+          this.lastGuestDeskLayout = '';
+          this.syncGuestDeskLayout();
+        }
         this.guestEngine3d.showKeyBubbles = false;
         this.guestEngine3d.setTailKeyConfig('off', []);
         this.guestEngine3d.setKnittingSuppressed(true);

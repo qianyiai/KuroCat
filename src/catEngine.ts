@@ -1,3 +1,4 @@
+import type { MouseSide } from './deskOptions';
 import {
   KEYBOARD_LAYOUTS,
   getKeyboardLayout,
@@ -377,8 +378,18 @@ export class KuroCatEngine {
   private deskWidthScale(y: number): number {
     return 0.995 + (0.08 * y) / this.kbHeight;
   }
+  private mouseSide: MouseSide = 'left';
+  private get mouseSign(): number {
+    return this.mouseSide === 'right' ? 1 : -1;
+  }
+  private get mousePaw(): PawState {
+    return this.mouseSide === 'right' ? this.rightPaw : this.leftPaw;
+  }
+  private get typingPaw(): PawState {
+    return this.mouseSide === 'right' ? this.leftPaw : this.rightPaw;
+  }
   private get padCenterX(): number {
-    return -(this.kbWidth + this.padWidth) / 2 - 7;
+    return this.mouseSign * ((this.kbWidth + this.padWidth) / 2 + 7);
   }
   private get padCenterY(): number {
     return padCenterDepth(this.kbHeight, this.padDepth);
@@ -392,7 +403,7 @@ export class KuroCatEngine {
   public setTrackpad(enabled: boolean): void {
     if (this.pad.enabled === enabled) return;
     this.pad.setEnabled(enabled);
-    this.syncLayoutPositions();
+    this.syncPointerLayout();
     this.wakeAction();
   }
 
@@ -411,8 +422,8 @@ export class KuroCatEngine {
     if (points.length) {
       this.wakeCat(now, 'abrupt', false);
       this.lastMouseMoveAt = now;
-      this.leftPaw.mode = 'mouse';
-      this.leftPaw.lastActiveAt = now;
+      this.mousePaw.mode = 'mouse';
+      this.mousePaw.lastActiveAt = now;
     }
     this.wakeAction();
   }
@@ -1597,10 +1608,12 @@ export class KuroCatEngine {
   }
 
   private getNightLampBase2D(): { baseX: number; baseY: number } {
-    // Sit neatly behind the 2D desk mouse with generous left-margin clearance so neither
+    // Sit neatly behind the 2D desk mouse with generous side clearance so neither
     // the mouse nor the warm radial glow is ever occluded or sliced by the window border (#310).
     return {
-      baseX: Math.max(66, this.mouseBaseX + 12),
+      baseX: this.mouseSide === 'right'
+        ? Math.min(this.logicalW - 66, this.mouseBaseX - 12)
+        : Math.max(66, this.mouseBaseX + 12),
       baseY: Math.max(150, this.mouseBaseY - 24),
     };
   }
@@ -1953,23 +1966,24 @@ export class KuroCatEngine {
     // 1) Both hands occupied -> tail leaps in as a real third hand for any extra key!
     let leftHeld = 0;
     let rightHeld = 0;
-    let rightBusy = false;
+    let typingBusy = false;
     if (this.isAnimeSprite2DBreed()) {
-      const busy = this.activeAnimeRenderer().getHandBusyState(now);
+      const busy = this.activeAnimeRenderer().getHandBusyState(now, this.mouseSide);
       leftHeld = busy.leftHeld;
       rightHeld = busy.rightHeld;
-      rightBusy = busy.rightBusy;
+      typingBusy = busy.typingBusy;
     } else {
       for (const h of this.heldKeys.values()) {
         if (h.side === 'left') leftHeld += 1;
         else rightHeld += 1;
       }
-      rightBusy =
-        rightHeld > 0 || (this.rightPaw.mode === 'poke' && now - this.rightPaw.lastActiveAt < 135);
+      typingBusy =
+        (this.mouseSide === 'right' ? leftHeld : rightHeld) > 0 ||
+        (this.typingPaw.mode === 'poke' && now - this.typingPaw.lastActiveAt < 135);
     }
 
     const thirdHandBusy =
-      (activelyMousing && rightBusy) ||
+      (activelyMousing && typingBusy) ||
       (leftHeld > 0 && rightHeld > 0) ||
       leftHeld + rightHeld >= 2;
     if (thirdHandBusy) return true;
@@ -2031,8 +2045,14 @@ export class KuroCatEngine {
     if (!this.mouseVisible && !this.tabletActive) {
       this.kbCenterX = this.logicalW * 0.5;
       this.catCenterX = isBigFish ? this.logicalW * 0.5 : this.logicalW * 0.5 - 6;
-    } else if (this.pad.enabled && !this.tabletActive) {
-      this.kbCenterX += 24;
+    } else if (this.mouseSide === 'right') {
+      this.catCenterX = this.logicalW - this.catCenterX;
+      this.kbCenterX = this.logicalW - this.kbCenterX;
+      this.mouseBaseX = this.logicalW - this.mouseBaseX;
+      this.kbTiltRad *= -1;
+    }
+    if (this.mouseVisible && this.pad.enabled && !this.tabletActive) {
+      this.kbCenterX -= this.mouseSign * 24;
       const x = this.padCenterX * this.deskWidthScale(this.padCenterY);
       const y = this.padCenterY;
       const c = Math.cos(this.kbTiltRad);
@@ -2150,10 +2170,17 @@ export class KuroCatEngine {
     }
   }
 
+  private syncPointerLayout(): void {
+    const previousX = this.kbCenterX;
+    this.syncLayoutPositions();
+    if (previousX !== this.kbCenterX) this.rebindHeldKeys();
+  }
+
   public setTabletActive(active: boolean): void {
     const next = Boolean(active);
     if (next !== this.tabletActive) {
       this.tabletActive = next;
+      this.syncPointerLayout();
       if (!next) {
         this.tabletStrokes.length = 0;
         this.tabletWasDrawing = false;
@@ -2177,8 +2204,8 @@ export class KuroCatEngine {
       this.lastMouseMoveAt = -10000;
       this.lastMouseClickAt = -10000;
       this.mouseBadges.length = 0;
-      if (this.leftPaw.mode === 'mouse') {
-        this.leftPaw.mode = 'idle';
+      if (this.mousePaw.mode === 'mouse') {
+        this.mousePaw.mode = 'idle';
       }
     }
     this.syncLayoutPositions();
@@ -2259,7 +2286,24 @@ export class KuroCatEngine {
     }
   }
 
-  public setKeyboardConfig(layout: KeyboardLayoutId, orientation: KeyboardOrientation, white = false): void {
+  public setKeyboardConfig(
+    layout: KeyboardLayoutId,
+    orientation: KeyboardOrientation,
+    white = false,
+    mouseSide: MouseSide = 'left',
+  ): void {
+    const sideChanged = this.mouseSide !== mouseSide;
+    if (sideChanged) {
+      const previous = this.mousePaw;
+      this.mouseSide = mouseSide;
+      if (previous.mode === 'mouse') {
+        previous.mode = 'idle';
+        this.mousePaw.mode = 'mouse';
+        this.mousePaw.lastActiveAt = previous.lastActiveAt;
+      }
+      this.mouseBadges.length = 0;
+      this.bubbles.length = 0;
+    }
     this.whiteKeyboard = white && layout === 'macbook';
     const nextLayout: KeyboardLayoutId = normalizeKeyboardLayout(layout);
     const nextOrientation: KeyboardOrientation = orientation === 'viewer' ? 'viewer' : 'cat';
@@ -2282,15 +2326,70 @@ export class KuroCatEngine {
         anim.pressed = false;
         anim.pressAmount = 0;
       }
-      this.heldKeys.clear();
-      this.catTail.heldVks.clear();
-      this.catTailHeldAt.clear();
-      this.leftPaw.pos = { x: this.catCenterX - 18, y: this.catBaseY };
-      this.leftPaw.target = { x: this.catCenterX - 18, y: this.catBaseY };
-      this.rightPaw.pos = { x: this.catCenterX + 18, y: this.catBaseY };
-      this.rightPaw.target = { x: this.catCenterX + 18, y: this.catBaseY };
+    }
+    if (layoutChanged || sideChanged || orientationChanged) {
+      this.rebindHeldKeys();
     }
     this.wakeAction();
+  }
+
+  private keyPawTarget(spec: KeySpec, center: Vec2, mousing: boolean, previous?: MouseSide) {
+    const cat = this.keyboardOrientation === 'cat';
+    const layout = getKeyboardLayout(this.keyboardLayout);
+    const col = spec.uStart + spec.uWidth * 0.5;
+    const split = this.keyboardLayout === '108' ? (cat ? 12.2 : 8.4)
+      : this.keyboardLayout === '98' ? (cat ? 10.6 : 8.0) : 7.5;
+    let chosen = this.typingPaw;
+    if (!mousing) {
+      if (spec.id === 'space') {
+        if (!previous) this.lastSpacePaw = this.lastSpacePaw === 'left' ? 'right' : 'left';
+        chosen = (previous ?? this.lastSpacePaw) === 'left' ? this.leftPaw : this.rightPaw;
+      } else {
+        chosen = (cat ? layout.totalUnits - col : col) < split ? this.leftPaw : this.rightPaw;
+      }
+    }
+    const fraction = cat === (chosen.side === 'left') ? 0.68 : 0.32;
+    const targetPoint = spec.id === 'space'
+      ? this.projectKeyboardPoint(spec.uStart + spec.uWidth * fraction, (spec.rowY ?? spec.row) + 0.50)
+      : center;
+    return { chosen, targetPoint };
+  }
+
+  private rebindHeldKeys(): void {
+    const resolve = (vk: number) => {
+      const spec = resolveKeyByVk(vk, this.keyboardLayout);
+      const anim = spec && this.keyAnims.get(spec.id);
+      if (anim) anim.pressed = true;
+      return spec;
+    };
+    if (this.isAnimeSprite2DBreed()) {
+      this.activeAnimeRenderer().rebindHeldKeys(this.buildDaFeiYuLayout(), (vk, tail) => {
+        const spec = resolve(vk);
+        return spec && (tail ? this.getTailTargetPoint(spec) : this.getKeyWorldCenter(spec));
+      });
+      return;
+    }
+    for (const [vk, held] of this.heldKeys) {
+      const spec = resolve(vk);
+      if (!spec) {
+        this.heldKeys.delete(vk);
+        continue;
+      }
+      const { chosen, targetPoint } = this.keyPawTarget(spec, this.getKeyWorldCenter(spec), this.mousePaw.mode === 'mouse', held.side);
+      Object.assign(held, this.clampToKeyboardSurface(targetPoint), { side: chosen.side, specId: spec.id });
+    }
+    for (const vk of this.catTail.heldVks) {
+      const spec = resolve(vk);
+      if (!spec) {
+        this.catTail.heldVks.delete(vk);
+        this.catTailHeldAt.delete(vk);
+        continue;
+      }
+      const target = this.getTailTargetPoint(spec);
+      this.catTail.targetX = target.x;
+      this.catTail.targetY = target.y;
+    }
+    if (!this.catTail.heldVks.size && !this.gamepadActive) this.catTail.active = false;
   }
 
   private buildDaFeiYuLayout(): DaFeiYuLayout {
@@ -2334,6 +2433,7 @@ export class KuroCatEngine {
       kbWidth: this.kbWidth,
       kbHeight: this.kbHeight,
       kbTiltRad: this.kbTiltRad,
+      mouseSide: this.mouseSide,
       mouseBtnX: this.pad.enabled && !this.tabletActive ? padPoint.x : mx + localBtnX * c - localBtnY * s,
       mouseBtnY: this.pad.enabled && !this.tabletActive ? padPoint.y : my + localBtnX * s + localBtnY * c,
       cursor: cursorPt,
@@ -2385,7 +2485,7 @@ export class KuroCatEngine {
   private kbHeight = 74;
   private kbTiltRad = (3.4 * Math.PI) / 180;
 
-  // True-scale white oval mouse / optional drawing tablet to the left of keyboard + optional 2D Pro Gamepad
+  // True-scale white oval mouse / optional drawing tablet beside the keyboard + optional 2D Pro Gamepad
   private mouseVisible = true;
   private tabletActive = false;
   private gamepadActive = false;
@@ -2630,7 +2730,7 @@ export class KuroCatEngine {
   private peekTransform = { tx: 0, ty: 0, rot: 0, pivotX: 196, pivotY: 136 };
 
   // Spine-shear deformation state (exact measured flexible cat spine + playful typing body/head sway!)
-  private spineLean = 0;    // -1 (mouse lean: head shifts -46px left while hips stay anchored!) .. +1
+  private spineLean = 0;    // -1 (mouse lean: head shifts 46px while hips stay anchored!) .. +1
   private headTilt = 0;
   private typingHunch = 0;  // 0..1 lowers head & rounds posture slightly when typing
   private typingSway = 0;   // -1..+1 lively left-right torso & head sway while typing!
@@ -3090,12 +3190,12 @@ export class KuroCatEngine {
   private getNightLampHandle2D(): Vec2 {
     const { baseX, baseY } = this.getNightLampBase2D();
     const scale = 0.72;
-    const anchorX = baseX + 18 * scale;
+    const anchorX = baseX - this.mouseSign * 18 * scale;
     const anchorY = baseY - 86 * scale;
     const chainLen = (34 + this.lampPullDrop * 20) * scale;
     const swing = this.lampChainSwing + this.lampPullDrop * 0.14;
     return {
-      x: anchorX + Math.sin(swing) * chainLen,
+      x: anchorX - this.mouseSign * Math.sin(swing) * chainLen,
       y: anchorY + Math.cos(swing) * chainLen + 4 * scale,
     };
   }
@@ -4122,7 +4222,7 @@ export class KuroCatEngine {
     // t in [0..1]: 0 = ear tips, 1 = seated base on desk
     const u = Math.max(0, Math.min(1, 1 - t)); // 0 at hips, 1 at head
     const shearCurve = u * u * (3 - 2 * u); // smoothstep from hips up to head!
-    // Measured mouse-lean shift (-46px at head) + lively typing left-right body/head sway (+-25px)!
+    // Measured mouse-lean shift (46px at head) + lively typing left-right body/head sway (+-25px)!
     const leanAmp = this.keyboardLayout === '108' ? 76 : this.keyboardLayout === '98' ? 62 : 46;
     const scruffSwingX = this.scruffAmount * this.scruffSwing * 30 * Math.pow(Math.max(0, t - 0.14), 1.3);
     const peekCalm = 1 - Math.max(0, Math.min(1, this.peekAmount));
@@ -4215,7 +4315,7 @@ export class KuroCatEngine {
     const spec = resolveKeyByVk(vk, this.keyboardLayout);
     if (!spec) return;
     if (fromDirectClick && !repeat) {
-      // User clicked a key directly on KuroCat's desktop keyboard: free the left paw from the mouse
+      // User clicked a key directly on KuroCat's desktop keyboard: free the mouse paw
       // so both paws and tail animate naturally just like real typing.
       this.lastMouseMoveAt = -10000;
       this.mouseLeftDown = false;
@@ -4304,9 +4404,6 @@ export class KuroCatEngine {
     this.lastKeyBias = keyBias;
     this.typingGroovePhase += 1.22 * (synthetic ? 0.55 : 1);
 
-    let targetPoint = rawKeyPt;
-    let chosen: PawState;
-
     if (useTail) {
       const clampedTailPt = this.getTailTargetPoint(spec);
       if (!this.catTail.active && this.catTail.reach < 0.08) {
@@ -4347,41 +4444,7 @@ export class KuroCatEngine {
       return;
     }
 
-    const splitCol =
-      this.keyboardLayout === '108'
-        ? isCatFacing
-          ? 12.2
-          : 8.4
-        : this.keyboardLayout === '98'
-          ? isCatFacing
-            ? 10.6
-            : 8.0
-          : 7.5;
-
-    if (spec.id === 'space') {
-      if (activelyMousing) {
-        chosen = this.rightPaw;
-      } else {
-        this.lastSpacePaw = this.lastSpacePaw === 'left' ? 'right' : 'left';
-        chosen = this.lastSpacePaw === 'left' ? this.leftPaw : this.rightPaw;
-      }
-      const spaceU = isCatFacing
-        ? chosen.side === 'left'
-          ? spec.uStart + spec.uWidth * 0.68
-          : spec.uStart + spec.uWidth * 0.32
-        : chosen.side === 'left'
-          ? spec.uStart + spec.uWidth * 0.32
-          : spec.uStart + spec.uWidth * 0.68;
-      const rY = spec.rowY ?? spec.row;
-      targetPoint = this.projectKeyboardPoint(spaceU, rY + 0.50);
-    } else if (activelyMousing) {
-      chosen = this.rightPaw;
-    } else if (screenKeyCol < splitCol) {
-      chosen = this.leftPaw;
-    } else {
-      chosen = this.rightPaw;
-    }
-
+    const { chosen, targetPoint } = this.keyPawTarget(spec, rawKeyPt, activelyMousing);
     const sideSign = chosen.side === 'left' ? -1 : 1;
     this.strikeRockVel += sideSign * (1.75 + this.typingEnergy * 1.25) * impulseScale;
     this.headTiltSpring.kick(sideSign * 0.42 * impulseScale);
@@ -4520,8 +4583,8 @@ export class KuroCatEngine {
     this.tabletTargetPenY = (Math.max(0, Math.min(1, ny)) - 0.5) * 2 * dir;
     this.lastMouseMoveAt = now;
 
-    this.leftPaw.mode = 'mouse';
-    this.leftPaw.lastActiveAt = now;
+    this.mousePaw.mode = 'mouse';
+    this.mousePaw.lastActiveAt = now;
   }
 
   private getMouseButtonColors(): { left: string; right: string; middle: string } {
@@ -4554,7 +4617,7 @@ export class KuroCatEngine {
     const color = button === 'left' ? colors.left : button === 'right' ? colors.right : colors.middle;
     const mx = this.mouseBaseX + this.mouseOffsetX;
     const my = this.mouseBaseY + this.mouseOffsetY;
-    // Mouse stays cat-facing in both keyboard orientations (#92): LMB = inner/+X, RMB = outer/-X
+    // Mouse stays cat-facing in both keyboard orientations (#92): LMB = +X, RMB = -X
     const sideShift = button === 'left' ? 10 : button === 'right' ? -10 : 0;
 
     if (this.mouseBadges.length >= 2) {
@@ -4564,7 +4627,7 @@ export class KuroCatEngine {
       id: this.nextBubbleId++,
       label,
       color,
-      x: Math.max(24, mx + sideShift),
+      x: Math.max(24, Math.min(this.logicalW - 24, mx + sideShift)),
       y: my - 30,
       createdAt: now,
       lifetime: 560,
@@ -4598,13 +4661,13 @@ export class KuroCatEngine {
 
     this.lastMouseMoveAt = now;
     this.lastMouseClickAt = now;
-    this.dafeiyu.resetLeftHandForMouse();
+    this.dafeiyu.resetMouseHand(this.mouseSide);
     this.dafeiyu.onMouseAction(now);
-    this.animeChibi.resetLeftHandForMouse();
+    this.animeChibi.resetMouseHand(this.mouseSide);
     this.animeChibi.onMouseAction(now);
-    this.leftPaw.mode = 'mouse';
-    this.leftPaw.impactSquash = 0.72;
-    this.leftPaw.lastActiveAt = now;
+    this.mousePaw.mode = 'mouse';
+    this.mousePaw.impactSquash = 0.72;
+    this.mousePaw.lastActiveAt = now;
   }
 
   public onMouseUp(button: string): void {
@@ -4639,12 +4702,12 @@ export class KuroCatEngine {
     this.mouseScrollFlash = 1;
     this.lastMouseMoveAt = now;
     this.lastMouseClickAt = now;
-    this.dafeiyu.resetLeftHandForMouse();
+    this.dafeiyu.resetMouseHand(this.mouseSide);
     this.dafeiyu.onMouseAction(now);
-    this.animeChibi.resetLeftHandForMouse();
+    this.animeChibi.resetMouseHand(this.mouseSide);
     this.animeChibi.onMouseAction(now);
-    this.leftPaw.mode = 'mouse';
-    this.leftPaw.lastActiveAt = now;
+    this.mousePaw.mode = 'mouse';
+    this.mousePaw.lastActiveAt = now;
   }
 
   private resetPetStrokes(): void {
@@ -4871,8 +4934,9 @@ export class KuroCatEngine {
     if (this.bubbles.length >= 6) {
       this.bubbles.shift();
     }
-    const minX = this.keyboardLayout === '108' ? 145 : this.keyboardLayout === '98' ? 136 : 125;
-    const maxX = this.logicalW - 105;
+    const inset = this.keyboardLayout === '108' ? 145 : this.keyboardLayout === '98' ? 136 : 125;
+    const minX = this.mouseSide === 'left' ? inset : 105;
+    const maxX = this.logicalW - (this.mouseSide === 'left' ? 105 : inset);
     const baseX = Math.max(minX, Math.min(maxX, keyX * 0.45 + this.kbCenterX * 0.55));
     const staggerY = 258 + ((this.nextBubbleId % 3) - 1) * 10 + (Math.random() - 0.5) * 6;
     this.bubbles.push({
@@ -4897,9 +4961,10 @@ export class KuroCatEngine {
     const widths = this.bubbles.map((b) => (b.isSpace ? 40 : Math.max(25, b.label.length * 7.5 + 14)));
     const gap = 3.5;
     const totalW = widths.reduce((a, b) => a + b, 0) + gap * (count - 1);
-    const anchor = this.kbCenterX + 12;
-    const leftBound = this.keyboardLayout === '108' ? 140 : this.keyboardLayout === '98' ? 133 : 126;
-    const rightBound = this.logicalW - 82;
+    const anchor = this.kbCenterX - this.mouseSign * 12;
+    const inset = this.keyboardLayout === '108' ? 140 : this.keyboardLayout === '98' ? 133 : 126;
+    const leftBound = this.mouseSide === 'left' ? inset : 82;
+    const rightBound = this.logicalW - (this.mouseSide === 'left' ? 82 : inset);
     let cursor = Math.max(leftBound, Math.min(rightBound - totalW, anchor - totalW * 0.5));
 
     for (let i = 0; i < count; i++) {
@@ -5719,7 +5784,7 @@ export class KuroCatEngine {
     this.kbBounce = Math.max(0, this.kbBounce - dt * 15);
 
     // Playful left-right body & head groove sway during pure typing (damped cleanly while peeking so head stays centered between paws!)
-    const pureTypingActive = !peekWanted && isTypingRecently && this.leftPaw.mode !== 'mouse';
+    const pureTypingActive = !peekWanted && isTypingRecently && this.mousePaw.mode !== 'mouse';
     if (pureTypingActive) {
       this.typingGroovePhase += dt * (4.8 + this.typingEnergy * 5.2);
     }
@@ -5731,7 +5796,7 @@ export class KuroCatEngine {
       ? 0
       : pureTypingActive
         ? Math.max(-1.1, Math.min(1.1, grooveWave * 0.72 + this.lastKeyBias * 0.55)) * typingMotionAtten
-        : this.leftPaw.mode === 'mouse' && isTypingRecently
+        : this.mousePaw.mode === 'mouse' && isTypingRecently
           ? Math.sin(this.typingGroovePhase) * 0.16 * typingMotionAtten
           : kneadSway;
     for (let s = 0; s < eulerSteps; s++) {
@@ -5742,11 +5807,9 @@ export class KuroCatEngine {
 
     // Measured spine-shear lean via 240Hz spring (1.9 Hz -> organic weighty follow-through!)
     let targetLean = 0;
-    if (!peekWanted && this.leftPaw.mode === 'mouse') {
+    if (!peekWanted && this.mousePaw.mode === 'mouse') {
       const mouseSweepBias = (this.mouseOffsetX / 18) * 0.22;
-      targetLean = this.rightPaw.mode === 'poke'
-        ? -0.52 + mouseSweepBias
-        : -0.96 + mouseSweepBias;
+      targetLean = this.mouseSign * (this.typingPaw.mode === 'poke' ? 0.52 : 0.96) + mouseSweepBias;
     } else if (!peekWanted && this.catTail.reach > 0.05) {
       const tailDir = Math.max(-1, Math.min(1, (this.catTail.tipX - this.catCenterX) / (this.kbWidth * 0.5)));
       targetLean = tailDir * 0.14 * this.catTail.reach;
@@ -6047,7 +6110,7 @@ export class KuroCatEngine {
       const penFollow = 1 - Math.exp(-18 * dt);
       this.tabletPenX += (this.tabletTargetPenX - this.tabletPenX) * penFollow;
       this.tabletPenY += (this.tabletTargetPenY - this.tabletPenY) * penFollow;
-      const drawingNow = this.mouseLeftDown && this.leftPaw.mode === 'mouse' && !this.privacyMode;
+      const drawingNow = this.mouseLeftDown && this.mousePaw.mode === 'mouse' && !this.privacyMode;
       if (drawingNow) {
         const u = Math.max(0.05, Math.min(0.95, 0.5 + this.tabletPenX * 0.39));
         const v = Math.max(0.05, Math.min(0.95, 0.5 + this.tabletPenY * 0.37));
@@ -6211,7 +6274,7 @@ export class KuroCatEngine {
       : this.treatActive && this.treatPhase !== 'idle'
         ? treatFace
         : this.lampLookWeight > 0.05
-          ? -9.2 * this.lampLookWeight
+          ? this.mouseSign * 9.2 * this.lampLookWeight
           : gx * (5.2 + curiousClamped * 3.8) * (1 - this.crossAmount * 0.75) * (1 - this.tailGlanceAmount * 0.7) * (1 - this.thinkAmt * 0.75) +
             huffFace +
             lookFace +
@@ -6425,6 +6488,7 @@ export class KuroCatEngine {
       paw.target = paw.side === 'left' ? limbs.left : limbs.right;
     } else if (
       paw.side === 'right' &&
+      paw.mode !== 'mouse' &&
       !this.isAnimeSprite2DBreed() &&
       this.thinkWanted &&
       this.thinkAmt > 0.08 &&
@@ -6479,7 +6543,7 @@ export class KuroCatEngine {
         paw.impactSquash = Math.max(paw.impactSquash, press * 0.55);
       }
     } else if (
-      paw.side === 'left' &&
+      paw === this.mousePaw &&
       this.lampPawWeight > 0.05 &&
       !heldKey &&
       !this.isAnimeSprite2DBreed()
@@ -6488,7 +6552,7 @@ export class KuroCatEngine {
       const handle = this.getNightLampHandle2D();
       const approachOff = (1 - this.lampPawWeight) * 16;
       paw.target = {
-        x: handle.x + 4 + approachOff,
+        x: handle.x - this.mouseSign * (4 + approachOff),
         y: handle.y - 2 + (1 - this.lampPawWeight) * 8,
       };
     } else if (
@@ -6509,19 +6573,19 @@ export class KuroCatEngine {
     }
 
     if (paw.mode === 'mouse') {
-      if (paw.side === 'left' && this.plazaSprite2d.isActive()) {
+      if (paw === this.mousePaw && this.plazaSprite2d.isActive()) {
         const baseSp = this.spinePoint(1.0, 0);
-        paw.target = { x: baseSp.x - 19, y: baseSp.y };
+        paw.target = { x: baseSp.x + sideSign * 19, y: baseSp.y };
       } else if (this.tabletActive && !this.isAnimeSprite2DBreed()) {
         const tm = this.getTablet2DMetrics();
         paw.target = {
-          x: tm.nibX + 8.5,
+          x: tm.nibX - this.mouseSign * 8.5,
           y: tm.nibY - 12.5 + this.mouseLeftPress * 3.2,
         };
       } else {
         const lrBias = this.mouseLeftPress - this.mouseRightPress;
         const anyClickPress = Math.max(this.mouseLeftPress, this.mouseRightPress, this.mouseMiddlePress);
-        // Mouse always stays cat-facing (#92): palm heel at TOP, LMB = inner/+X, RMB = outer/-X
+        // Mouse always stays cat-facing (#92): palm heel at TOP, LMB = +X, RMB = -X
         paw.target = this.pad.enabled
           ? this.padWorldPoint()
           : {
@@ -6561,7 +6625,7 @@ export class KuroCatEngine {
       } else if (paw.mode === 'poke') {
         paw.pokeTime += dt;
         if (paw.pokeTime > 0.13) {
-          if (paw.side === 'left' && (this.mouseLeftDown || this.mouseRightDown || now - this.lastMouseMoveAt < 450)) {
+          if (paw === this.mousePaw && (this.mouseLeftDown || this.mouseRightDown || now - this.lastMouseMoveAt < 450)) {
             paw.mode = 'mouse';
           } else if (now - this.lastAnyKeyAt < 650 || this.heldKeys.size > 0) {
             paw.mode = 'curled';
@@ -6850,7 +6914,7 @@ export class KuroCatEngine {
           : null;
 
       if (
-        !spriteMouseActive &&
+        (!spriteMouseActive || this.mouseSide === 'right') &&
         ((this.leftPaw.mode === 'poke' && now - this.leftPaw.lastActiveAt < 130) ||
           this.leftPaw.impactSquash > 0.15)
       ) {
@@ -6904,6 +6968,7 @@ export class KuroCatEngine {
         sleepAmount: this.sleepAmount,
         blinkProgress: this.blinkProgress,
         privacyMode: this.privacyMode,
+        mouseSide: this.mouseSide,
         mouseActive: spriteMouseActive,
         mouseLeftDown: this.mouseLeftDown,
         mouseRightDown: this.mouseRightDown,
@@ -8276,9 +8341,10 @@ export class KuroCatEngine {
     const { baseX, baseY } = this.getNightLampBase2D();
     const popScale = (0.86 + 0.14 * pres) * 0.72;
     const popRise = (1 - pres) * 5;
-    // Clamp glow radii strictly inside the left/bottom canvas boundaries so the warm halo
+    // Clamp glow radii inside the canvas boundaries so the warm halo
     // always fades softly to zero without ever getting flat-sliced at the transparent border (#310).
-    const maxLeftLocal = Math.max(24, (baseX - 4) / popScale);
+    const margin = this.mouseSide === 'right' ? this.logicalW - baseX : baseX;
+    const maxLeftLocal = Math.max(24, (margin - 4) / popScale);
 
     ctx.save();
     ctx.globalAlpha = Math.min(1, pres * 1.15);
@@ -8288,8 +8354,8 @@ export class KuroCatEngine {
     // 1) Warm radial ambient halo & soft desk light pool (when lit)
     if (glow > 0.01) {
       const poolScaleX = 1.12;
-      const poolCenterX = 24;
-      const poolR = Math.max(36, Math.min(76, (baseX - 4) / (popScale * poolScaleX) + poolCenterX));
+      const poolCenterX = -this.mouseSign * 24;
+      const poolR = Math.max(36, Math.min(76, (margin - 4) / (popScale * poolScaleX) + Math.abs(poolCenterX)));
       const poolGrad = ctx.createRadialGradient(poolCenterX, 4, 4, poolCenterX, 4, poolR);
       poolGrad.addColorStop(0, `rgba(255, 204, 118, ${(0.26 * glow).toFixed(3)})`);
       poolGrad.addColorStop(0.42, `rgba(255, 174, 78, ${(0.10 * glow).toFixed(3)})`);
@@ -8374,12 +8440,12 @@ export class KuroCatEngine {
     ctx.ellipse(0, -58, 6.2, 2.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 5) Vintage beaded brass pull-chain + turned acorn finial (cat-facing right side!)
+    // 5) Vintage beaded brass pull-chain + turned acorn finial
     const chainLen = 34 + this.lampPullDrop * 20;
     const swing = this.lampChainSwing + this.lampPullDrop * 0.14;
     ctx.save();
-    ctx.translate(20, -86);
-    ctx.rotate(-swing);
+    ctx.translate(-this.mouseSign * 20, -86);
+    ctx.rotate(this.mouseSign * swing);
     ctx.strokeStyle = glow > 0.1 ? '#f2cc74' : '#be964c';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -9446,12 +9512,13 @@ export class KuroCatEngine {
     nibX: number;
     nibY: number;
   } {
-    const cx = this.keyboardLayout === '108' ? 48 : this.keyboardLayout === '98' ? 46 : 48;
+    const inset = this.keyboardLayout === '98' ? 46 : 48;
+    const cx = this.mouseSide === 'right' ? this.logicalW - inset : inset;
     const cy = this.mouseBaseY + this.deskHopY * 1.35 + 4;
     const w = 68;
     const h = 50;
-    const tilt = -0.055;
-    const padLeft = -16;
+    const tilt = this.mouseSign * 0.055;
+    const padLeft = this.mouseSide === 'right' ? -30 : -16;
     const padTop = -19;
     const padW = 46;
     const padH = 38;
@@ -9498,16 +9565,17 @@ export class KuroCatEngine {
     this.roundRect(ctx, -tm.w * 0.5, -tm.h * 0.5, tm.w, tm.h, 6.5);
     ctx.fill();
 
-    // Left bezel: tiny LED status indicator + 4 express keys (matching classic Wacom/Huion layout!)
+    // Keep the indicator and express keys on the outer bezel.
+    const bezelX = this.mouseSide === 'right' ? tm.w * 0.5 - 13 : -tm.w * 0.5 + 4.5;
     const ledOn = Math.max(lPress, rPress * 0.6) > 0.1;
     ctx.fillStyle = ledOn ? colors.left : '#535b6e';
-    this.roundRect(ctx, -tm.w * 0.5 + 4.5, -tm.h * 0.5 + 5.0, 8.5, 2.6, 1.3);
+    this.roundRect(ctx, bezelX, -tm.h * 0.5 + 5.0, 8.5, 2.6, 1.3);
     ctx.fill();
 
     for (let i = 0; i < 4; i++) {
       const ky = -13.5 + i * 8.6;
       ctx.fillStyle = '#484f60';
-      this.roundRect(ctx, -tm.w * 0.5 + 4.5, ky, 8.5, 6.2, 1.8);
+      this.roundRect(ctx, bezelX, ky, 8.5, 6.2, 1.8);
       ctx.fill();
       ctx.strokeStyle = 'rgba(18, 20, 26, 0.72)';
       ctx.lineWidth = 0.85;
@@ -10021,7 +10089,7 @@ export class KuroCatEngine {
   private drawTabletStylus(ctx: CanvasRenderingContext2D, peekP: number): void {
     const tm = this.getTablet2DMetrics();
     const colors = this.getMouseButtonColors();
-    const holding = this.leftPaw.mode === 'mouse';
+    const holding = this.mousePaw.mode === 'mouse';
     const press = this.mouseLeftPress;
     const hoverLift = holding ? (1 - press) * 3.0 : 0;
 
@@ -10032,11 +10100,11 @@ export class KuroCatEngine {
     }
     if (holding) {
       ctx.translate(tm.nibX, tm.nibY - hoverLift);
-      ctx.rotate(-0.44 - press * 0.08);
+      ctx.rotate(this.mouseSign * (0.44 + press * 0.08));
     } else {
       // Resting neatly diagonally across the tablet when paw is tucked on belly
-      ctx.translate(tm.cx + 4, tm.cy + 8);
-      ctx.rotate(-1.26);
+      ctx.translate(tm.cx - this.mouseSign * 4, tm.cy + 8);
+      ctx.rotate(this.mouseSign * 1.26);
     }
 
     // Soft pen shadow on pad when pressed close
@@ -11555,10 +11623,10 @@ export class KuroCatEngine {
       ctx.save();
       ctx.globalAlpha = paw.idleWeight;
 
-      if (paw.side === 'right' && this.leftPaw.mode === 'mouse') {
+      if (paw === this.typingPaw && this.mousePaw.mode === 'mouse') {
         const sh = this.getLiveShoulder(paw, breath);
         const baseSp = this.spinePoint(1.0, breath);
-        this.drawPlumpCatArm(ctx, 'right', sh.x, sh.y + 4, baseSp.x + 30, baseSp.y - 2, 0, true);
+        this.drawPlumpCatArm(ctx, paw.side, sh.x, sh.y + 4, baseSp.x - this.mouseSign * 30, baseSp.y - 2, 0, true);
       } else {
         // Exact 4-line seated leg silhouette from ORIG 0.3s (outer curved leg line + crisp inner center-gap line!)
         const topSp = this.spinePoint(0.66, breath);

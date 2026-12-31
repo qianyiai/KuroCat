@@ -1,3 +1,4 @@
+import type { MouseSide } from './deskOptions';
 import * as THREE from 'three';
 import { macbookFinishes } from './macbookFinish';
 import { paintMacBookLegend } from './macbookLegend';
@@ -814,6 +815,14 @@ export class KeyboardAndMouse3D {
 
   private layoutId: KeyboardLayoutId = '65';
   private orientation: KeyboardOrientation = 'cat';
+  private mouseSide: MouseSide = 'left';
+  /** Viewer space. Keep the key atlas and button identities independent of placement. */
+  public get mouseSign(): -1 | 1 {
+    return this.mouseSide === 'right' ? 1 : -1;
+  }
+  public get boardHomeX(): number {
+    return -this.mouseSign * 0.24;
+  }
   private whiteKeyboard = false;
   private readonly macSideColor = new THREE.Color();
   public readonly pad = new Trackpad();
@@ -878,6 +887,8 @@ export class KeyboardAndMouse3D {
   // Sleek 3D Drawing Tablet + Stylus Pen with live fading glowing strokes
   private tabletActive = false;
   private readonly tabletGroup = new THREE.Group();
+  private readonly tabletHousing = new THREE.Group();
+  private readonly tabletSurface = new THREE.Group();
   private readonly tabletHome = new THREE.Vector3(-1.26, 0.015, 1.04);
   private readonly stylusGroup = new THREE.Group();
   private readonly tabletLedMat: THREE.MeshBasicMaterial;
@@ -1001,13 +1012,13 @@ export class KeyboardAndMouse3D {
     });
 
     // Subtle playful KuroCat keyboard tilt matching original catEngine.ts
-    this.boardGroup.position.set(0.24, 0.015, 1.08);
+    this.boardGroup.position.set(this.boardHomeX, 0.015, 1.08);
     this.boardGroup.rotation.set(0.06, -0.042, 0);
     this.deskGroup.add(this.boardGroup);
 
     // Build Cordless KuroCat Oval Split-Plate Mini Mouse
     this.mouseGroup.position.copy(this.mouseHome);
-    this.mouseShape.rotation.y = -0.10;
+    this.mouseShape.rotation.y = this.mouseSign * 0.10;
     this.mouseGroup.add(this.mouseShape);
 
     const MW = 0.165;
@@ -1558,7 +1569,9 @@ export class KeyboardAndMouse3D {
     this.stylusGroup.position.set(this.tabletPadCenterX, TH + 0.024, 0);
     this.stylusGroup.rotation.set(0.22, 0, -0.34);
 
-    this.tabletGroup.add(tabletShadow, tabletBodyMesh, tabletLed, padOverlayMesh, this.stylusGroup);
+    this.tabletHousing.add(tabletBodyMesh, tabletLed);
+    this.tabletSurface.add(padOverlayMesh, this.stylusGroup);
+    this.tabletGroup.add(tabletShadow, this.tabletHousing, this.tabletSurface);
     this.deskGroup.add(this.tabletGroup);
 
     // Build Sculpted 3D KuroCat Pro Gamepad (Plan A: flat-on-desk oversized Pro Controller, cat-facing)
@@ -2251,24 +2264,41 @@ export class KeyboardAndMouse3D {
     this.padDots.instanceMatrix.needsUpdate = true;
   }
 
-  public rebuildBoard(layoutId: KeyboardLayoutId, orientation: KeyboardOrientation, white = false): void {
+  public rebuildBoard(
+    layoutId: KeyboardLayoutId,
+    orientation: KeyboardOrientation,
+    white = false,
+    mouseSide: MouseSide = 'left',
+  ): void {
     white = white && layoutId === 'macbook';
     // Skip redundant rebuild if nothing changed and meshes already exist
     if (
       this.sideInstanced &&
       this.layoutId === layoutId &&
       this.orientation === orientation &&
+      this.mouseSide === mouseSide &&
       this.whiteKeyboard === white
     ) {
       return;
     }
 
+    // A VK can map to different caps on different layouts (e.g. 65% F1 shares 1).
+    const held = this.layoutId === layoutId
+      ? [...this.activeKeys].filter((key) => key.down).map((key) => key.spec.id)
+      : [];
     const orientationChanged = Boolean(this.sideInstanced) && this.orientation !== orientation;
     this.whiteKeyboard = white;
     const finish = macbookFinishes[white ? 'white' : 'black'];
     this.macSideColor.set(white ? finish.side : '#18191c');
     this.layoutId = layoutId;
     this.orientation = orientation;
+    this.mouseSide = mouseSide;
+    const sign = this.mouseSign;
+    this.boardGroup.rotation.y = sign * 0.042;
+    this.tabletGroup.rotation.y = -sign * 0.04;
+    // Move the express keys outside and translate the drawing area without reversing strokes.
+    this.tabletHousing.scale.x = -sign;
+    this.tabletSurface.position.x = sign > 0 ? -2 * this.tabletPadCenterX : 0;
     if (orientationChanged) {
       this.mouseTarget.x = -this.mouseTarget.x;
       this.mouseTarget.z = -this.mouseTarget.z;
@@ -2295,7 +2325,7 @@ export class KeyboardAndMouse3D {
     if (isCatFacing) this.padGroup.rotateY(Math.PI);
 
     // Keep mouse cat-facing in both keyboard orientations (#92) so the paw rests on the palm heel without covering RMB
-    this.mouseShape.rotation.y = -0.10;
+    this.mouseShape.rotation.y = this.mouseSign * 0.10;
     this.mouseLabelLMat.map = makeMouseLabelTexture('L', true);
     this.mouseLabelRMat.map = makeMouseLabelTexture('R', true);
     this.mouseLabelLMat.needsUpdate = true;
@@ -2310,18 +2340,18 @@ export class KeyboardAndMouse3D {
     this.boardH = mac ? 0.042 : 0.112;
     this.capH = mac ? 0.016 : layoutId === '108' ? 0.048 : layoutId === '98' ? 0.052 : 0.056;
 
-    this.boardGroup.position.set(0.24, 0.015, 1.08);
+    this.boardGroup.position.set(this.boardHomeX, 0.015, 1.08);
     this.padHome
-      .set(-(W + this.padWidth) / 2 - 0.052, 0, padCenterDepth(D, this.padDepth))
+      .set(sign * ((W + this.padWidth) / 2 + 0.052), 0, padCenterDepth(D, this.padDepth))
       .applyQuaternion(this.boardGroup.quaternion)
       .add(this.boardGroup.position);
     this.mouseHome.set(
-      layoutId === '108' ? -1.42 : layoutId === '98' ? -1.33 : -1.16,
+      sign * (layoutId === '108' ? 1.42 : layoutId === '98' ? 1.33 : 1.16),
       0.015,
       layoutId === '98' ? 0.60 : 0.62,
     );
     this.tabletHome.set(
-      layoutId === '108' ? -1.56 : layoutId === '98' ? -1.42 : -1.26,
+      sign * (layoutId === '108' ? 1.56 : layoutId === '98' ? 1.42 : 1.26),
       0.015,
       1.03,
     );
@@ -2463,6 +2493,7 @@ export class KeyboardAndMouse3D {
     this.privacyPlate.renderOrder = 30;
     this.privacyPlate.visible = false;
     this.boardGroup.add(this.privacyPlate);
+    for (const id of held) this.setKeyDown(id, true);
 
     this.deskGroup.updateMatrixWorld(false);
     this.boardGroup.updateMatrixWorld(false);
@@ -2563,13 +2594,13 @@ export class KeyboardAndMouse3D {
     }
   }
 
-  public keyTopWorld(id: string, out = new THREE.Vector3()): THREE.Vector3 {
+  public keyTopWorld(id: string, out = new THREE.Vector3(), atRest = false): THREE.Vector3 {
     const k = this.keys.get(id);
     this.deskGroup.updateMatrixWorld(false);
     this.boardGroup.updateMatrixWorld(false);
-    if (!k) return out.set(0.24, this.boardH + this.capH, 1.08);
+    if (!k) return out.set(this.boardHomeX, this.boardH + this.capH, 1.08);
     return out
-      .set(k.x, this.boardH + 0.008 + this.capH - k.depth, k.z)
+      .set(k.x, this.boardH + 0.008 + this.capH - (atRest ? 0 : k.depth), k.z)
       .applyMatrix4(this.boardGroup.matrixWorld);
   }
 
@@ -2584,9 +2615,11 @@ export class KeyboardAndMouse3D {
     this.boardGroup.updateMatrixWorld(false);
     if (!k) return out.set(pawSide * 0.26, this.boardH + this.capH, 0.90);
     const halfSpan = Math.max(0.4, this.boardWidth * 0.5 - 0.12);
-    const minX = Math.max(-halfSpan, pawSide < 0 ? -1.10 : -0.42);
-    const maxX = Math.min(halfSpan, pawSide < 0 ? -0.06 : 0.76);
-    const clampedX = clamp(k.x, minX, maxX);
+    // Reflect the asymmetric reach limits in board-local coordinates, never the keys.
+    const mouseArm = pawSide === this.mouseSign;
+    const minX = Math.max(-halfSpan, mouseArm ? -1.10 : -0.42);
+    const maxX = Math.min(halfSpan, mouseArm ? -0.06 : 0.76);
+    const clampedX = -this.mouseSign * clamp(-this.mouseSign * k.x, minX, maxX);
     const clampedZ = Math.min(k.z, this.boardMaxPawZ);
     const wasClamped = Math.abs(clampedX - k.x) > 1e-4 || Math.abs(clampedZ - k.z) > 1e-4;
     const pressDrop = k.depth * (wasClamped ? 0.65 : 1.0);
@@ -2646,6 +2679,13 @@ export class KeyboardAndMouse3D {
     if (this.pad.enabled && delta !== 0) {
       this.pad.onScroll(delta);
     }
+  }
+
+  /** Stable shell reference for calibration, independent of motion, clicks and pad contacts. */
+  public mouseRestWorld(out = new THREE.Vector3()): THREE.Vector3 {
+    return this.deskGroup.localToWorld(
+      out.set(0, 0.115, -0.05).applyQuaternion(this.mouseShape.quaternion).add(this.mouseHome),
+    );
   }
 
   public mouseTopWorld(out = new THREE.Vector3()): THREE.Vector3 {
@@ -2832,7 +2872,7 @@ export class KeyboardAndMouse3D {
       this.stylusGroup.rotation.set(
         mix(0.22 + this.leftPress * 0.07 + dynLeanX, 0.12, idle),
         mix(0, 0.48, idle),
-        mix(-0.34 - this.leftPress * 0.08 + dynLeanZ, -1.32, idle),
+        mix(this.mouseSign * (0.34 + this.leftPress * 0.08) + dynLeanZ, this.mouseSign * 1.32, idle),
       );
 
       this.tabletLedMat.color

@@ -655,6 +655,24 @@ pub fn normalize_tail_key_ids(raw: &[String]) -> Vec<String> {
     out
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase", from = "serde_json::Value")]
+pub enum MouseSide {
+    #[default]
+    Left,
+    Right,
+}
+
+impl From<serde_json::Value> for MouseSide {
+    fn from(value: serde_json::Value) -> Self {
+        if value.as_str() == Some("right") {
+            Self::Right
+        } else {
+            Self::Left
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -722,6 +740,8 @@ pub struct AppSettings {
     pub white_keyboard: bool,
     #[serde(default = "default_keyboard_orientation")]
     pub keyboard_orientation: String,
+    #[serde(default)]
+    pub mouse_side: MouseSide,
     #[serde(default = "default_privacy_password_guard")]
     pub privacy_password_guard: bool,
     #[serde(default)]
@@ -815,6 +835,7 @@ impl Default for AppSettings {
             trackpad_enabled: false,
             white_keyboard: false,
             keyboard_orientation: default_keyboard_orientation(),
+            mouse_side: MouseSide::default(),
             privacy_password_guard: default_privacy_password_guard(),
             hide_from_capture: false,
             tail_key_mode: default_tail_key_mode(),
@@ -1309,6 +1330,32 @@ pub fn create_desktop_shortcut() -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mouse_side_defaults_left_and_round_trips_independently() {
+        let mut json = serde_json::to_value(AppSettings::default()).unwrap();
+        assert_eq!(json["mouseSide"], "left");
+        json["keyboardOrientation"] = serde_json::json!("viewer");
+        json["scale"] = serde_json::json!(1.75);
+        json["treatFedCount"] = serde_json::json!(87);
+        for invalid in serde_json::json!([null, false, 42, [], {}, "RIGHT", ""]).as_array().unwrap() {
+            json["mouseSide"] = invalid.clone();
+            let parsed: AppSettings = serde_json::from_value(json.clone()).unwrap();
+            assert_eq!(parsed.mouse_side, MouseSide::Left);
+            assert_eq!(parsed.keyboard_orientation, "viewer");
+            assert_eq!(parsed.scale, 1.75);
+            assert_eq!(parsed.treat_fed_count, 87);
+        }
+        json.as_object_mut().unwrap().remove("mouseSide");
+        let mut settings: AppSettings = serde_json::from_value(json).unwrap();
+        assert_eq!(settings.mouse_side, MouseSide::Left);
+        settings.mouse_side = MouseSide::Right;
+        let saved = serde_json::to_value(&settings).unwrap();
+        assert_eq!(saved["mouseSide"], "right");
+        let restored: AppSettings = serde_json::from_value(saved).unwrap();
+        assert_eq!(restored.keyboard_orientation, settings.keyboard_orientation);
+        assert_eq!(restored.mouse_side, MouseSide::Right);
+    }
 
     #[test]
     fn tail_key_mode_normalizes_safely() {

@@ -268,6 +268,7 @@ window.addEventListener('beforeunload', () => {
 let currentMode: VisitGuestDockMode = 'beside';
 let currentDockSide = 'right';
 let currentKbOrientation: 'cat' | 'viewer' = 'cat';
+let currentMouseSide: 'left' | 'right' = 'left';
 let currentGuestProp: VisitGuestProp = 'cushion';
 let currentIsOpen3D = false;
 let isDraggingGuest = false;
@@ -834,10 +835,12 @@ function applySyncPayload(sync: ExtendedVisitGuestSyncPayload): void {
   }
 
   const nextOrient = sync.keyboardOrientation === 'viewer' ? 'viewer' : 'cat';
-  if (nextOrient !== currentKbOrientation) {
+  const nextMouseSide = sync.mouseSide === 'right' ? 'right' : 'left';
+  if (nextOrient !== currentKbOrientation || nextMouseSide !== currentMouseSide) {
+    currentMouseSide = nextMouseSide;
     currentKbOrientation = nextOrient;
     disposeCatDeskOccluderCache(engine);
-    engine.setKeyboardConfig('65', currentKbOrientation, false);
+    engine.setKeyboardConfig('65', currentKbOrientation, false, currentMouseSide);
   }
   currentAnonymous = Boolean(sync.anonymous);
   currentFreeChatUnlocked = sync.freeChatUnlocked !== false;

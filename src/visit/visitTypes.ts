@@ -327,6 +327,7 @@ export interface VisitGuestSyncPayload {
   peerCustomParts3D?: CustomCatParts2D | null;
   headphones: boolean;
   keyboardOrientation?: 'cat' | 'viewer';
+  mouseSide?: 'left' | 'right';
   guestProp?: VisitGuestProp;
   anonymous?: boolean;
   freeChatUnlocked?: boolean;

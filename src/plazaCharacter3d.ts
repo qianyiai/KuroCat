@@ -46,6 +46,16 @@ function approach(rate: number, dt: number): number {
   return 1 - Math.exp(-rate * dt);
 }
 
+function isMouseActive(state: Character3DFrameState): boolean {
+  return (
+    (state.leftPawMode === 'mouse' || state.rightPawMode === 'mouse' || state.mouseActive) &&
+    state.sleepAmt < 0.4 &&
+    state.privacyAmt < 0.25 &&
+    state.scruffAmt < 0.2 &&
+    state.peekAmt < 0.25
+  );
+}
+
 function createPrimitiveGeometry(shape: ProceduralShape): THREE.BufferGeometry {
   switch (shape) {
     case 'sphere':
@@ -172,9 +182,10 @@ export class PlazaProcedural3DAdapter implements Character3DAdapter {
   private disposed = false;
 
   // Measured rest hand-tip & arm vector in charGroup space (for zero-detachment aim mouse reach)
-  private readonly leftRestTip = new THREE.Vector3(-0.42, 0.36, 0.68);
-  private readonly restLeftArmDir = new THREE.Vector3(0, -0.5, 0.866).normalize();
-  private restLeftArmLen = 0.58;
+  private readonly armRest = {
+    leftArm: { tip: new THREE.Vector3(-0.42, 0.36, 0.68), dir: new THREE.Vector3(0, -0.5, 0.866).normalize(), len: 0.58 },
+    rightArm: { tip: new THREE.Vector3(0.42, 0.36, 0.68), dir: new THREE.Vector3(0, -0.5, 0.866).normalize(), len: 0.58 },
+  };
   private readonly framingBounds: Character3DFramingBounds | null;
 
   // Strictly phase-accumulated clocks (zero elapsed * dynamicFreq glitches)
@@ -376,34 +387,29 @@ export class PlazaProcedural3DAdapter implements Character3DAdapter {
     });
     this.mounts = mounts;
 
-    let bestTipZ = -Infinity;
-    let bestTipY = Infinity;
-    let foundTip = false;
-    const tipCorner = new THREE.Vector3();
-
     for (const s of staged) {
       const pv = pivots[s.mount];
       s.mesh.position.set(s.pos.x - pv.x, s.pos.y - pv.y, s.pos.z - pv.z);
       mounts[s.mount].add(s.mesh);
-      if (s.mount === 'leftArm') {
-        tipCorner.set(
-          (s.box.min.x + s.box.max.x) * 0.5,
-          s.box.min.y + (s.box.max.y - s.box.min.y) * 0.35,
-          s.box.max.z,
-        );
-        if (!foundTip || tipCorner.z > bestTipZ + 0.04 || (Math.abs(tipCorner.z - bestTipZ) <= 0.04 && tipCorner.y < bestTipY)) {
-          foundTip = true;
-          bestTipZ = tipCorner.z;
-          bestTipY = tipCorner.y;
-          this.leftRestTip.copy(tipCorner);
-        }
-      }
     }
 
-    const armVec = this.leftRestTip.clone().sub(pivots.leftArm);
-    if (armVec.length() > 0.12) {
-      this.restLeftArmLen = clampNum(armVec.length(), 0.28, 1.15);
-      this.restLeftArmDir.copy(armVec).normalize();
+    // Skin arms need not be symmetric. Measure each tip from its own primitives.
+    for (const mount of ['leftArm', 'rightArm'] as const) {
+      const rest = this.armRest[mount];
+      let foundTip = false;
+      for (const { box } of byMount[mount]) {
+        const y = box.min.y + (box.max.y - box.min.y) * 0.35;
+        const z = box.max.z;
+        if (!foundTip || z > rest.tip.z + 0.04 || (Math.abs(z - rest.tip.z) <= 0.04 && y < rest.tip.y)) {
+          foundTip = true;
+          rest.tip.set((box.min.x + box.max.x) * 0.5, y, z);
+        }
+      }
+      const armVec = rest.tip.clone().sub(pivots[mount]);
+      if (armVec.length() > 0.12) {
+        rest.len = clampNum(armVec.length(), 0.28, 1.15);
+        rest.dir.copy(armVec).normalize();
+      }
     }
 
     const fullBox = new THREE.Box3();
@@ -413,6 +419,7 @@ export class PlazaProcedural3DAdapter implements Character3DAdapter {
       const tiltAllowance = Math.min(0.10, topY * 0.03);
       this.framingBounds = {
         leftExtent: Math.max(0, -fullBox.min.x) + 0.36 + tiltAllowance,
+        rightMouseShift: 0.36,
         rightExtent: Math.max(0, fullBox.max.x) + tiltAllowance,
         topY,
       };
@@ -470,33 +477,33 @@ export class PlazaProcedural3DAdapter implements Character3DAdapter {
     this.root.rotation.copy(state.rootRot);
     this.root.scale.setScalar(state.rootScale);
 
-    const isMousing =
-      (state.leftPawMode === 'mouse' || state.mouseActive) &&
-      state.sleepAmt < 0.4 &&
-      state.privacyAmt < 0.25 &&
-      state.scruffAmt < 0.2 &&
-      state.peekAmt < 0.25;
+    const right = state.mouseSide === 'right';
+    const dir = right ? -1 : 1;
+    const mouseWorld = right ? state.rightPawWorld : state.leftPawWorld;
+    const mouseActive = isMouseActive(state);
 
-    this.mouseBlend += ((isMousing ? 1 : 0) - this.mouseBlend) * approach(11, dt);
-    if (this.mouseBlend < 0.002 && !isMousing) this.mouseBlend = 0;
+    this.mouseBlend += ((mouseActive ? 1 : 0) - this.mouseBlend) * approach(11, dt);
+    if (this.mouseBlend < 0.002 && !mouseActive) this.mouseBlend = 0;
 
-    const mouseClickWanted = isMousing && (state.mouseLeftDown || state.mouseRightDown);
+    const mouseClickWanted = mouseActive && (state.mouseLeftDown || state.mouseRightDown);
     this.mousePress += ((mouseClickWanted ? 1 : 0) - this.mousePress) * approach(28, dt);
     if (this.mousePress < 0.002 && !mouseClickWanted) this.mousePress = 0;
 
-    if (isMousing) {
-      this.tmpLocal.copy(state.leftPawWorld).sub(state.rootPos).multiplyScalar(invScale);
-      this.tmpLocal.x = clampNum(this.tmpLocal.x, -1.65, -0.55);
+    if (mouseActive) {
+      this.tmpLocal.copy(mouseWorld).sub(state.rootPos).multiplyScalar(invScale);
+      this.tmpLocal.x = dir * clampNum(dir * this.tmpLocal.x, -1.65, -0.55);
+      if (this.mouseTargetLocal.x * dir > 0) this.mouseTargetLocal.x *= -1;
       this.tmpLocal.y = clampNum(this.tmpLocal.y, 0.06, 0.45);
       this.tmpLocal.z = clampNum(this.tmpLocal.z, 0.35, 1.12);
       this.mouseTargetLocal.lerp(this.tmpLocal, approach(18, dt));
     }
 
     const leftKeyActive =
-      !isMousing &&
+      (!mouseActive || right) &&
       (state.leftPawDown || state.leftPawMode === 'key' || now < this.leftKickUntil);
     const rightKeyActive =
-      state.rightPawDown || state.rightPawMode === 'key' || now < this.rightKickUntil;
+      (!mouseActive || !right) &&
+      (state.rightPawDown || state.rightPawMode === 'key' || now < this.rightKickUntil);
 
     const rise = Math.min(1, dt * 34);
     const fall = Math.min(1, dt * 14);
@@ -528,11 +535,13 @@ export class PlazaProcedural3DAdapter implements Character3DAdapter {
     const ta = thinkAllowed ? clampNum(state.thinkAmt ?? 0, 0, 1) * (1 - mb) : 0;
     const thinkPhase = state.thinkPhase ?? 0;
     this.thinkAmt = ta;
-    const dxTotal = clampNum(this.mouseTargetLocal.x - this.leftRestTip.x, -0.98, 0.1);
-    const dzTotal = clampNum(this.mouseTargetLocal.z - this.leftRestTip.z, -0.1, 0.56);
+    const mount = right ? 'rightArm' : 'leftArm';
+    const rest = this.armRest[mount];
+    const dxTotal = clampNum(dir * (this.mouseTargetLocal.x - rest.tip.x), -0.98, 0.1);
+    const dzTotal = clampNum(this.mouseTargetLocal.z - rest.tip.z, -0.1, 0.56);
 
-    // Body scoots & turns naturally toward the desk mouse (-X) while shoulder sockets stay locked
-    const bodyShiftX = clampNum(dxTotal * 0.5, -0.46, 0.08) * mb;
+    // Body scoots & turns naturally toward the desk mouse while shoulder sockets stay locked
+    const bodyShiftX = dir * clampNum(dxTotal * 0.5, -0.46, 0.08) * mb;
     const bodyShiftZ = clampNum(dzTotal * 0.24, -0.06, 0.16) * mb;
 
     const breath = Math.sin(this.breathPhase) * 0.024 * (1 + state.sleepAmt * 0.4);
@@ -550,9 +559,9 @@ export class PlazaProcedural3DAdapter implements Character3DAdapter {
     );
     this.charGroup.rotation.set(
       mb * 0.035 + this.mousePress * 0.02,
-      -0.18 * mb,
+      -0.18 * mb * dir,
       (this.rightTap - this.leftTap) * 0.045 +
-        mb * 0.075 +
+        mb * 0.075 * dir +
         state.scruffSwing * 0.18 * Math.max(0.25, state.scruffAmt),
     );
     this.root.updateMatrixWorld(true);
@@ -571,52 +580,22 @@ export class PlazaProcedural3DAdapter implements Character3DAdapter {
         mb * 0.04 -
         0.08 * ta,
       clampNum(state.lookX * 0.38, -0.5, 0.5) +
-        0.08 * mb +
+        0.08 * mb * dir +
         (-0.1 + Math.sin(thinkPhase * 0.5) * 0.06) * ta,
       Math.sin(this.breathPhase * 0.5) * 0.045 +
         (this.rightTap - this.leftTap) * 0.06 -
-        mb * 0.03 +
+        mb * 0.03 * dir +
         (0.11 + Math.sin(thinkPhase) * 0.032) * ta,
     );
 
-    // Left arm: strictly pinned at real shoulder pivot; pure rotation for typing & Aim-rotation for mouse grip
     const leftArm = this.mounts.leftArm;
-    const lPivot = this.pivots.leftArm;
-    leftArm.position.copy(lPivot);
-    this.tmpTypeQuat.setFromEuler(
+    leftArm.position.copy(this.pivots.leftArm);
+    leftArm.scale.setScalar(1);
+    leftArm.quaternion.setFromEuler(
       this.tmpEuler.set(0.05 + this.leftTap * 0.36, this.leftKeyYaw, -0.04 - this.leftTap * 0.08),
     );
 
-    if (mb > 0.002) {
-      // Transform desk mouse world target into mounts.body local space
-      this.tmpLocal.copy(state.leftPawWorld);
-      this.tmpLocal.y += (0.03 - this.mousePress * 0.03) * state.rootScale;
-      this.mounts.body.worldToLocal(this.tmpLocal);
-      this.tmpAimVec.copy(this.tmpLocal).sub(lPivot);
-      const distToMouse = this.tmpAimVec.length();
-      if (distToMouse > 0.05) {
-        this.tmpAimDir.copy(this.tmpAimVec).divideScalar(distToMouse);
-      } else {
-        this.tmpAimDir.copy(this.restLeftArmDir);
-      }
-      this.tmpMouseQuat.setFromUnitVectors(this.restLeftArmDir, this.tmpAimDir);
-      const aimAngle = 2 * Math.acos(clampNum(Math.abs(this.tmpMouseQuat.w), 0, 1));
-      if (aimAngle > 1.05) {
-        this.tmpMouseQuat.copy(IDENTITY_QUAT).slerp(this.tmpMouseQuat, 1.05 / aimAngle);
-      }
-      if (this.mousePress > 0.002) {
-        this.tmpPressQuat.setFromEuler(this.tmpEuler.set(this.mousePress * 0.14, 0, 0));
-        this.tmpMouseQuat.premultiply(this.tmpPressQuat);
-      }
-      leftArm.quaternion.copy(this.tmpTypeQuat).slerp(this.tmpMouseQuat, mb);
-      const stretch = clampNum(distToMouse / this.restLeftArmLen, 0.94, 1.24);
-      leftArm.scale.setScalar(1 + (stretch - 1) * mb);
-    } else {
-      leftArm.quaternion.copy(this.tmpTypeQuat);
-      leftArm.scale.setScalar(1);
-    }
-
-    // Right arm: strictly pinned at real shoulder pivot; pure rotation for typing & thinking chin-lift
+    // Both arms start in the ordinary typing pose. Only the selected grip overrides it.
     const rightArm = this.mounts.rightArm;
     const rightThink = ta * (1 - Math.min(1, this.rightTap * 4));
     const thinkBob = Math.sin(thinkPhase * 2.0) * 0.025;
@@ -630,6 +609,33 @@ export class PlazaProcedural3DAdapter implements Character3DAdapter {
       rightArm.quaternion.copy(this.tmpTypeQuat).slerp(this.tmpThinkQuat, rightThink);
     } else {
       rightArm.quaternion.copy(this.tmpTypeQuat);
+    }
+
+    if (mb > 0.002) {
+      // Transform desk mouse world target into mounts.body local space
+      const arm = this.mounts[mount];
+      this.tmpLocal.copy(mouseWorld);
+      this.tmpLocal.y += (0.03 - this.mousePress * 0.03) * state.rootScale;
+      this.mounts.body.worldToLocal(this.tmpLocal);
+      this.tmpAimVec.copy(this.tmpLocal).sub(this.pivots[mount]);
+      const distToMouse = this.tmpAimVec.length();
+      if (distToMouse > 0.05) {
+        this.tmpAimDir.copy(this.tmpAimVec).divideScalar(distToMouse);
+      } else {
+        this.tmpAimDir.copy(rest.dir);
+      }
+      this.tmpMouseQuat.setFromUnitVectors(rest.dir, this.tmpAimDir);
+      const aimAngle = 2 * Math.acos(clampNum(Math.abs(this.tmpMouseQuat.w), 0, 1));
+      if (aimAngle > 1.05) {
+        this.tmpMouseQuat.copy(IDENTITY_QUAT).slerp(this.tmpMouseQuat, 1.05 / aimAngle);
+      }
+      if (this.mousePress > 0.002) {
+        this.tmpPressQuat.setFromEuler(this.tmpEuler.set(this.mousePress * 0.14, 0, 0));
+        this.tmpMouseQuat.premultiply(this.tmpPressQuat);
+      }
+      arm.quaternion.slerp(this.tmpMouseQuat, mb);
+      const stretch = clampNum(distToMouse / rest.len, 0.94, 1.24);
+      arm.scale.setScalar(1 + (stretch - 1) * mb);
     }
 
     // Tail wag around real tail root pivot
@@ -835,6 +841,7 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
         this.framingBounds = {
           leftExtent: Math.max(0, -fittedBox.min.x) + maxShift + tiltAllowance,
           rightExtent: Math.max(0, fittedBox.max.x) + tiltAllowance,
+          rightMouseShift: this.computeMaxMouseShift(true),
           topY,
         };
       } else {
@@ -902,15 +909,15 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
     this.boopBounce = 1;
   }
 
-  private computeMaxMouseShift(): number {
-    const leftArm = this.humanoidRig?.viewerLeftArm ?? null;
-    if (!leftArm || !this.humanoidRig) {
+  private computeMaxMouseShift(right = false): number {
+    const arm = right ? this.humanoidRig?.viewerRightArm : this.humanoidRig?.viewerLeftArm;
+    if (!arm || !this.humanoidRig) {
       // Unrigged / non-humanoid GLB: keep lateral lean subtle so wide models do not clip the left edge
       return 0.14;
     }
     const localArmReach =
-      (leftArm.upperLen + leftArm.lowerLen) * (this.humanoidRig.scene.scale.x || 1);
-    // Short-armed chibi GLBs (reach ~0.4-0.8) slide toward the left-side mouse so hands reach cleanly;
+      (arm.upperLen + arm.lowerLen) * (this.humanoidRig.scene.scale.x || 1);
+    // Short-armed chibi GLBs (reach ~0.4-0.8) slide toward the mouse so hands reach cleanly;
     // long-armed humanoids (reach >= 1.35) already reach naturally with catRoot's -0.11 mouseScootX,
     // avoiding double-shifting wide wings/props past the left viewport border.
     return clampNum(0.46 - localArmReach * 0.30, 0.06, 0.36);
@@ -1028,25 +1035,24 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
       }
     }
 
-    const isMousing =
-      (state.leftPawMode === 'mouse' || state.mouseActive) &&
-      state.sleepAmt < 0.4 &&
-      state.privacyAmt < 0.25 &&
-      state.scruffAmt < 0.2 &&
-      state.peekAmt < 0.25;
+    const right = state.mouseSide === 'right';
+    const dir = right ? -1 : 1;
+    const mouseWorld = right ? state.rightPawWorld : state.leftPawWorld;
+    const mouseActive = isMouseActive(state);
 
-    this.mouseBlend += ((isMousing ? 1 : 0) - this.mouseBlend) * approach(11, dt);
-    if (this.mouseBlend < 0.002 && !isMousing) this.mouseBlend = 0;
+    this.mouseBlend += ((mouseActive ? 1 : 0) - this.mouseBlend) * approach(11, dt);
+    if (this.mouseBlend < 0.002 && !mouseActive) this.mouseBlend = 0;
 
-    const mouseClickWanted = isMousing && (state.mouseLeftDown || state.mouseRightDown);
+    const mouseClickWanted = mouseActive && (state.mouseLeftDown || state.mouseRightDown);
     this.mousePress += ((mouseClickWanted ? 1 : 0) - this.mousePress) * approach(28, dt);
     if (this.mousePress < 0.002 && !mouseClickWanted) this.mousePress = 0;
 
     const leftKeyActive =
-      !isMousing &&
+      (!mouseActive || right) &&
       (state.leftPawDown || state.leftPawMode === 'key' || now < this.leftKickUntil);
     const rightKeyActive =
-      state.rightPawDown || state.rightPawMode === 'key' || now < this.rightKickUntil;
+      (!mouseActive || !right) &&
+      (state.rightPawDown || state.rightPawMode === 'key' || now < this.rightKickUntil);
 
     const rise = Math.min(1, dt * 32);
     const fall = Math.min(1, dt * 14);
@@ -1055,7 +1061,7 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
     this.leftTap += (leftTarget - this.leftTap) * (leftTarget > this.leftTap ? rise : fall);
     this.rightTap += (rightTarget - this.rightTap) * (rightTarget > this.rightTap ? rise : fall);
 
-    // Body shifts gently toward the left-side desk mouse so even short-armed chibi GLBs reach cleanly
+    // Body shifts gently toward the desk mouse so even short-armed chibi GLBs reach cleanly
     const mb = this.mouseBlend;
     const thinkAllowed =
       state.sleepAmt < 0.3 &&
@@ -1067,10 +1073,10 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
     this.thinkAmt = ta;
     const hasHeadBone = Boolean(this.humanoidRig?.bones.head);
     const holderThinkTilt = hasHeadBone ? 0 : ta;
-    const maxMouseShift = this.computeMaxMouseShift();
-    if (isMousing) {
-      this.tmpLocal.copy(state.leftPawWorld).sub(state.rootPos).multiplyScalar(invScale);
-      this.mouseShiftTargetX = clampNum((this.tmpLocal.x + 0.42) * 0.42, -maxMouseShift, 0);
+    const maxMouseShift = this.computeMaxMouseShift(right);
+    if (mouseActive) {
+      this.tmpLocal.copy(mouseWorld).sub(state.rootPos).multiplyScalar(invScale);
+      this.mouseShiftTargetX = dir * clampNum((dir * this.tmpLocal.x + 0.42) * 0.42, -maxMouseShift, 0);
     } else if (mb <= 0.002) {
       this.mouseShiftTargetX = 0;
     }
@@ -1090,10 +1096,10 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
         this.mousePress * 0.025 -
         0.03 * holderThinkTilt,
       clampNum(state.lookX * 0.18, -0.25, 0.25) -
-        mb * 0.13 +
+        mb * 0.13 * dir +
         (-0.06 + Math.sin(thinkPhase * 0.5) * 0.04) * holderThinkTilt,
       (this.rightTap - this.leftTap) * 0.055 +
-        mb * 0.07 +
+        mb * 0.07 * dir +
         state.scruffSwing * 0.16 * Math.max(0.25, state.scruffAmt) +
         (0.065 + Math.sin(thinkPhase) * 0.02) * holderThinkTilt,
     );
@@ -1108,7 +1114,7 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
           clampNum(-state.lookY * 0.22, -0.32, 0.32) + state.sleepAmt * 0.2 + mb * 0.04 - 0.08 * ta;
         const yawY =
           clampNum(state.lookX * 0.34, -0.45, 0.45) +
-          mb * 0.08 +
+          mb * 0.08 * dir +
           (-0.1 + Math.sin(thinkPhase * 0.5) * 0.06) * ta;
         const rollZ = (0.11 + Math.sin(thinkPhase) * 0.032) * ta;
         this.headRotator.apply(this.humanoidRig, this.modelHolder, head, pitchX, yawY, rollZ, true);
@@ -1117,18 +1123,21 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
       const leftArm = this.humanoidRig.viewerLeftArm;
       const rightArm = this.humanoidRig.viewerRightArm;
 
-      const wantLeftIk = (isMousing || leftKeyActive) && Boolean(leftArm);
-      const wantRightThink = !rightKeyActive && ta > 0.08 && Boolean(rightArm);
-      const wantRightIk = (rightKeyActive || wantRightThink) && Boolean(rightArm);
-      const targetRightWeight = rightKeyActive ? 1 : wantRightThink ? ta : 0;
+      const mouseArm = mouseActive ? (right ? rightArm : leftArm) : null;
+      const wantLeftIk = Boolean(leftArm && (mouseArm === leftArm || leftKeyActive));
+      const rightMouse = Boolean(rightArm && mouseArm === rightArm);
+      const wantRightThink = !rightMouse && !rightKeyActive && ta > 0.08 && Boolean(rightArm);
+      const wantRightIk = (rightMouse || rightKeyActive || wantRightThink) && Boolean(rightArm);
+      const targetRightWeight = rightMouse || rightKeyActive ? 1 : wantRightThink ? ta : 0;
 
       this.leftArmIkWeight += ((wantLeftIk ? 1 : 0) - this.leftArmIkWeight) * approach(wantLeftIk ? 18 : 10, dt);
       this.rightArmIkWeight +=
-        (targetRightWeight - this.rightArmIkWeight) * approach(rightKeyActive ? 20 : 10, dt);
+        (targetRightWeight - this.rightArmIkWeight) * approach(rightMouse ? 18 : rightKeyActive ? 20 : 10, dt);
       if (this.leftArmIkWeight < 0.004 && !wantLeftIk) this.leftArmIkWeight = 0;
       if (this.rightArmIkWeight < 0.004 && !wantRightIk) this.rightArmIkWeight = 0;
 
       if (leftArm) {
+        const isMousing = mouseArm === leftArm;
         if (wantLeftIk) {
           this.tmpTargetW.copy(state.leftPawWorld);
           if (isMousing) {
@@ -1150,6 +1159,9 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
           if (rightKeyActive) {
             this.tmpTargetW.copy(state.rightPawWorld);
             this.tmpTargetW.y += 0.03 - this.rightTap * 0.04;
+          } else if (rightMouse) {
+            this.tmpTargetW.copy(state.rightPawWorld);
+            this.tmpTargetW.y += 0.02 - this.mousePress * 0.045;
           } else if (this.humanoidRig.bones.head) {
             this.humanoidRig.bones.head.getWorldPosition(this.tmpTargetW);
             this.tmpTargetW.x += 0.14 * state.rootScale;
@@ -1161,7 +1173,7 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
           if (this.rightArmIkWeight < 0.05) {
             this.rightTargetSmooth.copy(this.tmpTargetW);
           } else {
-            this.rightTargetSmooth.lerp(this.tmpTargetW, approach(rightKeyActive ? 22 : 12, dt));
+            this.rightTargetSmooth.lerp(this.tmpTargetW, approach(rightMouse || rightKeyActive ? 22 : 12, dt));
           }
         }
         this.applyBlendedArmIK(
