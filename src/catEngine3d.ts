@@ -41,6 +41,8 @@ import {
   type RenderStyle3D,
 } from './furShader3d';
 import { NightLamp3D } from './nightLamp3d';
+import { MemoryCup3D } from './memoryCup3d';
+import type { MemoryCupVisualState } from './memoryCupState';
 import {
   KeyboardAndMouse3D,
   Spring1D,
@@ -1833,6 +1835,38 @@ function createNoopNightLamp3D(): NightLamp3D {
   return stub as unknown as NightLamp3D;
 }
 
+function createNoopMemoryCup3D(): MemoryCup3D {
+  const root = new THREE.Group();
+  root.visible = false;
+  const stub = {
+    root,
+    setDeskLayout(): void {},
+    setVisible(): void {},
+    isVisible(): boolean {
+      return false;
+    },
+    isInteractable(): boolean {
+      return false;
+    },
+    setHovered(): void {},
+    hitTestRay(): boolean {
+      return false;
+    },
+    getTopAnchorScreenPos(): null {
+      return null;
+    },
+    getScreenBounds(): null {
+      return null;
+    },
+    getPawTargetWorldPos(out = new THREE.Vector3()): THREE.Vector3 {
+      return out.set(0, 0, 0);
+    },
+    update(): void {},
+    dispose(): void {},
+  };
+  return stub as unknown as MemoryCup3D;
+}
+
 /**
  * Original KuroCat 3D Engine:
  * Sculpted directly from KuroCat's iconic continuous BODY_SLICES mochi-pear silhouette
@@ -1849,6 +1883,14 @@ export class KuroCatEngine3D {
   private readonly skipDesk: boolean;
   private readonly desk: KeyboardAndMouse3D;
   private readonly nightLamp: NightLamp3D;
+  private readonly memoryCup: MemoryCup3D;
+  private memoryCupState: MemoryCupVisualState | null = null;
+  private memoryCupHovered = false;
+  private readonly tmpCupPawTarget = new THREE.Vector3();
+  private cupLookWeight = 0;
+  private cupPawWeight = 0;
+  private cupTemptWeight = 0;
+  private cupRecoverBlinked = false;
   private readonly furSystem = new FurShaderSystem();
 
   private readonly catRoot = new THREE.Group();
@@ -2644,6 +2686,7 @@ export class KuroCatEngine3D {
       : new KeyboardAndMouse3D(this.scene, this.renderer.capabilities.isWebGL2);
     this.desk.setGamepadHome(this.homePos.x, this.homePos.z + 0.98);
     this.nightLamp = this.skipDesk ? createNoopNightLamp3D() : new NightLamp3D(this.scene);
+    this.memoryCup = this.skipDesk ? createNoopMemoryCup3D() : new MemoryCup3D(this.scene);
     this.pawMat = this.furSystem.createMaterial('PAW');
 
     // 1) Original KuroCat Continuous One-Piece Mochi-Pear Silhouette (exact BODY_SLICES proportions!)
@@ -4964,6 +5007,7 @@ export class KuroCatEngine3D {
     this.nameTag3d.dispose();
     this.desk.dispose();
     this.nightLamp.dispose();
+    this.memoryCup.dispose();
     const sharedSpriteTexes =
       activeEngine3dCount > 0
         ? new Set<THREE.Texture>(Array.from(spriteTexCache.values(), (entry) => entry.tex))
@@ -5116,6 +5160,20 @@ export class KuroCatEngine3D {
       Boolean(this.duoPose?.active) ||
       this.lampPullMode !== 'none' ||
       this.nightLamp.isTransitioning(this.isNightLampSuppressedNow()) ||
+      this.cupLookWeight > 0.01 ||
+      this.cupPawWeight > 0.01 ||
+      this.cupTemptWeight > 0.01 ||
+      Boolean(
+        this.memoryCupState &&
+          this.memoryCupState.enabled &&
+          this.memoryCupState.visible &&
+          !this.isMemoryCupSuppressedNow() &&
+          (this.memoryCupState.phase !== 'idle' ||
+            this.memoryCupState.temptedActive ||
+            this.memoryCupState.hovered ||
+            this.memoryCupHovered ||
+            this.memoryCupState.bubbleRate > 0.01),
+      ) ||
       this.elapsed < this.companionPurrUntil ||
       this.treatPopScale > 0.01 ||
       this.treatLickAmt > 0.01 ||
@@ -6374,6 +6432,56 @@ export class KuroCatEngine3D {
     return this.nightLamp.getScreenBounds(this.camera, rect);
   }
 
+  public setMemoryCupState(state: MemoryCupVisualState): void {
+    const prev = this.memoryCupState;
+    this.memoryCupState = state;
+    const wantVis = Boolean(state.enabled && state.visible) && !this.isMemoryCupSuppressedNow();
+    this.memoryCup.setVisible(wantVis);
+    if (
+      wantVis &&
+      (state.phase !== 'idle' ||
+        state.temptedActive ||
+        state.hovered ||
+        !prev ||
+        prev.visible !== state.visible ||
+        prev.enabled !== state.enabled ||
+        Math.abs(prev.displayPercent - state.displayPercent) > 0.1)
+    ) {
+      this.wakeRendering();
+    }
+  }
+
+  public hitTestMemoryCup(clientX: number, clientY: number): boolean {
+    if (this.isMemoryCupSuppressedNow() || !this.memoryCup.isInteractable()) return false;
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width < 4 || rect.height < 4) return false;
+    const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -(((clientY - rect.top) / rect.height) * 2 - 1);
+    this.camera.updateMatrixWorld(false);
+    this.raycaster.setFromCamera(this.tmpVec2.set(nx, ny), this.camera);
+    return this.memoryCup.hitTestRay(this.raycaster);
+  }
+
+  public setMemoryCupHovered(hovered: boolean): void {
+    this.memoryCupHovered = Boolean(hovered) && !this.isMemoryCupSuppressedNow();
+    this.memoryCup.setHovered(this.memoryCupHovered);
+    if (this.memoryCupHovered) this.wakeRendering();
+  }
+
+  public getMemoryCupScreenBounds(): { left: number; top: number; right: number; bottom: number } | null {
+    if (this.isMemoryCupSuppressedNow()) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    this.camera.updateMatrixWorld(false);
+    return this.memoryCup.getScreenBounds(this.camera, rect);
+  }
+
+  public getMemoryCupTopAnchorScreenPos(): { x: number; y: number } | null {
+    if (this.isMemoryCupSuppressedNow()) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    this.camera.updateMatrixWorld(false);
+    return this.memoryCup.getTopAnchorScreenPos(this.camera, rect);
+  }
+
   public callCatByName(): void {
     if (this.privacyMode) return;
     this.wake('gentle');
@@ -7439,6 +7547,10 @@ export class KuroCatEngine3D {
       this.currentSkin?.id === 'naiwa' ||
       Boolean(this.activeCustomAdapter)
     );
+  }
+
+  private isMemoryCupSuppressedNow(): boolean {
+    return this.isNightLampSuppressedNow() || this.deskPeripheralsHidden;
   }
 
   public setPeekEdge(edge: PeekEdge): void {
@@ -10168,6 +10280,10 @@ export class KuroCatEngine3D {
         this.desk.update(dt, this.leftMouseDown, this.rightMouseDown, this.sDeskHop.step(0, dt), 0, false);
         this.catShadow.visible = false;
         this.nightLamp.step(dt, true);
+        if (this.memoryCupState) {
+          this.memoryCup.setVisible(false);
+          this.memoryCup.update(this.memoryCupState, dt);
+        }
         this.updateTransientFx(dt, t);
         catAudio.setPurrIntensity(0);
         // A contact frame must already have reached the renderer before the call starts.
@@ -10894,6 +11010,92 @@ export class KuroCatEngine3D {
       this.nightLamp.getPullHandleWorldPos(this.tmpLampHandle);
     }
 
+    // 3.6) Desktop glass memory water cup on the open right-back desk corner (#367)
+    this.memoryCup.setDeskLayout(layoutId);
+    const cupSuppressed = this.isMemoryCupSuppressedNow();
+    const cupState = this.memoryCupState;
+    const cupActiveVis = Boolean(cupState && cupState.enabled && cupState.visible && !cupSuppressed);
+    this.memoryCup.setVisible(cupActiveVis);
+    if (cupState) {
+      this.memoryCup.update(cupState, dt);
+    }
+    const cupPhase = cupActiveVis && cupState ? cupState.phase : 'idle';
+    const cupPhaseProgress = cupActiveVis && cupState ? clamp(cupState.phaseProgress, 0, 1) : 0;
+    const canReactToCup =
+      cupActiveVis &&
+      !this.asleep &&
+      !this.privacyMode &&
+      scruff < 0.12 &&
+      peek < 0.15 &&
+      !this.treatActive &&
+      !this.teaserWandVisualActive &&
+      !this.desk.isGamepadActive();
+
+    if (cupPhase !== 'recover') {
+      this.cupRecoverBlinked = false;
+    }
+
+    let wantCupLook = 0;
+    let wantCupPaw = 0;
+    let cupCuriousAmt = 0;
+    let cupSmugAmt = 0;
+    if (canReactToCup) {
+      if (cupPhase === 'windup') {
+        wantCupLook = smoothstep(0, 0.28, cupPhaseProgress);
+        wantCupPaw = smoothstep(0, 0.35, cupPhaseProgress);
+        cupCuriousAmt = 0.85 * smoothstep(0, 0.25, cupPhaseProgress) * (1 - smoothstep(0.60, 0.78, cupPhaseProgress));
+        cupSmugAmt = smoothstep(0.62, 0.86, cupPhaseProgress);
+      } else if (cupPhase === 'knock') {
+        wantCupLook = 1;
+        wantCupPaw = 1;
+        cupSmugAmt = 1 - smoothstep(0.82, 1.0, cupPhaseProgress) * 0.25;
+      } else if (cupPhase === 'spill') {
+        wantCupLook = 1;
+        wantCupPaw = (1 - smoothstep(0, 0.55, cupPhaseProgress)) * 0.65;
+        cupCuriousAmt = 0.78 * smoothstep(0.08, 0.32, cupPhaseProgress) * (1 - smoothstep(0.78, 1.0, cupPhaseProgress));
+        cupSmugAmt = (1 - smoothstep(0, 0.22, cupPhaseProgress)) * 0.75;
+      } else if (cupPhase === 'recover') {
+        wantCupLook = 1 - smoothstep(0.82, 1.0, cupPhaseProgress);
+        wantCupPaw = cupPhaseProgress < 0.54 ? Math.sin((cupPhaseProgress / 0.54) * Math.PI) * 0.85 : 0;
+        if (cupPhaseProgress >= 0.56 && !this.cupRecoverBlinked) {
+          this.cupRecoverBlinked = true;
+          this.nextBlink = t;
+        }
+      }
+    }
+    this.cupLookWeight += (wantCupLook - this.cupLookWeight) * approach(wantCupLook > this.cupLookWeight ? 14.0 : 8.5, dt);
+    if (this.cupLookWeight < 0.004 && wantCupLook === 0) this.cupLookWeight = 0;
+
+    // >85% tempted easter egg ("歪头盯着杯子手痒") + subtle itchy left-paw hover
+    const cupTypingBusy = !this.deskPeripheralsHidden && (t - this.lastKey < 0.65 || this.paws.L.down || this.paws.R.down);
+    const wantCupTempt =
+      canReactToCup &&
+      cupPhase === 'idle' &&
+      Boolean(cupState?.temptedActive) &&
+      !cupTypingBusy &&
+      !mousing &&
+      lampLookWeight < 0.05 &&
+      !petActive &&
+      !boopActive &&
+      !chinActive &&
+      !dizzyActive &&
+      !this.isCross
+        ? 1
+        : 0;
+    this.cupTemptWeight += (wantCupTempt - this.cupTemptWeight) * approach(wantCupTempt ? 5.5 : 8.5, dt);
+    if (this.cupTemptWeight < 0.004 && wantCupTempt === 0) this.cupTemptWeight = 0;
+    if (this.cupTemptWeight > 0.01 && cupPhase === 'idle') {
+      cupCuriousAmt = Math.max(cupCuriousAmt, 0.52 * this.cupTemptWeight);
+      wantCupPaw = Math.max(wantCupPaw, 0.35 * this.cupTemptWeight);
+    }
+
+    this.cupPawWeight += (wantCupPaw - this.cupPawWeight) * approach(wantCupPaw > this.cupPawWeight ? 16.0 : 9.0, dt);
+    if (this.cupPawWeight < 0.004 && wantCupPaw === 0) this.cupPawWeight = 0;
+
+    if (this.cupPawWeight > 0.01) {
+      this.memoryCup.getPawTargetWorldPos(this.tmpCupPawTarget);
+    }
+
     // 4) Spine lean, hunch, squash & breathing on continuous one-piece body (+ scruff lift & pendulum!)
     const typingActive =
       !this.deskPeripheralsHidden && (t - this.lastKey < 0.65 || this.paws.L.down || this.paws.R.down);
@@ -10959,7 +11161,12 @@ export class KuroCatEngine3D {
     else if (peekWanted) targetShift = 0;
     else if (gamepadHolding) targetShift = clamp(this.gpStickX * 0.15, -0.18, 0.18);
     else if (lampLookWeight > 0.05) targetShift = -0.22 * lampLookWeight;
-    else if (mousing) targetShift = -0.30;
+    else if (this.cupLookWeight > 0.05) {
+      const recoverEase = cupPhase === 'recover' ? 1 - smoothstep(0.45, 0.85, cupPhaseProgress) : 1;
+      targetShift = -0.20 * this.cupLookWeight * recoverEase;
+    } else if (this.cupTemptWeight > 0.05) {
+      targetShift = -0.10 * this.cupTemptWeight;
+    } else if (mousing) targetShift = -0.30;
     else if (striking && striking.keyId) {
       const kt = this.desk.keyTopWorld(striking.keyId, this.tmpV1);
       targetShift = clamp((kt.x - 0.14) * 0.15, -0.22, 0.22) * typingMotionAtten;
@@ -10983,6 +11190,7 @@ export class KuroCatEngine3D {
               ? 0.09 + 0.08 * this.excite
               : (mousing ? 0.04 : 0) +
                 lampLookWeight * 0.12 +
+                this.cupLookWeight * (cupPhase === 'spill' ? 0.13 : cupPhase === 'recover' ? 0.04 : 0.08) +
                 curious * 0.07 +
                 this.stretchAmt * 0.16 +
                 this.kneadAmt * 0.06 +
@@ -11298,6 +11506,64 @@ export class KuroCatEngine3D {
       targetGazeY = mix(targetGazeY, 0.38, ta * 0.82);
     }
 
+    // Memory water cup reactions: expressive curious/mischievous 5-phase choreography + >85% tempted easter egg
+    if (this.cupLookWeight > 0.02) {
+      const cw = this.cupLookWeight;
+      let cupYaw = -0.30;
+      let cupPitch = 0.08;
+      let cupRoll = 0.16;
+      let cupGx = -0.86;
+      let cupGy = -0.34;
+      if (cupPhase === 'windup') {
+        // 0.0->0.65: curious head-tilt stare at cup; 0.65->1.0: cheeky glance straight at user ("I'm looking at you!")
+        const cheeky = smoothstep(0.62, 0.85, cupPhaseProgress);
+        cupYaw = mix(-0.32, -0.07, cheeky);
+        cupPitch = mix(0.08, -0.04, cheeky);
+        cupRoll = mix(0.18, 0.10, cheeky);
+        cupGx = mix(-0.88, 0.02, cheeky);
+        cupGy = mix(-0.34, 0.04, cheeky);
+      } else if (cupPhase === 'knock') {
+        // Deliberate deadpan shove while maintaining bold eye contact with user/camera!
+        cupYaw = -0.06;
+        cupPitch = -0.05;
+        cupRoll = 0.08;
+        cupGx = 0.0;
+        cupGy = 0.04;
+      } else if (cupPhase === 'spill') {
+        // Curious lean/dip watching the spilled water puddle spread ("哦？洒出来了")
+        const watchIn = smoothstep(0.0, 0.28, cupPhaseProgress);
+        cupYaw = mix(-0.06, -0.34, watchIn);
+        cupPitch = mix(-0.05, 0.16, watchIn);
+        cupRoll = mix(0.08, 0.16, watchIn);
+        cupGx = mix(0.0, -0.86, watchIn);
+        cupGy = mix(0.04, -0.52, watchIn);
+      } else if (cupPhase === 'recover') {
+        // First half: casual nudge glance; second half: look upright/away acting innocent ("装无事发生")
+        const innocent = smoothstep(0.46, 0.80, cupPhaseProgress);
+        const fadeOut = 1 - smoothstep(0.84, 1.0, cupPhaseProgress);
+        cupYaw = mix(-0.22, 0.10 * fadeOut, innocent);
+        cupPitch = mix(0.05, -0.04, innocent);
+        cupRoll = mix(0.06, -0.04 * fadeOut, innocent);
+        cupGx = mix(-0.58, 0.34 * fadeOut, innocent);
+        cupGy = mix(-0.24, 0.08 * fadeOut, innocent);
+      }
+      targetYaw = mix(targetYaw, cupYaw, cw);
+      targetPitch = mix(targetPitch, cupPitch, cw);
+      targetRoll = mix(targetRoll, cupRoll, cw);
+      targetGazeX = mix(targetGazeX, cupGx, cw);
+      targetGazeY = mix(targetGazeY, cupGy, cw);
+    } else if (this.cupTemptWeight > 0.01) {
+      // >85% memory easter egg: curious tilt + alternating between staring intently at cup & glancing slyly at user
+      const tw = this.cupTemptWeight;
+      const glanceUser = smoothstep(0.35, 0.85, Math.sin(t * 1.75));
+      const temptOsc = Math.sin(t * 2.2) * 0.03;
+      targetYaw = mix(targetYaw, mix(-0.25, -0.06, glanceUser * 0.72), tw * 0.88);
+      targetPitch = mix(targetPitch, mix(0.05, -0.02, glanceUser * 0.72), tw * 0.75);
+      targetRoll = mix(targetRoll, 0.16 + temptOsc, tw * 0.88);
+      targetGazeX = mix(targetGazeX, mix(-0.84, 0.02, glanceUser), tw * 0.90);
+      targetGazeY = mix(targetGazeY, mix(-0.30, 0.04, glanceUser), tw * 0.85);
+    }
+
     const wakeEl = t - this.wakeAt;
     const wakeShake = wakeEl >= 0 && wakeEl < 0.55 ? Math.sin(wakeEl * 36) * 0.20 * (1 - wakeEl / 0.55) : 0;
 
@@ -11502,6 +11768,8 @@ export class KuroCatEngine3D {
     const earTarget =
       0.12 * this.excite * (1 - cross) +
       0.16 * curious +
+      0.16 * cupCuriousAmt +
+      0.06 * cupSmugAmt +
       0.08 * this.thinkAmt +
       0.14 * peek * (0.4 + 0.6 * this.peekHover) * (1 - this.privacyClose) +
       (this.treatActive && (this.treatPhase === 'tracking' || this.treatPhase === 'approach') ? 0.16 : 0) -
@@ -11523,20 +11791,27 @@ export class KuroCatEngine3D {
     for (const e of this.ears) {
       const flick =
         (act && act.kind === 'ear' && act.side === e.s ? earFlick : 0) +
-        (e.s < 0 ? (duo?.earFlickL ?? 0) : (duo?.earFlickR ?? 0));
+        (e.s < 0 ? (duo?.earFlickL ?? 0) : (duo?.earFlickR ?? 0)) +
+        (e.s < 0 && cupPhase === 'knock' && canReactToCup
+          ? Math.sin(smoothstep(0.05, 0.55, cupPhaseProgress) * Math.PI) * 0.20
+          : 0);
       const groomPress = Math.max(
         e.s < 0 ? this.groomEarPressL : this.groomEarPressR,
         e.s < 0 ? (duo?.earPressL ?? 0) : (duo?.earPressR ?? 0),
       );
       const airplaneFold =
         Math.max(effEarCross * 0.66, twPose.airplaneEars * twW * 0.56) + scruff * 0.16 + groomPress * 0.56;
+      const cupEarAsym =
+        cupCuriousAmt > 0.02
+          ? cupCuriousAmt * (e.s < 0 ? 0.09 : -0.045)
+          : 0;
       const thinkEarAsym =
-        this.thinkAmt > 0.005
+        (this.thinkAmt > 0.005
           ? this.thinkAmt *
             (e.s > 0
               ? 0.055 + Math.sin(this.thinkPhase * 1.5) * 0.024
               : -0.032 + Math.cos(this.thinkPhase) * 0.016)
-          : 0;
+          : 0) + cupEarAsym;
       if (isFloppyEar) {
         // Hanging ears swing gently outward on excitement/wag/curiosity instead of clipping inward into cheeks!
         e.group.rotation.z = -e.s * (e.tilt - airplaneFold * 0.25 - earState * 0.24 + flick * 0.75 - thinkEarAsym * 0.55);
@@ -11656,7 +11931,8 @@ export class KuroCatEngine3D {
     }
 
     const pal = this.currentPalette;
-    const sparkleBoost = Math.max(curious, scruff * 0.75, this.boopCrossEye * 0.65);
+    const effCurious = Math.max(curious, cupCuriousAmt * 0.85);
+    const sparkleBoost = Math.max(effCurious, scruff * 0.75, this.boopCrossEye * 0.65);
     const catchStyle = pal?.eyeCatchlightStyle ?? (pal?.eyeCatchlight ? 'double' : 'none');
     const shineAmt = catchStyle !== 'none' ? 1.0 + sparkleBoost * 0.20 : Math.min(1.16, sparkleBoost * 1.25);
     const catchStyleUniform =
@@ -11671,16 +11947,17 @@ export class KuroCatEngine3D {
 
       if (showOpenEye) {
         const knitLid = this.knitAmt * (1 - this.knitGlanceAmt) * 0.24;
+        const cupSmugLid = cupSmugAmt * 0.25;
         const lidClose =
           dizzy > 0.05
             ? 0
-            : Math.max(blinkClose * 0.8, dozeClose * 0.86, knitLid, Math.min(0.88, this.privacyClose * 1.85));
+            : Math.max(blinkClose * 0.8, dozeClose * 0.86, knitLid, cupSmugLid, Math.min(0.88, this.privacyClose * 1.85));
         const eScale = this.currentContour.eyeScale;
         const eAspect = this.currentContour.eyeAspect;
-        const irisRx = 0.156 * eScale * (1 + curious * 0.06 + scruff * 0.09 + dizzy * 0.05 + duoWide * 0.10);
+        const irisRx = 0.156 * eScale * (1 + effCurious * 0.06 + scruff * 0.09 + dizzy * 0.05 + duoWide * 0.10);
         const irisRy = Math.max(
           0.018,
-          0.136 * eScale * eAspect * (1 + curious * 0.09 + scruff * 0.13 + dizzy * 0.08 + duoWide * 0.14) * (1 - lidClose),
+          0.136 * eScale * eAspect * (1 + effCurious * 0.09 + scruff * 0.13 + dizzy * 0.08 + duoWide * 0.14) * (1 - lidClose),
         );
 
         const boopShrink = 1 - this.boopCrossEye * 0.26;
@@ -11690,34 +11967,34 @@ export class KuroCatEngine3D {
         let pRx: number;
         let pRy: number;
         if (pShape === 'round') {
-          const rP = (0.110 + curious * 0.012 + scruff * 0.010 + duoWide * 0.012 + this.excite * 0.004) * pMul * (1 - eyeCrossEff * 0.18) * boopShrink;
+          const rP = (0.110 + effCurious * 0.012 + scruff * 0.010 + duoWide * 0.012 + this.excite * 0.004) * pMul * (1 - eyeCrossEff * 0.18) * boopShrink;
           const maxR = Math.max(0.028, Math.min(irisRx - 0.010, irisRy - 0.007));
           const rCircle = clamp(rP, 0.028, maxR);
           pRx = rCircle;
           pRy = rCircle;
         } else if (pShape === 'slit') {
           pRx = clamp(
-            (0.030 + curious * 0.048 + scruff * 0.040 + duoWide * 0.026 + this.excite * 0.004) * pMul * (1 - eyeCrossEff * 0.38) * boopShrink,
+            (0.030 + effCurious * 0.048 + scruff * 0.040 + duoWide * 0.026 + this.excite * 0.004) * pMul * (1 - eyeCrossEff * 0.38) * boopShrink,
             0.016,
             irisRx - 0.018,
           );
           pRy = clamp(
-            (0.104 + curious * 0.016 + scruff * 0.018 + duoWide * 0.018) * pMul * eAspect * boopShrink,
+            (0.104 + effCurious * 0.016 + scruff * 0.018 + duoWide * 0.018) * pMul * eAspect * boopShrink,
             0.036,
             irisRy - 0.006,
           );
         } else if (pShape === 'dot') {
-          const rDot = (0.040 + curious * 0.018 + scruff * 0.016 + duoWide * 0.016) * pMul * boopShrink;
+          const rDot = (0.040 + effCurious * 0.018 + scruff * 0.016 + duoWide * 0.016) * pMul * boopShrink;
           pRx = clamp(rDot, 0.018, irisRx - 0.018);
           pRy = clamp(rDot, 0.018, irisRy - 0.008);
         } else {
           pRx = clamp(
-            (0.064 + curious * 0.048 + scruff * 0.036 + duoWide * 0.024 + this.excite * 0.008) * pMul * (1 - eyeCrossEff * 0.36) * boopShrink,
+            (0.064 + effCurious * 0.048 + scruff * 0.036 + duoWide * 0.024 + this.excite * 0.008) * pMul * (1 - eyeCrossEff * 0.36) * boopShrink,
             0.026,
             irisRx - 0.018,
           );
           pRy = clamp(
-            (0.094 + curious * 0.020 + scruff * 0.022 + duoWide * 0.018) * pMul * eAspect * (1 - eyeCrossEff * 0.08) * boopShrink,
+            (0.094 + effCurious * 0.020 + scruff * 0.022 + duoWide * 0.018) * pMul * eAspect * (1 - eyeCrossEff * 0.08) * boopShrink,
             0.034,
             irisRy - 0.008,
           );
@@ -11736,8 +12013,8 @@ export class KuroCatEngine3D {
           e.s * -((0.06 + 0.06 * (typingActive ? 1 : 0)) * (1 - scruff * 0.8) + this.currentContour.eyeTilt);
         (e.mat.uniforms.uPupilCenter.value as THREE.Vector2).set(px / irisRx, py / irisRy);
         (e.mat.uniforms.uPupilRad.value as THREE.Vector2).set(pRx / irisRx, pRy / irisRy);
-        e.mat.uniforms.uCross.value = dizzy > 0.2 ? 0 : Math.max(eyeCrossEff, this.tailGlanceAmt * 0.42, this.treatImpatientAmt * 0.62);
-        e.mat.uniforms.uCurious.value = Math.max(curious, scruff * 0.55, duoWide * 0.72);
+        e.mat.uniforms.uCross.value = dizzy > 0.2 ? 0 : Math.max(eyeCrossEff, this.tailGlanceAmt * 0.42, this.treatImpatientAmt * 0.62, cupSmugAmt * 0.22);
+        e.mat.uniforms.uCurious.value = Math.max(effCurious, scruff * 0.55, duoWide * 0.72);
         e.mat.uniforms.uDizzy.value = dizzy;
         e.mat.uniforms.uDizzyPhase.value = this.dizzyPhase;
         e.mat.uniforms.uShineAmt.value = shineAmt;
@@ -12038,6 +12315,16 @@ export class KuroCatEngine3D {
         !activeForPeek &&
         !activeForGamepad &&
         !activeForKey;
+      const activeForCupSwat =
+        isLeft &&
+        this.cupPawWeight > 0.05 &&
+        !activeForLampPull &&
+        !activeForPrivacy &&
+        !activeForTreat &&
+        !activeForScruff &&
+        !activeForPeek &&
+        !activeForGamepad &&
+        !activeForKey;
 
       const duoPawTarget = duo ? (isLeft ? duo.leftPawWorld : duo.rightPawWorld) : null;
       const activeForDuo = Boolean(duoPawTarget) && !activeForPrivacy && scruff < 0.12 && peek < 0.25;
@@ -12059,7 +12346,8 @@ export class KuroCatEngine3D {
         !activeForCheer &&
         !activeForKnit &&
         !activeForThink &&
-        !activeForLampPull
+        !activeForLampPull &&
+        !activeForCupSwat
           ? 1
           : 0;
       paw.tuckWeight += (wantTuck - paw.tuckWeight) * approach(wantTuck ? 6.5 : 20, dt);
@@ -12337,6 +12625,66 @@ export class KuroCatEngine3D {
           this.tmpLampHandle.z - 0.03 - approachOffset * 0.4,
         );
         paw.pos.lerp(this.tmpV1, approach(22, dt));
+        paw.spring.x.copy(paw.pos);
+        paw.spring.v.set(0, 0, 0);
+        paw.last.copy(paw.pos);
+        return;
+      }
+
+      if (activeForCupSwat) {
+        // Left paw expressive choreography (clamped to short plush reach):
+        // - windup 0..0.65: hovering tentative probe / micro-tap near cup rim
+        // - windup 0.65..1.0: poised right on rim while cat stares cheekily at user
+        // - knock: crisp deliberate sideways shove
+        // - spill: hovers back curiously while watching puddle
+        // - recover (first half): casual quick paw nudge to right the cup
+        // - idle && temptedActive: subtle "itchy paw" micro-lift/twitch
+        const minReachX = this.homePos.x - 1.05;
+        const rimX = Math.max(minReachX, this.tmpCupPawTarget.x);
+        const rimY = this.tmpCupPawTarget.y;
+        const rimZ = this.tmpCupPawTarget.z;
+        if (cupPhase === 'windup') {
+          const liftIn = smoothstep(0, 0.28, cupPhaseProgress);
+          const settleOnRim = smoothstep(0.62, 0.88, cupPhaseProgress);
+          const probeAmp = (1 - settleOnRim) * liftIn;
+          const probeX = Math.sin(cupPhaseProgress * Math.PI * 5.0) * 0.042 * probeAmp;
+          const probeY = Math.abs(Math.sin(cupPhaseProgress * Math.PI * 5.0)) * 0.028 * probeAmp;
+          const hoverX = mix(rimX + 0.14, rimX + 0.06, settleOnRim) + probeX;
+          const hoverY = mix(rimY + 0.08, rimY + 0.02, settleOnRim) + probeY;
+          this.tmpV1.set(
+            mix(tuckHome.x, hoverX, liftIn),
+            mix(tuckHome.y, hoverY, liftIn),
+            mix(tuckHome.z, rimZ + 0.04, liftIn),
+          );
+        } else if (cupPhase === 'knock') {
+          const swatArc = Math.sin(cupPhaseProgress * Math.PI);
+          const swatFollow = 1 - Math.pow(1 - cupPhaseProgress, 3);
+          this.tmpV1.set(
+            Math.max(minReachX, mix(rimX + 0.07, rimX - 0.05, swatFollow)),
+            rimY + 0.02 + swatArc * 0.04,
+            rimZ + 0.03,
+          );
+        } else if (cupPhase === 'recover') {
+          const nudge = cupPhaseProgress < 0.54 ? Math.sin((cupPhaseProgress / 0.54) * Math.PI) : 0;
+          this.tmpV1.set(
+            mix(tuckHome.x, rimX + 0.06, nudge),
+            mix(tuckHome.y, rimY + 0.02, nudge) + nudge * 0.04,
+            mix(tuckHome.z, rimZ + 0.04, nudge),
+          );
+        } else if (cupPhase === 'idle' && this.cupTemptWeight > 0.05) {
+          // Subtle "itchy paw" hover & twitch when tempted (>85% RAM)
+          const tw = this.cupTemptWeight;
+          const twitch = Math.pow(Math.max(0, Math.sin(t * 4.2)), 4) * 0.035 * tw;
+          this.tmpV1.set(
+            tuckHome.x - 0.14 * tw - twitch * 0.6,
+            tuckHome.y + 0.07 * tw + twitch,
+            tuckHome.z + 0.04 * tw,
+          );
+        } else {
+          this.tmpV1.set(rimX + 0.06, rimY + 0.05, rimZ + 0.04);
+          this.tmpV1.lerpVectors(tuckHome, this.tmpV1, this.cupPawWeight);
+        }
+        paw.pos.lerp(this.tmpV1, approach(26, dt));
         paw.spring.x.copy(paw.pos);
         paw.spring.v.set(0, 0, 0);
         paw.last.copy(paw.pos);

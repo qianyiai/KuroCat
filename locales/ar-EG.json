@@ -811,5 +811,19 @@
     "timed_out": "انتهى الوقت — لم يُنفَّذ",
     "feedback_allowed": "تم: {answer} ✓",
     "feedback_denied": "تم: {answer}"
+  },
+  "memoryCup": {
+    "settingLabel": "كوب ماء الذاكرة على المكتب",
+    "cleanAction": "تنظيف الذاكرة",
+    "tooltip": "الذاكرة {used} / {total} غيغابايت ({percent}%) · اضغط لإسقاط الكوب والتنظيف",
+    "tooltipCooldown": "الذاكرة {used} / {total} غيغابايت ({percent}%) · تهدئة {secs}ث",
+    "tooltipCleaning": "جارٍ إسقاط الكوب وتنظيف الذاكرة…",
+    "tooltipReadOnly": "الذاكرة {used} / {total} غيغابايت ({percent}%)",
+    "freedResult": "تم تحرير {freed} غيغابايت ({before}% → {after}%)",
+    "freedResultMb": "تم تحرير {freedMb} ميغابايت ({before}% → {after}%)",
+    "minimalResult": "تم تنظيم الذاكرة بلطف (الحالي {after}%)",
+    "limitedPermissionResult": "تم تنظيف الذاكرة المتاحة بالصلاحيات الحالية ({before}% → {after}%)",
+    "cooldownNotice": "لسه واقع حالاً، استنى {secs} ثانية~",
+    "unsupportedNotice": "تنظيف الذاكرة غير مدعوم على هذا النظام حالياً"
   }
 }

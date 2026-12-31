@@ -191,6 +191,7 @@ interface AppSettings {
   companionMode?: 'quiet' | 'clingy';
   companionBubbleStyle?: 'text' | 'emoji';
   companionNightLamp?: boolean;
+  memoryCupEnabled?: boolean;
 }
 
 interface UpdateInfo {
@@ -392,6 +393,7 @@ let settings: AppSettings = {
   companionMode: 'clingy',
   companionBubbleStyle: 'text',
   companionNightLamp: true,
+  memoryCupEnabled: true,
 };
 
 function cloneDefaultFishingSnapshot(): FishingSnapshot {
@@ -3182,6 +3184,12 @@ function syncUI(): void {
     nightLampBtn.classList.toggle('active', on);
     nightLampBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
+  setToggleSwitch('sw-memory-cup', settings.memoryCupEnabled !== false);
+  const memoryCupCleanBtn = document.getElementById('btn-memory-cup-clean') as HTMLButtonElement | null;
+  if (memoryCupCleanBtn) {
+    memoryCupCleanBtn.disabled = settings.memoryCupEnabled === false;
+    memoryCupCleanBtn.style.opacity = settings.memoryCupEnabled === false ? '0.5' : '';
+  }
   const headphoneRowEl = document.getElementById('headphone-row');
   if (headphoneRowEl) {
     headphoneRowEl.classList.toggle('hidden', isNonCat);
@@ -3753,6 +3761,13 @@ async function bootstrap(): Promise<void> {
         }
         case 'toggle-companion-night-lamp':
           void applySettingsPatch({ companionNightLamp: !(settings.companionNightLamp !== false) });
+          break;
+        case 'toggle-memory-cup':
+          void applySettingsPatch({ memoryCupEnabled: !(settings.memoryCupEnabled !== false) });
+          break;
+        case 'trigger-memory-cup-clean':
+          void emit('trigger-memory-cup-clean').catch(() => {});
+          closeMenu();
           break;
         case 'toggle-companion-worry': {
           const drawer = document.getElementById('companion-worry-drawer');

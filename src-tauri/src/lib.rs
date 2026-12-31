@@ -22,6 +22,7 @@ mod mac_modifier_mapping;
 #[cfg(target_os = "macos")]
 mod macos_window;
 mod mcp;
+mod memory;
 mod obs;
 #[cfg(windows)]
 mod panel;
@@ -1634,6 +1635,7 @@ pub struct AppState {
     pub skill_host_gen: Arc<AtomicU64>,
     pub skill_dock_hit_rect: Arc<Mutex<Option<[f64; 4]>>>,
     pub night_lamp_hit_rect: Arc<Mutex<Option<[f64; 4]>>>,
+    pub memory_cup_hit_rect: Arc<Mutex<Option<[f64; 4]>>>,
     pub companion_gift_hit_rect: Arc<Mutex<Option<[f64; 4]>>>,
     pub ask_bubble_hit_rect: Arc<Mutex<Option<[f64; 4]>>>,
     pub visit_hit_rects: Arc<Mutex<Vec<[f64; 4]>>>,
@@ -5878,6 +5880,15 @@ fn set_skill_dock_dragging(state: State<'_, AppState>, dragging: bool) {
 #[tauri::command]
 fn set_night_lamp_hit_rect(state: State<'_, AppState>, rect: Option<[f64; 4]>) {
     if let Ok(mut guard) = state.night_lamp_hit_rect.lock() {
+        *guard = rect.filter(|r| {
+            r.iter().all(|v| v.is_finite()) && r[2] > r[0] && r[3] > r[1]
+        });
+    }
+}
+
+#[tauri::command]
+fn set_memory_cup_hit_rect(state: State<'_, AppState>, rect: Option<[f64; 4]>) {
+    if let Ok(mut guard) = state.memory_cup_hit_rect.lock() {
         *guard = rect.filter(|r| {
             r.iter().all(|v| v.is_finite()) && r[2] > r[0] && r[3] > r[1]
         });
@@ -11181,6 +11192,7 @@ fn start_hit_test_loop(
     let skill_dock_dragging = app.state::<AppState>().skill_dock_dragging.clone();
     let skill_dock_hit_rect = app.state::<AppState>().skill_dock_hit_rect.clone();
     let night_lamp_hit_rect = app.state::<AppState>().night_lamp_hit_rect.clone();
+    let memory_cup_hit_rect = app.state::<AppState>().memory_cup_hit_rect.clone();
     let companion_gift_hit_rect = app.state::<AppState>().companion_gift_hit_rect.clone();
     let ask_bubble_hit_rect = app.state::<AppState>().ask_bubble_hit_rect.clone();
     let visit_hit_rects = app.state::<AppState>().visit_hit_rects.clone();
@@ -11652,6 +11664,19 @@ fn start_hit_test_loop(
                                 .collect()
                         })
                         .unwrap_or_default();
+                    if let Some(cup_rect) =
+                        memory_cup_hit_rect.lock().ok().and_then(|g| *g).map(|r| {
+                            shift_rect(linux_webview::norm_box_to_logical_rect(
+                                r,
+                                stage_log_w,
+                                stage_log_h,
+                            ))
+                        })
+                    {
+                        if cup_rect.2 > 0 && cup_rect.3 > 0 {
+                            extra_rects.push(cup_rect);
+                        }
+                    }
                     extra_rects.sort_unstable();
                     let mut visit_rects: Vec<(i32, i32, i32, i32)> = visit_hit_rects
                         .lock()
@@ -11883,6 +11908,8 @@ fn start_hit_test_loop(
             #[cfg(not(target_os = "linux"))]
             let lamp_rect = night_lamp_hit_rect.lock().ok().and_then(|g| *g);
             #[cfg(not(target_os = "linux"))]
+            let cup_rect = memory_cup_hit_rect.lock().ok().and_then(|g| *g);
+            #[cfg(not(target_os = "linux"))]
             let gift_rect = companion_gift_hit_rect.lock().ok().and_then(|g| *g);
             #[cfg(not(target_os = "linux"))]
             let ask_rect = ask_bubble_hit_rect.lock().ok().and_then(|g| *g);
@@ -11897,6 +11924,7 @@ fn start_hit_test_loop(
                 &is_skill_dock_dragging,
                 &skill_dock_hit_rect,
                 &night_lamp_hit_rect,
+                &memory_cup_hit_rect,
                 &companion_gift_hit_rect,
                 &ask_bubble_hit_rect,
             );
@@ -12479,6 +12507,12 @@ fn start_hit_test_loop(
                     .map(|[x0, y0, x1, y1]| rx >= x0 && rx <= x1 && ry >= y0 && ry <= y1)
                     .unwrap_or(false);
             #[cfg(not(target_os = "linux"))]
+            let over_memory_cup = inside
+                && cur_peek == "none"
+                && cup_rect
+                    .map(|[x0, y0, x1, y1]| rx >= x0 && rx <= x1 && ry >= y0 && ry <= y1)
+                    .unwrap_or(false);
+            #[cfg(not(target_os = "linux"))]
             let over_companion_gift = inside
                 && cur_peek == "none"
                 && gift_rect
@@ -12488,6 +12522,7 @@ fn start_hit_test_loop(
             let over_interactive = over_interactive_silhouette
                 || over_skill_dock
                 || over_night_lamp
+                || over_memory_cup
                 || over_companion_gift
                 || over_interactive_overlay;
             #[cfg(target_os = "linux")]
@@ -12533,7 +12568,7 @@ fn start_hit_test_loop(
             let win_drag_armed = {
                 let lbtn = input_hook::win_async_primary_button_down()
                     || input_hook::win_hook_left_button_down();
-                let over_lamp_or_gift = over_night_lamp || over_companion_gift;
+                let over_lamp_or_gift = over_night_lamp || over_memory_cup || over_companion_gift;
                 let blocks_cat_drag_banner = over_banner
                     || over_ask_bubble
                     || over_visit_ui
@@ -12712,7 +12747,8 @@ fn start_hit_test_loop(
             #[cfg(target_os = "macos")]
             if !mac_idle_skip_poll {
                 let lbtn = input_hook::macos_hook::is_left_mouse_down();
-                let mac_over_lamp_or_gift = over_night_lamp || over_companion_gift;
+                let mac_over_lamp_or_gift =
+                    over_night_lamp || over_memory_cup || over_companion_gift;
                 let mac_blocks_cat_drag_banner = over_banner
                     || over_ask_bubble
                     || over_visit_ui
@@ -14036,6 +14072,7 @@ pub fn run() {
             skill_host_gen: Arc::new(AtomicU64::new(0)),
             skill_dock_hit_rect: Arc::new(Mutex::new(None)),
             night_lamp_hit_rect: Arc::new(Mutex::new(None)),
+            memory_cup_hit_rect: Arc::new(Mutex::new(None)),
             companion_gift_hit_rect: Arc::new(Mutex::new(None)),
             ask_bubble_hit_rect: Arc::new(Mutex::new(None)),
             visit_hit_rects: Arc::new(Mutex::new(Vec::new())),
@@ -14888,7 +14925,10 @@ pub fn run() {
             set_skill_dock_hit_rect,
             set_skill_dock_dragging,
             set_night_lamp_hit_rect,
+            set_memory_cup_hit_rect,
             set_companion_gift_hit_rect,
+            memory::get_system_memory_status,
+            memory::clean_system_memory,
             set_ask_bubble_hit_rect,
             answer_ask,
             set_visit_hit_rects,

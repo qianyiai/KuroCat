@@ -811,5 +811,19 @@
     "timed_out": "タイムアウト（未実行）",
     "feedback_allowed": "{answer}しました ✓",
     "feedback_denied": "{answer}しました"
+  },
+  "memoryCup": {
+    "settingLabel": "デスクメモリ水カップ",
+    "cleanAction": "メモリ解放",
+    "tooltip": "メモリ {used} / {total} GB ({percent}%) · クリックで倒して解放",
+    "tooltipCooldown": "メモリ {used} / {total} GB ({percent}%) · クールダウン {secs}秒",
+    "tooltipCleaning": "カップを倒してメモリを解放中…",
+    "tooltipReadOnly": "メモリ {used} / {total} GB ({percent}%)",
+    "freedResult": "{freed} GB 解放しました（{before}% → {after}%）",
+    "freedResultMb": "{freedMb} MB 解放しました（{before}% → {after}%）",
+    "minimalResult": "メモリを軽く整理しました（現在 {after}%）",
+    "limitedPermissionResult": "現在の権限でアクセス可能なメモリを整理しました（{before}% → {after}%）",
+    "cooldownNotice": "さっき倒したばかりだよ、あと {secs} 秒待ってね~",
+    "unsupportedNotice": "このプラットフォームではメモリ解放に対応していません"
   }
 }

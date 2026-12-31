@@ -811,5 +811,19 @@
     "timed_out": "已超时，未执行",
     "feedback_allowed": "已{answer} ✓",
     "feedback_denied": "已{answer}"
+  },
+  "memoryCup": {
+    "settingLabel": "桌面内存水杯",
+    "cleanAction": "清理内存",
+    "tooltip": "内存 {used} / {total} GB ({percent}%) · 点击打翻清理",
+    "tooltipCooldown": "内存 {used} / {total} GB ({percent}%) · 冷却中 {secs}s",
+    "tooltipCleaning": "正在打翻水杯清理内存…",
+    "tooltipReadOnly": "内存 {used} / {total} GB ({percent}%)",
+    "freedResult": "已释放 {freed} GB（{before}% → {after}%）",
+    "freedResultMb": "已释放 {freedMb} MB（{before}% → {after}%）",
+    "minimalResult": "已温和整理内存（当前 {after}%）",
+    "limitedPermissionResult": "已清理当前权限可访问内存（{before}% → {after}%）",
+    "cooldownNotice": "刚打翻过水杯，再等 {secs} 秒吧~",
+    "unsupportedNotice": "当前平台暂不支持内存清理"
   }
 }

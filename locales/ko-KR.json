@@ -811,5 +811,19 @@
     "timed_out": "시간 초과 — 실행 안 함",
     "feedback_allowed": "{answer}됨 ✓",
     "feedback_denied": "{answer}됨"
+  },
+  "memoryCup": {
+    "settingLabel": "책상 메모리 물컵",
+    "cleanAction": "메모리 정리",
+    "tooltip": "메모리 {used} / {total} GB ({percent}%) · 클릭해서 엎고 정리",
+    "tooltipCooldown": "메모리 {used} / {total} GB ({percent}%) · 쿨타임 {secs}초",
+    "tooltipCleaning": "물컵을 엎고 메모리 정리 중…",
+    "tooltipReadOnly": "메모리 {used} / {total} GB ({percent}%)",
+    "freedResult": "{freed} GB 확보됨 ({before}% → {after}%)",
+    "freedResultMb": "{freedMb} MB 확보됨 ({before}% → {after}%)",
+    "minimalResult": "메모리를 가볍게 정리했어요 (현재 {after}%)",
+    "limitedPermissionResult": "현재 권한으로 접근 가능한 메모리를 정리했어요 ({before}% → {after}%)",
+    "cooldownNotice": "방금 엎었어, {secs}초만 기다려줘~",
+    "unsupportedNotice": "이 플랫폼에서는 메모리 정리를 지원하지 않습니다"
   }
 }

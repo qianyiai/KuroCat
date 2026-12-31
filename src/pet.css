@@ -35,7 +35,9 @@ html.win7-ulw-mode .kc-piano-rhythm-bar,
 html.win7-ulw-mode .kc-piano-free-deck,
 html.win7-ulw-mode .kc-piano-popover,
 html.win7-ulw-mode .kc-piano-result-card,
-html.win7-ulw-mode .visit-outgoing-invite-bar {
+html.win7-ulw-mode .visit-outgoing-invite-bar,
+html.win7-ulw-mode .memory-cup-tooltip,
+html.win7-ulw-mode .memory-cup-bubble {
   background: #14161c;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -2737,6 +2739,73 @@ html.cafe-latte-open .cafe-top-bar * {
 
 .companion-lamp-close.hidden {
   display: none !important;
+}
+
+.memory-cup-tooltip,
+.memory-cup-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -100%);
+  z-index: 48;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100vw - 16px);
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(16, 20, 28, 0.90);
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  color: #f1f5f9;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.40), 0 0 12px rgba(86, 204, 242, 0.14);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.memory-cup-bubble {
+  z-index: 49;
+  padding: 6px 11px;
+  animation: memoryCupBubbleIn 0.18s ease-out;
+}
+
+.memory-cup-bubble[data-tone='success'] {
+  border-color: rgba(110, 231, 183, 0.65);
+  color: #d1fae5;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), 0 0 14px rgba(52, 211, 153, 0.20);
+}
+
+.memory-cup-bubble[data-tone='info'] {
+  border-color: rgba(125, 211, 252, 0.56);
+  color: #e0f2fe;
+}
+
+.memory-cup-bubble[data-tone='warn'] {
+  border-color: rgba(251, 191, 36, 0.62);
+  color: #fef3c7;
+}
+
+.memory-cup-tooltip.hidden,
+.memory-cup-bubble.hidden {
+  display: none !important;
+}
+
+@keyframes memoryCupBubbleIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -86%) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+  }
 }
 
 html.win7-ulw-mode .companion-night-lamp {

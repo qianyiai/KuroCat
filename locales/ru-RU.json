@@ -811,5 +811,19 @@
     "timed_out": "Время вышло",
     "feedback_allowed": "{answer} ✓",
     "feedback_denied": "{answer}"
+  },
+  "memoryCup": {
+    "settingLabel": "Стакан воды для памяти",
+    "cleanAction": "Очистить память",
+    "tooltip": "Память {used} / {total} ГБ ({percent}%) · Нажмите, чтобы опрокинуть и очистить",
+    "tooltipCooldown": "Память {used} / {total} ГБ ({percent}%) · Перезарядка {secs}с",
+    "tooltipCleaning": "Опрокидываем стакан и очищаем память…",
+    "tooltipReadOnly": "Память {used} / {total} ГБ ({percent}%)",
+    "freedResult": "Освобождено {freed} ГБ ({before}% → {after}%)",
+    "freedResultMb": "Освобождено {freedMb} МБ ({before}% → {after}%)",
+    "minimalResult": "Память аккуратно оптимизирована (сейчас {after}%)",
+    "limitedPermissionResult": "Очищена память, доступная с текущими правами ({before}% → {after}%)",
+    "cooldownNotice": "Только что опрокинули, подождите {secs}с~",
+    "unsupportedNotice": "Очистка памяти не поддерживается на этой платформе"
   }
 }

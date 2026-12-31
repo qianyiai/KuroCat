@@ -811,5 +811,19 @@
     "timed_out": "Timed out — skipped",
     "feedback_allowed": "{answer} ✓",
     "feedback_denied": "{answer}"
+  },
+  "memoryCup": {
+    "settingLabel": "Desk Memory Water Cup",
+    "cleanAction": "Clean Memory",
+    "tooltip": "Memory {used} / {total} GB ({percent}%) · Click to knock over & clean",
+    "tooltipCooldown": "Memory {used} / {total} GB ({percent}%) · Cooldown {secs}s",
+    "tooltipCleaning": "Knocking over cup & cleaning memory…",
+    "tooltipReadOnly": "Memory {used} / {total} GB ({percent}%)",
+    "freedResult": "Freed {freed} GB ({before}% → {after}%)",
+    "freedResultMb": "Freed {freedMb} MB ({before}% → {after}%)",
+    "minimalResult": "Gently trimmed memory (now {after}%)",
+    "limitedPermissionResult": "Trimmed accessible memory under current permissions ({before}% → {after}%)",
+    "cooldownNotice": "Just knocked it over, wait {secs}s~",
+    "unsupportedNotice": "Memory cleanup is not supported on this platform"
   }
 }

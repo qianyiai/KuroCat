@@ -168,6 +168,8 @@
         <span aria-hidden="true">×</span>
         <span data-i18n="companion.lamp_close_btn">关灯</span>
       </button>
+      <div id="memory-cup-tooltip" class="memory-cup-tooltip hidden" role="tooltip" aria-live="polite"></div>
+      <div id="memory-cup-bubble" class="memory-cup-bubble hidden" role="status" aria-live="polite"></div>
       <div id="skill-dock" class="skill-dock hidden" role="toolbar" aria-label="Pinned Skills Dock"></div>
       <div id="hud-mode-toast" class="hud-mode-toast" role="status" aria-live="polite"></div>
     </div>
@@ -401,6 +403,13 @@
       <div class="menu-sep"></div>
       <button class="menu-item" data-action="feed-treat" id="btn-legacy-feed-treat">
         <span data-i18n="menu.treat_feed_btn">🐟 喂一根猫条</span>
+      </button>
+      <button class="menu-item" data-action="trigger-memory-cup-clean" id="btn-legacy-memory-cup-clean">
+        <span data-i18n="memoryCup.cleanAction">清理内存</span>
+      </button>
+      <button class="menu-item" data-action="toggle-memory-cup" id="btn-legacy-memory-cup-toggle">
+        <span data-i18n="memoryCup.settingLabel">桌面内存水杯</span>
+        <span class="menu-check" id="chk-memory-cup">✓</span>
       </button>
       <button class="menu-item" data-action="toggle-privacy">
         <span data-i18n="menu.toggle_privacy">输密码自动闭眼防偷窥</span>

@@ -1197,6 +1197,34 @@
             </div>
           </div>
 
+          <!-- Desk Prop: Memory Water Cup Toggle & Quick Clean Action -->
+          <section class="menu-card" id="memory-cup-card">
+            <button
+              class="toggle-row"
+              data-action="toggle-memory-cup"
+              type="button"
+              role="switch"
+              aria-checked="true"
+              id="sw-memory-cup"
+            >
+              <span class="toggle-label-wrap">
+                <span aria-hidden="true">🥛</span>
+                <span class="toggle-label" data-i18n="memoryCup.settingLabel">桌面内存水杯</span>
+              </span>
+              <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+            </button>
+            <button
+              class="sub-action-btn"
+              data-action="trigger-memory-cup-clean"
+              id="btn-memory-cup-clean"
+              type="button"
+              style="width: 100%; margin-top: 6px; justify-content: center;"
+            >
+              <span aria-hidden="true">💧</span>
+              <span data-i18n="memoryCup.cleanAction">清理内存</span>
+            </button>
+          </section>
+
           <!-- Installed Skills Tiles (auto-hidden when 0 skills installed; matches Fishing/Treat tile UI) -->
           <section class="inline-skills-section hidden" id="inline-skills-section">
             <div class="inline-skills-head">

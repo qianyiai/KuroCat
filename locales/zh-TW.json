@@ -811,5 +811,19 @@
     "timed_out": "已逾時，未執行",
     "feedback_allowed": "已{answer} ✓",
     "feedback_denied": "已{answer}"
+  },
+  "memoryCup": {
+    "settingLabel": "桌面記憶體水杯",
+    "cleanAction": "清理記憶體",
+    "tooltip": "記憶體 {used} / {total} GB ({percent}%) · 點擊打翻清理",
+    "tooltipCooldown": "記憶體 {used} / {total} GB ({percent}%) · 冷卻中 {secs}s",
+    "tooltipCleaning": "正在打翻水杯清理記憶體…",
+    "tooltipReadOnly": "記憶體 {used} / {total} GB ({percent}%)",
+    "freedResult": "已釋放 {freed} GB（{before}% → {after}%）",
+    "freedResultMb": "已釋放 {freedMb} MB（{before}% → {after}%）",
+    "minimalResult": "已溫和整理記憶體（目前 {after}%）",
+    "limitedPermissionResult": "已清理目前權限可存取記憶體（{before}% → {after}%）",
+    "cooldownNotice": "剛打翻過水杯，再等 {secs} 秒吧~",
+    "unsupportedNotice": "目前平台暫不支援記憶體清理"
   }
 }

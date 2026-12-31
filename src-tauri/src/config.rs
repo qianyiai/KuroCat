@@ -568,6 +568,10 @@ pub fn default_companion_night_lamp() -> bool {
     true
 }
 
+pub fn default_memory_cup_enabled() -> bool {
+    true
+}
+
 pub fn normalize_treat_flavor(raw: &str) -> String {
     match raw.trim().to_ascii_lowercase().as_str() {
         "chicken" => "chicken".to_string(),
@@ -774,6 +778,8 @@ pub struct AppSettings {
     pub companion_bubble_style: String,
     #[serde(default = "default_companion_night_lamp")]
     pub companion_night_lamp: bool,
+    #[serde(default = "default_memory_cup_enabled")]
+    pub memory_cup_enabled: bool,
 }
 
 impl Default for AppSettings {
@@ -841,6 +847,7 @@ impl Default for AppSettings {
             companion_mode: default_companion_mode(),
             companion_bubble_style: default_companion_bubble_style(),
             companion_night_lamp: default_companion_night_lamp(),
+            memory_cup_enabled: default_memory_cup_enabled(),
         }
     }
 }

@@ -811,5 +811,19 @@
     "timed_out": "Zeit abgelaufen",
     "feedback_allowed": "{answer} ✓",
     "feedback_denied": "{answer}"
+  },
+  "memoryCup": {
+    "settingLabel": "Schreibtisch-Speicher-Wasserglas",
+    "cleanAction": "Speicher bereinigen",
+    "tooltip": "Speicher {used} / {total} GB ({percent}%) · Klicken zum Umwerfen & Bereinigen",
+    "tooltipCooldown": "Speicher {used} / {total} GB ({percent}%) · Abklingzeit {secs}s",
+    "tooltipCleaning": "Glas wird umgeworfen & Speicher bereinigt…",
+    "tooltipReadOnly": "Speicher {used} / {total} GB ({percent}%)",
+    "freedResult": "{freed} GB freigegeben ({before}% → {after}%)",
+    "freedResultMb": "{freedMb} MB freigegeben ({before}% → {after}%)",
+    "minimalResult": "Speicher sanft optimiert (jetzt {after}%)",
+    "limitedPermissionResult": "Zugänglichen Speicher mit aktuellen Rechten bereinigt ({before}% → {after}%)",
+    "cooldownNotice": "Gerade erst umgeworfen, warte {secs}s~",
+    "unsupportedNotice": "Speicherbereinigung wird auf dieser Plattform nicht unterstützt"
   }
 }

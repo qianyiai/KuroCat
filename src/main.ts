@@ -39,6 +39,16 @@ import { ActivityRegistry, InteractiveSceneHost } from './core/activityHost';
 import { CompanionDirector } from './companion/director';
 import type { CompanionHabitFlags } from './companion/types';
 import {
+  MemoryCupController,
+  type MemoryCleanResult,
+  type MemorySnapshot,
+} from './memoryCupState';
+import {
+  playMemoryCupKnockSfx,
+  playMemoryCupRightSfx,
+  playMemoryCupSplashSfx,
+} from './memoryCupAudio';
+import {
   DEFAULT_BUILTIN_CATS,
   isNonCatBreedId,
   isPlazaAccessorySlotSupportedForBreed,
@@ -243,6 +253,7 @@ interface AppSettings {
   companionMode?: 'quiet' | 'clingy';
   companionBubbleStyle?: 'text' | 'emoji';
   companionNightLamp?: boolean;
+  memoryCupEnabled?: boolean;
 }
 
 type InputEvent =
@@ -405,6 +416,7 @@ let settings: AppSettings = {
   companionMode: 'clingy',
   companionBubbleStyle: 'text',
   companionNightLamp: true,
+  memoryCupEnabled: true,
 };
 
 let catList: CatSkinConfig[] = [...DEFAULT_BUILTIN_CATS];
@@ -506,6 +518,8 @@ const companionBubbleEl = document.getElementById('companion-bubble') as HTMLDiv
 const companionNightLampEl = document.getElementById('companion-night-lamp') as HTMLDivElement | null;
 const companionGiftChipEl = document.getElementById('companion-gift-chip') as HTMLButtonElement | null;
 const companionLampCloseEl = document.getElementById('companion-lamp-close') as HTMLButtonElement | null;
+const memoryCupTooltipEl = document.getElementById('memory-cup-tooltip') as HTMLDivElement | null;
+const memoryCupBubbleEl = document.getElementById('memory-cup-bubble') as HTMLDivElement | null;
 const companionWorryBallEl = document.getElementById('companion-worry-ball') as HTMLDivElement | null;
 const santaHatBubbleEl = document.getElementById('santa-hat-bubble') as HTMLDivElement | null;
 const santaHatBubbleTextEl = document.getElementById(
@@ -1404,6 +1418,476 @@ if (companionLampCloseEl) {
     dismissNightLampInteractive();
   });
 }
+
+// ---- Desk Memory Water Cup (#367) ----
+let memoryCupPlatformSupported = true;
+let memoryCupLatestSnapshot: MemorySnapshot | null = null;
+let memoryCupHovering = false;
+let lastMemoryCupHitRectKey = '';
+let memoryCupPollTimer: number | null = null;
+let memoryCupPollInFlight = false;
+let memoryCupBubbleTimer: number | null = null;
+let memoryCupRafId: number | null = null;
+let memoryCupLastFrameMs = 0;
+let memoryCupLastHitRectSyncMs = 0;
+let lastMemoryCupTriggerAt = 0;
+let tailPokeAngerTimes: number[] = [];
+let tailAngerCupKnockTimer: number | null = null;
+
+function isMemoryCupBlockedByMode(): boolean {
+  return (
+    privacyActive ||
+    treatModeActive ||
+    fishingSnapshot.active ||
+    cafeModeActive ||
+    pianoModeActive ||
+    tailPickerOpen
+  );
+}
+
+function isMemoryCupFeatureActive(): boolean {
+  return (
+    settings.memoryCupEnabled !== false &&
+    memoryCupPlatformSupported &&
+    !isMemoryCupBlockedByMode()
+  );
+}
+
+function formatMemoryCupGb(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0.0';
+  return (bytes / (1024 * 1024 * 1024)).toFixed(1);
+}
+
+function getActiveMemoryCupTopAnchor(): { x: number; y: number } | null {
+  return active3d && engine3d
+    ? engine3d.getMemoryCupTopAnchorScreenPos()
+    : engine?.getMemoryCupTopAnchorScreenPos() ?? null;
+}
+
+function positionMemoryCupOverlayEl(el: HTMLElement, offsetY = 10): boolean {
+  if (!petStageEl) return false;
+  const stageRect = petStageEl.getBoundingClientRect();
+  if (stageRect.width < 10 || stageRect.height < 10) return false;
+  const topPt = getActiveMemoryCupTopAnchor();
+  const estW = Math.max(96, Math.min(stageRect.width - 16, el.offsetWidth || 168));
+  const halfW = Math.ceil(estW * 0.5);
+  const rawRelX = topPt ? topPt.x - stageRect.left : stageRect.width * 0.78;
+  const rawRelY = topPt ? topPt.y - stageRect.top - offsetY : Math.max(44, stageRect.height * 0.42);
+  const relX = Math.max(halfW + 8, Math.min(stageRect.width - halfW - 8, rawRelX));
+  const relY = Math.max(32, Math.min(stageRect.height - 12, rawRelY));
+  el.style.left = `${Math.round(relX)}px`;
+  el.style.top = `${Math.round(relY)}px`;
+  return true;
+}
+
+function showMemoryCupBubble(
+  text: string,
+  tone: 'success' | 'info' | 'warn' = 'info',
+  durationMs = 3600,
+): void {
+  if (!memoryCupBubbleEl) return;
+  if (memoryCupBubbleTimer !== null) {
+    window.clearTimeout(memoryCupBubbleTimer);
+    memoryCupBubbleTimer = null;
+  }
+  memoryCupBubbleEl.textContent = text;
+  memoryCupBubbleEl.dataset.tone = tone;
+  memoryCupBubbleEl.classList.remove('hidden');
+  positionMemoryCupOverlayEl(memoryCupBubbleEl, 14);
+  if (memoryCupTooltipEl) {
+    memoryCupTooltipEl.classList.add('hidden');
+  }
+  requestAnimationFrame(() => {
+    if (memoryCupBubbleEl && !memoryCupBubbleEl.classList.contains('hidden')) {
+      positionMemoryCupOverlayEl(memoryCupBubbleEl, 14);
+    }
+    syncWin7OverlayFn?.(false);
+  });
+  memoryCupBubbleTimer = window.setTimeout(() => {
+    memoryCupBubbleTimer = null;
+    memoryCupBubbleEl?.classList.add('hidden');
+    syncWin7OverlayFn?.(false);
+  }, durationMs);
+}
+
+const memoryCupController = new MemoryCupController({
+  enabled: true,
+  visible: true,
+  onKnock: () => {
+    playMemoryCupKnockSfx();
+  },
+  onSpillStart: () => {
+    playMemoryCupSplashSfx();
+  },
+  onRecoverStart: () => {
+    playMemoryCupRightSfx();
+  },
+  onCleanRequest: async () => {
+    if (!isTauriRuntime) return null;
+    return await invoke<MemoryCleanResult>('clean_system_memory');
+  },
+  onCleanComplete: (result, error) => {
+    if (error || !result) {
+      showMemoryCupBubble(t('memoryCup.unsupportedNotice'), 'warn');
+    } else if (result.cooldownRemainingSecs > 0) {
+      showMemoryCupBubble(
+        t('memoryCup.cooldownNotice', { secs: String(Math.ceil(result.cooldownRemainingSecs)) }),
+        'info',
+      );
+    } else if (!result.supported) {
+      showMemoryCupBubble(t('memoryCup.unsupportedNotice'), 'warn');
+    } else {
+      const before = String(Math.round(result.beforePercent));
+      const after = String(Math.round(result.afterPercent));
+      if (result.freedBytes >= 100 * 1024 * 1024) {
+        const freed = (result.freedBytes / (1024 * 1024 * 1024)).toFixed(2);
+        showMemoryCupBubble(t('memoryCup.freedResult', { freed, before, after }), 'success', 4200);
+      } else if (result.freedBytes >= 5 * 1024 * 1024) {
+        const freedMb = String(Math.round(result.freedBytes / (1024 * 1024)));
+        showMemoryCupBubble(t('memoryCup.freedResultMb', { freedMb, before, after }), 'success', 4000);
+      } else if (result.limitedPermission) {
+        showMemoryCupBubble(t('memoryCup.limitedPermissionResult', { before, after }), 'info', 4000);
+      } else {
+        showMemoryCupBubble(t('memoryCup.minimalResult', { after }), 'info', 3600);
+      }
+    }
+    void pollMemoryCupStatusOnce();
+  },
+});
+
+function pushMemoryCupVisualStateToEngines(nowMs = Date.now()): void {
+  const vs = memoryCupController.getVisualState(nowMs);
+  if (active3d && engine3d) {
+    engine3d.setMemoryCupState(vs);
+  } else {
+    engine?.setMemoryCupState(vs);
+  }
+}
+
+function syncMemoryCupHitRectToBackend(forceClear = false): void {
+  if (!isTauriRuntime) return;
+  if (forceClear || !isMemoryCupFeatureActive() || !petStageEl) {
+    if (lastMemoryCupHitRectKey !== 'none') {
+      lastMemoryCupHitRectKey = 'none';
+      void invoke('set_memory_cup_hit_rect', { rect: null }).catch(() => {});
+    }
+    return;
+  }
+  const stageRect = petStageEl.getBoundingClientRect();
+  if (stageRect.width < 10 || stageRect.height < 10) return;
+
+  const bounds =
+    active3d && engine3d
+      ? engine3d.getMemoryCupScreenBounds()
+      : engine?.getMemoryCupScreenBounds() ?? null;
+  if (!bounds) {
+    if (lastMemoryCupHitRectKey !== 'none') {
+      lastMemoryCupHitRectKey = 'none';
+      void invoke('set_memory_cup_hit_rect', { rect: null }).catch(() => {});
+    }
+    return;
+  }
+  const left = bounds.left - 3;
+  const top = bounds.top - 3;
+  const right = bounds.right + 3;
+  const bottom = bounds.bottom + 3;
+  const x0 = Math.max(0, Math.min(1, (left - stageRect.left) / stageRect.width));
+  const y0 = Math.max(0, Math.min(1, (top - stageRect.top) / stageRect.height));
+  const x1 = Math.max(x0, Math.min(1, (right - stageRect.left) / stageRect.width));
+  const y1 = Math.max(y0, Math.min(1, (bottom - stageRect.top) / stageRect.height));
+  const key = `${x0.toFixed(3)},${y0.toFixed(3)},${x1.toFixed(3)},${y1.toFixed(3)}`;
+  if (key === lastMemoryCupHitRectKey) return;
+  lastMemoryCupHitRectKey = key;
+  void invoke('set_memory_cup_hit_rect', { rect: [x0, y0, x1, y1] }).catch(() => {});
+}
+
+function updateMemoryCupTooltipUI(nowMs = Date.now()): void {
+  if (!memoryCupTooltipEl) return;
+  const bubbleVisible = Boolean(
+    memoryCupBubbleEl && !memoryCupBubbleEl.classList.contains('hidden'),
+  );
+  if (!memoryCupHovering || !isMemoryCupFeatureActive() || bubbleVisible) {
+    if (!memoryCupTooltipEl.classList.contains('hidden')) {
+      memoryCupTooltipEl.classList.add('hidden');
+      syncWin7OverlayFn?.(false);
+    }
+    return;
+  }
+  const vs = memoryCupController.getVisualState(nowMs);
+  let text = '';
+  if (vs.isCleaning || vs.phase !== 'idle') {
+    text = t('memoryCup.tooltipCleaning');
+  } else if (vs.snapshot) {
+    const used = formatMemoryCupGb(vs.snapshot.usedBytes);
+    const total = formatMemoryCupGb(vs.snapshot.totalBytes);
+    const percent = String(Math.round(vs.snapshot.usagePercent));
+    if (!vs.snapshot.canClean) {
+      text = t('memoryCup.tooltipReadOnly', { used, total, percent });
+    } else if (vs.cooldownRemainingSecs > 0) {
+      text = t('memoryCup.tooltipCooldown', {
+        used,
+        total,
+        percent,
+        secs: String(vs.cooldownRemainingSecs),
+      });
+    } else {
+      text = t('memoryCup.tooltip', { used, total, percent });
+    }
+  }
+  if (!text) {
+    memoryCupTooltipEl.classList.add('hidden');
+    return;
+  }
+  const wasHidden = memoryCupTooltipEl.classList.contains('hidden');
+  if (memoryCupTooltipEl.textContent !== text) {
+    memoryCupTooltipEl.textContent = text;
+  }
+  if (wasHidden) {
+    memoryCupTooltipEl.classList.remove('hidden');
+  }
+  positionMemoryCupOverlayEl(memoryCupTooltipEl, 10);
+  if (wasHidden) {
+    requestAnimationFrame(() => syncWin7OverlayFn?.(false));
+  }
+}
+
+function hideMemoryCupTooltipImmediate(): void {
+  memoryCupHovering = false;
+  memoryCupController.setHovered(false);
+  engine3d?.setMemoryCupHovered(false);
+  engine?.setMemoryCupHovered(false);
+  if (memoryCupTooltipEl && !memoryCupTooltipEl.classList.contains('hidden')) {
+    memoryCupTooltipEl.classList.add('hidden');
+    syncWin7OverlayFn?.(false);
+  }
+}
+
+function hitTestMemoryCupInteractive(clientX: number, clientY: number): boolean {
+  if (!isMemoryCupFeatureActive()) return false;
+  const hit =
+    active3d && engine3d
+      ? engine3d.hitTestMemoryCup(clientX, clientY)
+      : engine?.hitTestMemoryCup(clientX, clientY) ?? false;
+  if (hit) return true;
+  const bounds =
+    active3d && engine3d
+      ? engine3d.getMemoryCupScreenBounds()
+      : engine?.getMemoryCupScreenBounds() ?? null;
+  return Boolean(
+    bounds &&
+      clientX >= bounds.left - 4 &&
+      clientX <= bounds.right + 4 &&
+      clientY >= bounds.top - 4 &&
+      clientY <= bounds.bottom + 4,
+  );
+}
+
+function syncMemoryCupHoverAt(clientX: number, clientY: number, interactive = true): boolean {
+  if (!interactive || !isMemoryCupFeatureActive()) {
+    if (memoryCupHovering) {
+      hideMemoryCupTooltipImmediate();
+    }
+    return false;
+  }
+  const overCup = hitTestMemoryCupInteractive(clientX, clientY);
+  if (overCup) {
+    memoryCupHovering = true;
+    memoryCupController.setHovered(true);
+    if (active3d && engine3d) engine3d.setMemoryCupHovered(true);
+    else engine?.setMemoryCupHovered(true);
+    updateMemoryCupTooltipUI(Date.now());
+    return true;
+  }
+  if (memoryCupHovering) {
+    hideMemoryCupTooltipImmediate();
+  }
+  return false;
+}
+
+function triggerMemoryCupCleanInteractive(): boolean {
+  const nowPerf = performance.now();
+  if (nowPerf - lastMemoryCupTriggerAt < 280) return false;
+  if (settings.memoryCupEnabled === false || isMemoryCupBlockedByMode()) return false;
+  lastMemoryCupTriggerAt = nowPerf;
+
+  if (
+    !memoryCupPlatformSupported ||
+    (memoryCupLatestSnapshot &&
+      (!memoryCupLatestSnapshot.platformSupported || !memoryCupLatestSnapshot.canClean))
+  ) {
+    showMemoryCupBubble(t('memoryCup.unsupportedNotice'), 'warn');
+    return true;
+  }
+  const nowMs = Date.now();
+  const cooldownSecs = memoryCupController.getCooldownRemainingSecs(nowMs);
+  if (cooldownSecs > 0) {
+    showMemoryCupBubble(t('memoryCup.cooldownNotice', { secs: String(cooldownSecs) }), 'info');
+    return true;
+  }
+  const started = memoryCupController.triggerKnock(nowMs);
+  if (started) {
+    updateMemoryCupTooltipUI(nowMs);
+    pushMemoryCupVisualStateToEngines(nowMs);
+    ensureMemoryCupAnimationLoop();
+  }
+  return started;
+}
+
+function triggerMemoryCupCleanFromTailAnger(): void {
+  if (!isMemoryCupFeatureActive()) return;
+  if (
+    !memoryCupLatestSnapshot ||
+    !memoryCupLatestSnapshot.platformSupported ||
+    !memoryCupLatestSnapshot.canClean
+  ) {
+    return;
+  }
+  const nowMs = Date.now();
+  if (!memoryCupController.canTriggerClean(nowMs)) return;
+  const started = memoryCupController.triggerKnock(nowMs);
+  if (started) {
+    updateMemoryCupTooltipUI(nowMs);
+    pushMemoryCupVisualStateToEngines(nowMs);
+    ensureMemoryCupAnimationLoop();
+  }
+}
+
+function notifyTailTapForMemoryCupAnger(): void {
+  if (privacyActive || isNonCatBreedId(settings.catBreed)) return;
+  const now = performance.now();
+  tailPokeAngerTimes = tailPokeAngerTimes.filter((ts) => now - ts < 6000);
+  tailPokeAngerTimes.push(now);
+  if (tailPokeAngerTimes.length >= 3) {
+    tailPokeAngerTimes = [];
+    if (tailAngerCupKnockTimer !== null) {
+      window.clearTimeout(tailAngerCupKnockTimer);
+    }
+    tailAngerCupKnockTimer = window.setTimeout(() => {
+      tailAngerCupKnockTimer = null;
+      triggerMemoryCupCleanFromTailAnger();
+    }, 240);
+  }
+}
+
+async function pollMemoryCupStatusOnce(): Promise<void> {
+  if (
+    !isTauriRuntime ||
+    memoryCupPollInFlight ||
+    settings.memoryCupEnabled === false ||
+    !memoryCupPlatformSupported ||
+    document.hidden
+  ) {
+    return;
+  }
+  memoryCupPollInFlight = true;
+  try {
+    const snap = await invoke<MemorySnapshot>('get_system_memory_status');
+    if (!snap) return;
+    memoryCupLatestSnapshot = snap;
+    if (snap.platformSupported === false) {
+      memoryCupPlatformSupported = false;
+      memoryCupController.setVisible(false);
+      hideMemoryCupTooltipImmediate();
+      pushMemoryCupVisualStateToEngines(Date.now());
+      syncMemoryCupHitRectToBackend(true);
+      stopMemoryCupPolling();
+      stopMemoryCupAnimationLoop();
+      return;
+    }
+    memoryCupController.updateSnapshot(snap);
+    syncMemoryCupLifecycle();
+    if (memoryCupHovering) {
+      updateMemoryCupTooltipUI(Date.now());
+    }
+  } catch {
+    // Ignore transient IPC errors; next scheduled poll will retry.
+  } finally {
+    memoryCupPollInFlight = false;
+  }
+}
+
+function stopMemoryCupPolling(): void {
+  if (memoryCupPollTimer !== null) {
+    window.clearInterval(memoryCupPollTimer);
+    memoryCupPollTimer = null;
+  }
+}
+
+function stopMemoryCupAnimationLoop(): void {
+  if (memoryCupRafId !== null) {
+    window.cancelAnimationFrame(memoryCupRafId);
+    memoryCupRafId = null;
+  }
+  memoryCupLastFrameMs = 0;
+}
+
+function stepMemoryCupAnimationFrame(frameMs: number): void {
+  memoryCupRafId = null;
+  const active = isMemoryCupFeatureActive();
+  memoryCupController.setEnabled(settings.memoryCupEnabled !== false);
+  memoryCupController.setVisible(active);
+  const dtSec = memoryCupLastFrameMs > 0 ? Math.min(0.1, Math.max(0, (frameMs - memoryCupLastFrameMs) / 1000)) : 0.016;
+  memoryCupLastFrameMs = frameMs;
+  const nowMs = Date.now();
+  const vs = memoryCupController.step(dtSec, nowMs);
+  if (active3d && engine3d) {
+    engine3d.setMemoryCupState(vs);
+  } else {
+    engine?.setMemoryCupState(vs);
+  }
+  if (frameMs - memoryCupLastHitRectSyncMs >= 250) {
+    memoryCupLastHitRectSyncMs = frameMs;
+    syncMemoryCupHitRectToBackend(!active);
+  }
+  if (memoryCupHovering) {
+    updateMemoryCupTooltipUI(nowMs);
+  }
+  if (active && !document.hidden) {
+    memoryCupRafId = window.requestAnimationFrame(stepMemoryCupAnimationFrame);
+  }
+}
+
+function ensureMemoryCupAnimationLoop(): void {
+  if (memoryCupRafId === null && isMemoryCupFeatureActive() && !document.hidden) {
+    memoryCupLastFrameMs = performance.now();
+    memoryCupRafId = window.requestAnimationFrame(stepMemoryCupAnimationFrame);
+  }
+}
+
+function syncMemoryCupLifecycle(): void {
+  const enabled = settings.memoryCupEnabled !== false && memoryCupPlatformSupported;
+  const visible = enabled && !isMemoryCupBlockedByMode();
+  memoryCupController.setEnabled(enabled);
+  memoryCupController.setVisible(visible);
+  if (!visible) {
+    if (tailAngerCupKnockTimer !== null) {
+      window.clearTimeout(tailAngerCupKnockTimer);
+      tailAngerCupKnockTimer = null;
+    }
+    hideMemoryCupTooltipImmediate();
+    pushMemoryCupVisualStateToEngines(Date.now());
+    syncMemoryCupHitRectToBackend(true);
+    stopMemoryCupAnimationLoop();
+  } else {
+    pushMemoryCupVisualStateToEngines(Date.now());
+    syncMemoryCupHitRectToBackend();
+    ensureMemoryCupAnimationLoop();
+  }
+  if (isTauriRuntime && enabled && !document.hidden) {
+    if (memoryCupPollTimer === null) {
+      void pollMemoryCupStatusOnce();
+      memoryCupPollTimer = window.setInterval(() => {
+        void pollMemoryCupStatusOnce();
+      }, 2500);
+    }
+  } else {
+    stopMemoryCupPolling();
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  syncMemoryCupLifecycle();
+});
 let latestCompanionHabits: CompanionHabitFlags = { chinAnticipate: false, tailGuard: false };
 let companionDirector: CompanionDirector | null = null;
 
@@ -2906,6 +3390,7 @@ function cleanupTreatModeDesktop(stopEngines: boolean): void {
     void invoke('set_treat_active', { active: false }).catch(() => {});
   }
   syncSantaHatBubbleUI();
+  syncMemoryCupLifecycle();
   syncWin7OverlayFn?.(false);
 }
 
@@ -3483,6 +3968,7 @@ function buildFishingCallbacks(): DesktopFishingCallbacks {
     onSnapshotChange(nextSnap) {
       fishingSnapshot = cloneControllerFishingSnapshot(nextSnap);
       syncFishingSnapshotToBackend(true);
+      syncMemoryCupLifecycle();
     },
     onStartTreatFeeding(flavor) {
       stopFishingDesktop();
@@ -4180,6 +4666,7 @@ function disposeCafeController(): void {
     engine3d?.setExternalRenderHook(null);
   }
   syncExclusiveSceneActiveToBackend();
+  syncMemoryCupLifecycle();
   if (wasActive) {
     broadcastCafeState();
     agentCompanion.syncExternalActivityState();
@@ -4205,6 +4692,7 @@ function stopCafeDesktop(): void {
   broadcastCafeState();
   agentCompanion.syncExternalActivityState();
   syncSantaHatBubbleUI();
+  syncMemoryCupLifecycle();
   requestAnimationFrame(() => syncWin7OverlayFn?.(false));
   if (wasActive && settings.renderMode === '2d' && active3d) {
     activateRenderEngine();
@@ -4761,6 +5249,7 @@ function disposePianoController(): void {
   setPianoRhythmLiftY(0);
   syncTopInteractiveBannerState();
   syncExclusiveSceneActiveToBackend();
+  syncMemoryCupLifecycle();
   if (wasActive) {
     broadcastPianoState();
     agentCompanion.syncExternalActivityState();
@@ -4834,6 +5323,7 @@ function stopPianoDesktop(
   if (!handoff) {
     syncExclusiveSceneActiveToBackend();
   }
+  syncMemoryCupLifecycle();
   if (wasActive) {
     broadcastPianoState();
     if (!handoff) {
@@ -8021,6 +8511,7 @@ function syncEngine3DState(): void {
   engine3d.setCrownVisible(isGoldenCrownActive(), getActiveCrownVariant());
   engine3d.setCompanionHabits(latestCompanionHabits);
   engine3d.setNightLampActive(companionNightLampActive, false);
+  engine3d.setMemoryCupState(memoryCupController.getVisualState(Date.now()));
   engine3d.setEyeGazeMode(settings.eyeGazeMode === 'window' ? 'window' : 'screen');
   // Win7 ULW composites via offscreen readback (~30 FPS max); cap 3D FPS to 30 and
   // clamp software WebGL (SwiftShader) DPR to 1.0 so CPU/GPU stay lean with zero wasted frames.
@@ -8041,6 +8532,7 @@ function syncEngine3DState(): void {
   engine3d.resize();
   scheduleAgentBubbleLayout();
   syncNightLampHitRectToBackend();
+  syncMemoryCupHitRectToBackend();
   syncCompanionGiftHitRectToBackend();
 }
 
@@ -8118,6 +8610,7 @@ function syncEngine2DState(): void {
   engine.setCrownVisible(isGoldenCrownActive(), getActiveCrownVariant());
   engine.setCompanionHabits(latestCompanionHabits);
   engine.setNightLampActive(companionNightLampActive, false);
+  engine.setMemoryCupState(memoryCupController.getVisualState(Date.now()));
   engine.setSantaHatVisible(isSantaHatActive());
   engine.setChristmasScarfVisible(isChristmasScarfActive());
   engine.setEyeGazeMode(eyeGazeMode);
@@ -8134,6 +8627,7 @@ function syncEngine2DState(): void {
   engine.resize();
   scheduleAgentBubbleLayout();
   syncNightLampHitRectToBackend();
+  syncMemoryCupHitRectToBackend();
   syncCompanionGiftHitRectToBackend();
 }
 
@@ -8931,6 +9425,11 @@ function syncMenuUI(): void {
   lastLampClosePillW = 0;
   lastLampClosePillH = 0;
   refreshNightLampOverlayAndHitRect();
+  syncMemoryCupLifecycle();
+  const chkMemoryCupEl = document.getElementById('chk-memory-cup');
+  if (chkMemoryCupEl) {
+    chkMemoryCupEl.textContent = settings.memoryCupEnabled !== false ? '✓' : '';
+  }
   btnSantaHatBubbleCloseEl?.setAttribute('aria-label', t('knitting.close_title'));
   syncSantaHatBubbleUI();
   engine3d?.syncPrivacyLabel();
@@ -9489,6 +9988,7 @@ function closeTailPicker(): void {
   engine?.setTailPickerActive(false);
   syncTailPickerBounds();
   activateRenderEngine();
+  syncMemoryCupLifecycle();
   syncWin7OverlayFn?.(false);
 }
 
@@ -10080,6 +10580,7 @@ async function bootstrap(): Promise<void> {
     void invoke('set_update_banner_open', { open: false, heightLog: 54 }).catch(() => {});
     void invoke('set_skill_dock_active', { active: false }).catch(() => {});
     void invoke('set_night_lamp_hit_rect', { rect: null }).catch(() => {});
+    void invoke('set_memory_cup_hit_rect', { rect: null }).catch(() => {});
     void invoke('set_companion_gift_hit_rect', { rect: null }).catch(() => {});
     void invoke('set_ask_bubble_hit_rect', { rect: null }).catch(() => {});
     void invoke('set_visit_chat_focus', { focused: false }).catch(() => {});
@@ -10294,14 +10795,15 @@ async function bootstrap(): Promise<void> {
         const ny = e.clientY / Math.max(1, window.innerHeight);
         engine3d.onGlobalMouseMove(nx, ny);
         const overLamp = syncNightLampHoverAt(e.clientX, e.clientY, true);
-        canvas3d.classList.toggle('kb-key-hover', overLamp);
+        const overCup = syncMemoryCupHoverAt(e.clientX, e.clientY, true);
+        canvas3d.classList.toggle('kb-key-hover', overLamp || overCup);
       });
       window.addEventListener('mousedown', (e) => {
         if (!privacyActive && !isInsideOverlayUi(e.target)) {
           skillDock.notifyInputTick('click');
         }
         if (!engine3d || cafeModeActive || pianoModeActive || isInsideOverlayUi(e.target)) return;
-        if (e.button === 0 && hitTestNightLampInteractive(e.clientX, e.clientY)) return;
+        if (e.button === 0 && (hitTestNightLampInteractive(e.clientX, e.clientY) || hitTestMemoryCupInteractive(e.clientX, e.clientY))) return;
         if (e.button === 0) engine3d.onMouseDown('left');
         if (e.button === 2) engine3d.onMouseDown('right');
       });
@@ -10316,7 +10818,14 @@ async function bootstrap(): Promise<void> {
           dismissNightLampInteractive();
           return;
         }
-        engine3d.onCatTapAtClientPoint(e.clientX, e.clientY);
+        if (hitTestMemoryCupInteractive(e.clientX, e.clientY)) {
+          triggerMemoryCupCleanInteractive();
+          return;
+        }
+        const previewZone = engine3d.onCatTapAtClientPoint(e.clientX, e.clientY);
+        if (previewZone === 'tail') {
+          notifyTailTapForMemoryCupAnger();
+        }
       });
       if (q.get('cafe') === '1') {
         void startCafeDesktop();
@@ -11179,6 +11688,10 @@ async function bootstrap(): Promise<void> {
       dismissNightLampInteractive();
       return;
     }
+    if (hitTestMemoryCupInteractive(clientX, clientY)) {
+      triggerMemoryCupCleanInteractive();
+      return;
+    }
     const hitTag =
       active3d && engine3d
         ? engine3d.hitTestNameTagAtClientPoint(clientX, clientY)
@@ -11196,6 +11709,9 @@ async function bootstrap(): Promise<void> {
         ? engine3d.onCatTapAtClientPoint(clientX, clientY)
         : engine?.onCatTapAtClientPoint(clientX, clientY) ?? null;
     if (zone && !privacyActive) {
+      if (zone === 'tail') {
+        notifyTailTapForMemoryCupAnger();
+      }
       syncPetInteractionToLive({ kind: 'tap', zone });
     }
   };
@@ -11445,6 +11961,7 @@ async function bootstrap(): Promise<void> {
           p.button === 'left' &&
           (!settings.clickThroughLocked || altOverride) &&
           (hitTestNightLampInteractive(lastPointerClientX, lastPointerClientY) ||
+            hitTestMemoryCupInteractive(lastPointerClientX, lastPointerClientY) ||
             hitTestClickableKey(lastPointerClientX, lastPointerClientY, altOverride) !== null)
         ) {
           // Clicking KuroCat's night lamp or desktop keyboard triggers direct pet interaction
@@ -11579,6 +12096,7 @@ async function bootstrap(): Promise<void> {
     engine3d?.setPrivacyMode(privacyActive);
     agentCompanion.setPrivacyMode(privacyActive);
     askBubbleController?.setPrivacyMode(privacyActive);
+    syncMemoryCupLifecycle();
     // Keep Piano Mode active across password fields (#302): politely close eyes, pause
     // playback/rhythm, release keyboard capture, and resume cleanly after password entry.
     pianoController?.setPrivacyMode(privacyActive);
@@ -11826,6 +12344,10 @@ async function bootstrap(): Promise<void> {
     nightLamp: settings.companionNightLamp !== false,
   });
   void companionDirector?.init();
+  syncMemoryCupLifecycle();
+  await listen('trigger-memory-cup-clean', () => {
+    triggerMemoryCupCleanInteractive();
+  });
   {
     const devWin = window as unknown as Record<string, unknown>;
     devWin.__kuroSkillDock = skillDock;
@@ -11902,6 +12424,7 @@ async function bootstrap(): Promise<void> {
     // Snapshot lamp/pill hit immediately before the 32ms DOM-dedupe wait so even if the hover pill
     // hides during the mouseup transition, the unfocused native tap still turns off the lamp reliably.
     const hitLampAtTap = hitTestNightLampInteractive(cx, cy);
+    const hitCupAtTap = hitTestMemoryCupInteractive(cx, cy);
     // Wait briefly so any normal DOM mousedown/mouseup runs first; deduplicated cleanly.
     window.setTimeout(() => {
       if (treatModeActive || fishingSnapshot.active || cafeModeActive || pianoModeActive || tailPickerOpen || nativeDragActive || dragInFlight) return;
@@ -11914,6 +12437,10 @@ async function bootstrap(): Promise<void> {
       }
       if (hitLampAtTap || hitTestNightLampInteractive(cx, cy)) {
         dismissNightLampInteractive();
+        return;
+      }
+      if (hitCupAtTap || hitTestMemoryCupInteractive(cx, cy)) {
+        triggerMemoryCupCleanInteractive();
         return;
       }
       if (skillDock.handleNativeTap(cx, cy)) {
@@ -12126,7 +12653,8 @@ async function bootstrap(): Promise<void> {
         }
         const interactiveNow = (!settings.clickThroughLocked || altOverride) && !nextHoverFade;
         const overLamp = syncNightLampHoverAt(cx, cy, interactiveNow && !nativeDragActive && !dragInFlight);
-        syncKeyboardHoverCursor(overLamp || hitTestClickableKey(cx, cy, altOverride) !== null);
+        const overCup = syncMemoryCupHoverAt(cx, cy, interactiveNow && !nativeDragActive && !dragInFlight);
+        syncKeyboardHoverCursor(overLamp || overCup || hitTestClickableKey(cx, cy, altOverride) !== null);
         if (
           active3d &&
           engine3d &&
@@ -12145,6 +12673,7 @@ async function bootstrap(): Promise<void> {
       lastPointerClientX = -1;
       lastPointerClientY = -1;
       syncNightLampHoverAt(-9999, -9999, false);
+      syncMemoryCupHoverAt(-9999, -9999, false);
       syncKeyboardHoverCursor(false);
       engine3d?.onNameTagPointerMove(-9999, -9999);
     }
@@ -12227,6 +12756,7 @@ async function bootstrap(): Promise<void> {
       setHoverFadeState(wantFade, e.altKey || altOverride);
       const interactive = (!settings.clickThroughLocked || altOverride || e.altKey) && !wantFade;
       syncNightLampHoverAt(e.clientX, e.clientY, interactive);
+      syncMemoryCupHoverAt(e.clientX, e.clientY, interactive);
       const overCat = interactive && zone !== null;
       if (active3d && engine3d) engine3d.onWindowCursor(relX, relY, overCat);
       else engine?.onWindowCursor(relX, relY, overCat);
@@ -12264,7 +12794,12 @@ async function bootstrap(): Promise<void> {
       e.clientY,
       (!settings.clickThroughLocked || altOverride || e.altKey) && !nativeDragActive && !dragInFlight,
     );
-    syncKeyboardHoverCursor(overLamp || hitTestClickableKey(e.clientX, e.clientY, e.altKey) !== null);
+    const overCup = syncMemoryCupHoverAt(
+      e.clientX,
+      e.clientY,
+      (!settings.clickThroughLocked || altOverride || e.altKey) && !nativeDragActive && !dragInFlight,
+    );
+    syncKeyboardHoverCursor(overLamp || overCup || hitTestClickableKey(e.clientX, e.clientY, e.altKey) !== null);
     if (
       active3d &&
       engine3d &&
@@ -12288,6 +12823,7 @@ async function bootstrap(): Promise<void> {
     if (!companionLampCloseHovering) {
       syncNightLampHoverAt(-9999, -9999, true);
     }
+    syncMemoryCupHoverAt(-9999, -9999, false);
     syncKeyboardHoverCursor(false);
     engine3d?.onNameTagPointerMove(-9999, -9999);
     if (tailPickerOpen) {
@@ -12468,6 +13004,14 @@ async function bootstrap(): Promise<void> {
       e.preventDefault();
       e.stopPropagation();
       dismissNightLampInteractive();
+      return;
+    }
+
+    // Direct click on the desk memory water cup: cat knocks it over to clean system memory!
+    if (hitTestMemoryCupInteractive(downX, downY)) {
+      e.preventDefault();
+      e.stopPropagation();
+      triggerMemoryCupCleanInteractive();
       return;
     }
 
@@ -13104,6 +13648,13 @@ async function bootstrap(): Promise<void> {
       case 'feed-treat':
         closeContextMenu();
         startTreatModeDesktop(settings.treatFlavor);
+        break;
+      case 'trigger-memory-cup-clean':
+        closeContextMenu();
+        triggerMemoryCupCleanInteractive();
+        break;
+      case 'toggle-memory-cup':
+        void applySettingsPatch({ memoryCupEnabled: !(settings.memoryCupEnabled !== false) });
         break;
       case 'toggle-privacy':
         void applySettingsPatch({ privacyPasswordGuard: !(settings.privacyPasswordGuard !== false) });

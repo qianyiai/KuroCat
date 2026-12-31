@@ -811,5 +811,19 @@
     "timed_out": "Délai dépassé — ignoré",
     "feedback_allowed": "{answer} ✓",
     "feedback_denied": "{answer}"
+  },
+  "memoryCup": {
+    "settingLabel": "Verre d’eau mémoire de bureau",
+    "cleanAction": "Nettoyer la mémoire",
+    "tooltip": "Mémoire {used} / {total} Go ({percent}%) · Cliquer pour renverser et nettoyer",
+    "tooltipCooldown": "Mémoire {used} / {total} Go ({percent}%) · Recharge {secs}s",
+    "tooltipCleaning": "Renversement du verre et nettoyage mémoire…",
+    "tooltipReadOnly": "Mémoire {used} / {total} Go ({percent}%)",
+    "freedResult": "{freed} Go libérés ({before}% → {after}%)",
+    "freedResultMb": "{freedMb} Mo libérés ({before}% → {after}%)",
+    "minimalResult": "Mémoire optimisée en douceur (maintenant {after}%)",
+    "limitedPermissionResult": "Mémoire accessible nettoyée avec les droits actuels ({before}% → {after}%)",
+    "cooldownNotice": "Tu viens de le renverser, attends {secs}s~",
+    "unsupportedNotice": "Le nettoyage mémoire n’est pas pris en charge sur cette plateforme"
   }
 }

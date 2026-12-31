@@ -811,5 +811,19 @@
     "timed_out": "Tempo scaduto — ignorato",
     "feedback_allowed": "{answer} ✓",
     "feedback_denied": "{answer}"
+  },
+  "memoryCup": {
+    "settingLabel": "Bicchiere d’acqua memoria",
+    "cleanAction": "Pulisci memoria",
+    "tooltip": "Memoria {used} / {total} GB ({percent}%) · Clicca per rovesciare e pulire",
+    "tooltipCooldown": "Memoria {used} / {total} GB ({percent}%) · Ricarica {secs}s",
+    "tooltipCleaning": "Rovesciamento bicchiere e pulizia memoria…",
+    "tooltipReadOnly": "Memoria {used} / {total} GB ({percent}%)",
+    "freedResult": "Liberati {freed} GB ({before}% → {after}%)",
+    "freedResultMb": "Liberati {freedMb} MB ({before}% → {after}%)",
+    "minimalResult": "Memoria ottimizzata delicatamente (ora {after}%)",
+    "limitedPermissionResult": "Memoria accessibile pulita con i permessi attuali ({before}% → {after}%)",
+    "cooldownNotice": "Appena rovesciato, aspetta {secs}s~",
+    "unsupportedNotice": "La pulizia della memoria non è supportata su questa piattaforma"
   }
 }
