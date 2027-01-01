@@ -133,6 +133,7 @@
     "kb_black": "Nero",
     "kb_white": "Bianco",
     "pointer": "Dispositivo di puntamento",
+    "pointer_auto": "Auto",
     "mouse": "Mouse",
     "trackpad": "Trackpad",
     "pad_unavailable": "Posizioni del tocco non disponibili. Il feedback dei clic resta attivo.",

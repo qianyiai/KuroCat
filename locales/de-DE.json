@@ -133,6 +133,7 @@
     "kb_black": "Schwarz",
     "kb_white": "Weiß",
     "pointer": "Zeigegerät",
+    "pointer_auto": "Auto",
     "mouse": "Maus",
     "trackpad": "Trackpad",
     "pad_unavailable": "Touch-Position nicht verfügbar. Klicks bleiben aktiv.",

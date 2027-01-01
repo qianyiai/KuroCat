@@ -133,6 +133,7 @@
     "kb_black": "Preto",
     "kb_white": "Branco",
     "pointer": "Dispositivo apontador",
+    "pointer_auto": "Auto",
     "mouse": "Mouse",
     "trackpad": "Trackpad",
     "pad_unavailable": "Posição de toque indisponível. Cliques continuam ativos.",

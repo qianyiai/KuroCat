@@ -133,6 +133,7 @@
     "kb_black": "블랙",
     "kb_white": "화이트",
     "pointer": "포인팅 장치",
+    "pointer_auto": "자동",
     "mouse": "마우스",
     "trackpad": "트랙패드",
     "pad_unavailable": "터치 위치를 읽을 수 없습니다. 클릭은 계속 표시됩니다.",

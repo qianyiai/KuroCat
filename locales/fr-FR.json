@@ -133,6 +133,7 @@
     "kb_black": "Noir",
     "kb_white": "Blanc",
     "pointer": "Périphérique de pointage",
+    "pointer_auto": "Auto",
     "mouse": "Souris",
     "trackpad": "Trackpad",
     "pad_unavailable": "Positions tactiles indisponibles. Le retour de clic reste actif.",

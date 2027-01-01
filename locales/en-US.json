@@ -133,6 +133,7 @@
     "kb_black": "Black",
     "kb_white": "White",
     "pointer": "Pointing Device",
+    "pointer_auto": "Auto",
     "mouse": "Mouse",
     "trackpad": "Trackpad",
     "pad_unavailable": "Touch positions unavailable. Click feedback is still active.",

@@ -4,6 +4,7 @@
 #include <dlfcn.h>
 #include <math.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -51,9 +52,48 @@ static PadPoint points[MAX_CONTACTS], last_touch;
 static int count;
 static uint64_t touch_until;
 static bool accepting;
+static _Atomic bool listener_running;
+static _Atomic bool has_active_touch;
+static _Atomic uint64_t last_activity_ms;
+static _Atomic uint64_t last_gesture_ms;
+static _Atomic uint64_t touch_until_atomic;
 
 static uint64_t millis(void) {
     return clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1000000;
+}
+
+static bool ms_within(uint64_t stamp, uint64_t now, uint64_t window_ms) {
+    return stamp != 0 && now >= stamp && (now - stamp) <= window_ms;
+}
+
+static PadPoint centroid_of(const PadPoint *pts, int n) {
+    if (n <= 1) return pts[0];
+    float sx = 0.0f, sy = 0.0f;
+    for (int i = 0; i < n; ++i) {
+        sx += pts[i].x;
+        sy += pts[i].y;
+    }
+    return (PadPoint){ pts[0].id, sx / (float)n, sy / (float)n };
+}
+
+static bool contacts_moved_at_least(const PadPoint *prev, int prev_n, const PadPoint *cur, int cur_n, float threshold) {
+    if (prev_n <= 0 || cur_n <= 0) return true;
+    for (int i = 0; i < cur_n; ++i) {
+        bool matched = false;
+        for (int j = 0; j < prev_n; ++j) {
+            if (cur[i].id == prev[j].id) {
+                matched = true;
+                float dx = fabsf(cur[i].x - prev[j].x);
+                float dy = fabsf(cur[i].y - prev[j].y);
+                if (dx + dy >= threshold) return true;
+                break;
+            }
+        }
+        if (!matched) return true;
+    }
+    PadPoint prev_c = centroid_of(prev, prev_n);
+    PadPoint cur_c = centroid_of(cur, cur_n);
+    return (fabsf(cur_c.x - prev_c.x) + fabsf(cur_c.y - prev_c.y)) >= threshold;
 }
 
 static float clamp01(float v) {
@@ -65,16 +105,6 @@ static bool is_known_device(CFTypeRef sender) {
         if (active_devices[i] == sender) return true;
     }
     return false;
-}
-
-static PadPoint centroid_of(const PadPoint *pts, int n) {
-    if (n <= 1) return pts[0];
-    float sx = 0.0f, sy = 0.0f;
-    for (int i = 0; i < n; ++i) {
-        sx += pts[i].x;
-        sy += pts[i].y;
-    }
-    return (PadPoint){ pts[0].id, sx / (float)n, sy / (float)n };
 }
 
 static bool load_framework(void) {
@@ -129,15 +159,34 @@ static int on_frame(CFTypeRef sender, const Contact *contacts, int length, doubl
             }
         }
         if (n > 0) {
+            uint64_t now = millis();
+            bool had_activity = (count == 0)
+                || (n != count)
+                || contacts_moved_at_least(points, count, parsed, n, 0.002f);
+            bool is_gesture = (n >= 2)
+                || (count > 0 && contacts_moved_at_least(points, count, parsed, n, 0.004f));
             active_sender = sender;
             memcpy(points, parsed, (size_t)n * sizeof(PadPoint));
             count = n;
             last_touch = centroid_of(points, n);
             touch_until = 0;
+            atomic_store_explicit(&has_active_touch, true, memory_order_relaxed);
+            atomic_store_explicit(&touch_until_atomic, 0, memory_order_relaxed);
+            if (had_activity) {
+                atomic_store_explicit(&last_activity_ms, now, memory_order_relaxed);
+            }
+            if (is_gesture) {
+                atomic_store_explicit(&last_gesture_ms, now, memory_order_relaxed);
+            }
         } else if (sender == active_sender || active_sender == NULL) {
             int previous = count;
             count = 0;
-            if (previous > 0) touch_until = millis() + 140; // tap-to-click can follow lift
+            atomic_store_explicit(&has_active_touch, false, memory_order_relaxed);
+            if (previous > 0) {
+                uint64_t until = millis() + 140; // tap-to-click can follow lift
+                touch_until = until;
+                atomic_store_explicit(&touch_until_atomic, until, memory_order_relaxed);
+            }
         }
     }
     pthread_mutex_unlock(&mutex);
@@ -202,7 +251,10 @@ int kc_pad_start(void) {
         }
     }
 
-    if (device_count > 0) return 0;
+    if (device_count > 0) {
+        atomic_store_explicit(&listener_running, true, memory_order_release);
+        return 0;
+    }
 
     pthread_mutex_lock(&mutex);
     accepting = false;
@@ -210,6 +262,11 @@ int kc_pad_start(void) {
     touch_until = 0;
     active_sender = NULL;
     pthread_mutex_unlock(&mutex);
+    atomic_store_explicit(&listener_running, false, memory_order_release);
+    atomic_store_explicit(&has_active_touch, false, memory_order_relaxed);
+    atomic_store_explicit(&touch_until_atomic, 0, memory_order_relaxed);
+    atomic_store_explicit(&last_activity_ms, 0, memory_order_relaxed);
+    atomic_store_explicit(&last_gesture_ms, 0, memory_order_relaxed);
 
     if (devices) {
         CFRelease(devices);
@@ -236,6 +293,11 @@ void kc_pad_stop(void) {
     count = 0;
     touch_until = 0;
     pthread_mutex_unlock(&mutex);
+    atomic_store_explicit(&listener_running, false, memory_order_release);
+    atomic_store_explicit(&has_active_touch, false, memory_order_relaxed);
+    atomic_store_explicit(&touch_until_atomic, 0, memory_order_relaxed);
+    atomic_store_explicit(&last_activity_ms, 0, memory_order_relaxed);
+    atomic_store_explicit(&last_gesture_ms, 0, memory_order_relaxed);
 
     if (n > 0) {
         // Unregister first and pause briefly so in-flight MultitouchSupport frames finish safely (macOS 14+/15+).
@@ -280,4 +342,31 @@ bool kc_pad_click(PadPoint *out) {
     if (found) *out = (count > 0) ? centroid_of(points, count) : last_touch;
     pthread_mutex_unlock(&mutex);
     return found;
+}
+
+uint64_t kc_pad_now_ms(void) {
+    return millis();
+}
+
+bool kc_pad_is_running(void) {
+    return atomic_load_explicit(&listener_running, memory_order_acquire);
+}
+
+bool kc_pad_has_active_touch(void) {
+    return atomic_load_explicit(&listener_running, memory_order_acquire)
+        && atomic_load_explicit(&has_active_touch, memory_order_relaxed);
+}
+
+bool kc_pad_is_recent(uint64_t window_ms) {
+    if (!atomic_load_explicit(&listener_running, memory_order_acquire)) return false;
+    uint64_t now = millis();
+    uint64_t until = atomic_load_explicit(&touch_until_atomic, memory_order_relaxed);
+    if (until > now) return true;
+    uint64_t act = atomic_load_explicit(&last_activity_ms, memory_order_relaxed);
+    return ms_within(act, now, window_ms);
+}
+
+uint64_t kc_pad_last_gesture_ms(void) {
+    if (!atomic_load_explicit(&listener_running, memory_order_acquire)) return 0;
+    return atomic_load_explicit(&last_gesture_ms, memory_order_relaxed);
 }

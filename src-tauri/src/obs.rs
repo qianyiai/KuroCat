@@ -151,6 +151,7 @@ static OBS_CLIENT_COUNT: AtomicUsize = AtomicUsize::new(0);
 static OBS_PRIVACY_ACTIVE: AtomicBool = AtomicBool::new(false);
 static OBS_GAME_ACTIVE: AtomicBool = AtomicBool::new(false);
 static OBS_TABLET_ACTIVE: AtomicBool = AtomicBool::new(false);
+static OBS_TRACKPAD_ACTIVE: AtomicBool = AtomicBool::new(false);
 static OBS_GAMEPAD_ACTIVE: AtomicBool = AtomicBool::new(false);
 static OBS_WARDROBE_LISTENER_ATTACHED: AtomicBool = AtomicBool::new(false);
 
@@ -199,6 +200,11 @@ pub fn set_game_active(active: bool, payload_json: &str) {
 pub fn set_tablet_active(active: bool, payload_json: &str) {
     OBS_TABLET_ACTIVE.store(active, Ordering::Relaxed);
     broadcast_raw("tabletActive", payload_json);
+}
+
+pub fn set_trackpad_active(active: bool, payload_json: &str) {
+    OBS_TRACKPAD_ACTIVE.store(active, Ordering::Relaxed);
+    broadcast_raw("trackpadActive", payload_json);
 }
 
 pub fn set_gamepad_state(active: bool, payload_json: &str) {
@@ -261,6 +267,7 @@ fn build_state_snapshot_json(app: &AppHandle) -> String {
     let privacy = OBS_PRIVACY_ACTIVE.load(Ordering::Relaxed);
     let game_active = OBS_GAME_ACTIVE.load(Ordering::Relaxed);
     let tablet_active = OBS_TABLET_ACTIVE.load(Ordering::Relaxed);
+    let trackpad_active = OBS_TRACKPAD_ACTIVE.load(Ordering::Relaxed);
     let gamepad_active = OBS_GAMEPAD_ACTIVE.load(Ordering::Relaxed);
     let resolved_locale = crate::i18n::effective_locale(&settings.language);
     serde_json::to_string(&json!({
@@ -272,6 +279,7 @@ fn build_state_snapshot_json(app: &AppHandle) -> String {
         "privacy": privacy,
         "gameActive": game_active,
         "tabletActive": tablet_active,
+        "trackpadActive": trackpad_active,
         "gamepadActive": gamepad_active,
     }))
     .unwrap_or_else(|_| "{}".to_string())

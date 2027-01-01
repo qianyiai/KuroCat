@@ -446,6 +446,18 @@ pub fn normalize_headphone_mode(raw: &str) -> String {
     }
 }
 
+pub fn default_pointer_mode() -> String {
+    "auto".to_string()
+}
+
+pub fn normalize_pointer_mode(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "mouse" => "mouse".to_string(),
+        "trackpad" => "trackpad".to_string(),
+        _ => "auto".to_string(),
+    }
+}
+
 pub fn default_tablet_mode() -> String {
     "auto".to_string()
 }
@@ -718,6 +730,8 @@ pub struct AppSettings {
     pub keyboard_layout: String,
     #[serde(default)]
     pub trackpad_enabled: bool,
+    #[serde(default = "default_pointer_mode")]
+    pub pointer_mode: String,
     #[serde(default)]
     pub white_keyboard: bool,
     #[serde(default = "default_keyboard_orientation")]
@@ -813,6 +827,7 @@ impl Default for AppSettings {
             ask_bubble_enabled: default_ask_bubble_enabled(),
             keyboard_layout: default_keyboard_layout(),
             trackpad_enabled: false,
+            pointer_mode: default_pointer_mode(),
             white_keyboard: false,
             keyboard_orientation: default_keyboard_orientation(),
             privacy_password_guard: default_privacy_password_guard(),
@@ -905,7 +920,15 @@ pub fn config_path() -> PathBuf {
 pub fn load_settings() -> AppSettings {
     let path = config_path();
     if let Ok(content) = fs::read_to_string(&path) {
-        if let Ok(mut parsed) = serde_json::from_str::<AppSettings>(&content) {
+        if let Some(parsed) = parse_settings_json(&content) {
+            return parsed;
+        }
+    }
+    AppSettings::default()
+}
+
+fn parse_settings_json(content: &str) -> Option<AppSettings> {
+    if let Ok(mut parsed) = serde_json::from_str::<AppSettings>(content) {
             #[cfg(any(target_os = "macos", test))]
             {
                 if parsed.mac_origin_x.is_some_and(|v| !v.is_finite()) {
@@ -929,6 +952,18 @@ pub fn load_settings() -> AppSettings {
             parsed.collar_color = normalize_collar_color(&parsed.collar_color);
             parsed.cat_name_tags = normalize_cat_name_tags(parsed.cat_name_tags);
             parsed.headphone_mode = normalize_headphone_mode(&parsed.headphone_mode);
+            let has_pointer_mode = serde_json::from_str::<serde_json::Value>(content)
+                .ok()
+                .and_then(|v| v.as_object().map(|m| m.contains_key("pointerMode")))
+                .unwrap_or(false);
+            if has_pointer_mode {
+                parsed.pointer_mode = normalize_pointer_mode(&parsed.pointer_mode);
+                parsed.trackpad_enabled = parsed.pointer_mode == "trackpad";
+            } else if parsed.trackpad_enabled {
+                parsed.pointer_mode = "trackpad".to_string();
+            } else {
+                parsed.pointer_mode = default_pointer_mode();
+            }
             parsed.tablet_mode = normalize_tablet_mode(&parsed.tablet_mode);
             parsed.gamepad_mode = normalize_gamepad_mode(&parsed.gamepad_mode);
             parsed.eye_gaze_mode = normalize_eye_gaze_mode(&parsed.eye_gaze_mode);
@@ -943,10 +978,9 @@ pub fn load_settings() -> AppSettings {
             parsed.companion_mode = normalize_companion_mode(&parsed.companion_mode);
             parsed.companion_bubble_style =
                 normalize_companion_bubble_style(&parsed.companion_bubble_style);
-            return parsed;
-        }
+            return Some(parsed);
     }
-    AppSettings::default()
+    None
 }
 
 /// Writes a persistent state/config file safely across platforms:
@@ -1881,5 +1915,40 @@ mod tests {
         assert_eq!(saved["hideFromCapture"].as_bool(), Some(true));
         let back: AppSettings = serde_json::from_value(saved).unwrap();
         assert!(back.hide_from_capture);
+    }
+
+    #[test]
+    fn pointer_mode_defaults_to_auto_and_migrates_legacy_trackpad_enabled() {
+        let s = AppSettings::default();
+        assert_eq!(s.pointer_mode, "auto");
+        assert!(!s.trackpad_enabled);
+
+        assert_eq!(normalize_pointer_mode("mouse"), "mouse");
+        assert_eq!(normalize_pointer_mode(" Trackpad "), "trackpad");
+        assert_eq!(normalize_pointer_mode("invalid"), "auto");
+
+        // Legacy settings.json without `pointerMode` and `trackpadEnabled: false` migrates to `auto`.
+        let mut legacy_off = serde_json::to_value(&s).unwrap();
+        legacy_off.as_object_mut().unwrap().remove("pointerMode");
+        legacy_off["trackpadEnabled"] = serde_json::json!(false);
+        let parsed_off = parse_settings_json(&legacy_off.to_string()).unwrap();
+        assert_eq!(parsed_off.pointer_mode, "auto");
+        assert!(!parsed_off.trackpad_enabled);
+
+        // Legacy settings.json without `pointerMode` and `trackpadEnabled: true` stays `trackpad`.
+        let mut legacy_on = serde_json::to_value(&s).unwrap();
+        legacy_on.as_object_mut().unwrap().remove("pointerMode");
+        legacy_on["trackpadEnabled"] = serde_json::json!(true);
+        let parsed_on = parse_settings_json(&legacy_on.to_string()).unwrap();
+        assert_eq!(parsed_on.pointer_mode, "trackpad");
+        assert!(parsed_on.trackpad_enabled);
+
+        // Explicit `pointerMode: "mouse"` wins and clears `trackpadEnabled`.
+        let mut explicit_mouse = serde_json::to_value(&s).unwrap();
+        explicit_mouse["pointerMode"] = serde_json::json!("mouse");
+        explicit_mouse["trackpadEnabled"] = serde_json::json!(true);
+        let parsed_mouse = parse_settings_json(&explicit_mouse.to_string()).unwrap();
+        assert_eq!(parsed_mouse.pointer_mode, "mouse");
+        assert!(!parsed_mouse.trackpad_enabled);
     }
 }

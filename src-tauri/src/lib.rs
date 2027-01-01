@@ -1091,7 +1091,7 @@ pub fn set_pet_visible(app: &AppHandle, visible: bool) {
         let v = state.settings.lock().unwrap().hide_from_capture;
         v
     };
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let on_top = {
         let state = app.state::<AppState>();
         let v = state.settings.lock().unwrap().always_on_top;
@@ -2093,6 +2093,18 @@ fn trackpad_unavailable() -> bool {
 }
 
 #[tauri::command]
+fn get_trackpad_active() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        trackpad::is_auto_trackpad_active()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        false
+    }
+}
+
+#[tauri::command]
 fn get_settings(state: State<'_, AppState>) -> AppSettings {
     state.settings.lock().unwrap().clone()
 }
@@ -2453,6 +2465,8 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.collar_color = config::normalize_collar_color(&patch.collar_color);
         patch.cat_name_tags = config::normalize_cat_name_tags(patch.cat_name_tags);
         patch.headphone_mode = config::normalize_headphone_mode(&patch.headphone_mode);
+        patch.pointer_mode = config::normalize_pointer_mode(&patch.pointer_mode);
+        patch.trackpad_enabled = patch.pointer_mode == "trackpad";
         patch.tablet_mode = config::normalize_tablet_mode(&patch.tablet_mode);
         patch.gamepad_mode = config::normalize_gamepad_mode(&patch.gamepad_mode);
         patch.eye_gaze_mode = config::normalize_eye_gaze_mode(&patch.eye_gaze_mode);
@@ -2593,6 +2607,8 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
             s.clone()
         };
         save_settings(&to_save);
+        #[cfg(target_os = "macos")]
+        trackpad::set_pointer_mode(&app, &to_save.pointer_mode);
 
         let breed_changed = patch.cat_breed != prev_cat_breed;
         let render_mode_changed = patch.render_mode != prev_render_mode;
@@ -14559,6 +14575,14 @@ pub fn run() {
                     .unwrap_or(false);
                 obs::set_tablet_active(active, raw);
             });
+            handle.listen("kuro-trackpad-active", |ev| {
+                let raw = ev.payload();
+                let active = serde_json::from_str::<serde_json::Value>(raw)
+                    .ok()
+                    .and_then(|v| v.get("active").and_then(|a| a.as_bool()))
+                    .unwrap_or(false);
+                obs::set_trackpad_active(active, raw);
+            });
             handle.listen("kuro-gamepad", |ev| {
                 let raw = ev.payload();
                 let active = serde_json::from_str::<serde_json::Value>(raw)
@@ -14761,6 +14785,7 @@ pub fn run() {
             obs::load_local_whale_avatar,
             get_settings,
             trackpad_unavailable,
+            get_trackpad_active,
             get_resolved_locale,
             trim_idle_memory,
             get_cats,

@@ -87,6 +87,8 @@ struct TrayCheckHandles {
     finish_black: CheckMenuItem<Wry>,
     finish_white: CheckMenuItem<Wry>,
     #[cfg(target_os = "macos")]
+    device_auto: CheckMenuItem<Wry>,
+    #[cfg(target_os = "macos")]
     device_mouse: CheckMenuItem<Wry>,
     #[cfg(target_os = "macos")]
     device_pad: CheckMenuItem<Wry>,
@@ -353,8 +355,9 @@ pub fn sync_checkmarks(s: &AppSettings) {
         let _ = h.finish_white.set_checked(s.white_keyboard);
         #[cfg(target_os = "macos")]
         {
-            let _ = h.device_mouse.set_checked(!s.trackpad_enabled);
-            let _ = h.device_pad.set_checked(s.trackpad_enabled);
+            let _ = h.device_auto.set_checked(s.pointer_mode == "auto");
+            let _ = h.device_mouse.set_checked(s.pointer_mode == "mouse");
+            let _ = h.device_pad.set_checked(s.pointer_mode == "trackpad");
         }
         let _ = h.kb_cat.set_checked(s.keyboard_orientation != "viewer");
         let _ = h.kb_viewer.set_checked(s.keyboard_orientation == "viewer");
@@ -825,12 +828,13 @@ fn build_tray_menu(
         ],
     )?;
     #[cfg(target_os = "macos")]
-    let (device_mouse, device_pad) = {
-        let dm = CheckMenuItem::with_id(app, "device_mouse", t(lang, "menu.mouse"), true, !initial.trackpad_enabled, None::<&str>)?;
-        let dp = CheckMenuItem::with_id(app, "device_pad", t(lang, "menu.trackpad"), true, initial.trackpad_enabled, None::<&str>)?;
-        let ptr_menu = Submenu::with_items(app, t(lang, "menu.pointer"), true, &[&dm, &dp])?;
+    let (device_auto, device_mouse, device_pad) = {
+        let da = CheckMenuItem::with_id(app, "device_auto", t(lang, "menu.pointer_auto"), true, initial.pointer_mode == "auto", None::<&str>)?;
+        let dm = CheckMenuItem::with_id(app, "device_mouse", t(lang, "menu.mouse"), true, initial.pointer_mode == "mouse", None::<&str>)?;
+        let dp = CheckMenuItem::with_id(app, "device_pad", t(lang, "menu.trackpad"), true, initial.pointer_mode == "trackpad", None::<&str>)?;
+        let ptr_menu = Submenu::with_items(app, t(lang, "menu.pointer"), true, &[&da, &dm, &dp])?;
         kb_menu.append(&ptr_menu)?;
-        (dm, dp)
+        (da, dm, dp)
     };
 
     let tail_smart = CheckMenuItem::with_id(app, "tail_smart", t(lang, "tray.tail_smart"), true, initial.tail_key_mode == "smart", None::<&str>)?;
@@ -1142,6 +1146,8 @@ fn build_tray_menu(
         kb_macbook,
         finish_black,
         finish_white,
+        #[cfg(target_os = "macos")]
+        device_auto,
         #[cfg(target_os = "macos")]
         device_mouse,
         #[cfg(target_os = "macos")]
@@ -1890,17 +1896,32 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                 "kb_98" => apply_keyboard_layout_and_save(app, "98"),
                 "kb_108" => apply_keyboard_layout_and_save(app, "108"),
                 "kb_macbook" => apply_keyboard_layout_and_save(app, "macbook"),
-                id @ ("finish_black" | "finish_white" | "device_mouse" | "device_pad") => {
+                id @ ("finish_black" | "finish_white" | "device_auto" | "device_mouse" | "device_pad") => {
                     let state = app.state::<AppState>();
                     let updated = {
                         let mut s = state.settings.lock().unwrap();
                         match id {
                             "finish_black" | "finish_white" => s.white_keyboard = id == "finish_white",
-                            _ => s.trackpad_enabled = id == "device_pad",
+                            "device_auto" => {
+                                s.pointer_mode = "auto".to_string();
+                                s.trackpad_enabled = false;
+                            }
+                            "device_mouse" => {
+                                s.pointer_mode = "mouse".to_string();
+                                s.trackpad_enabled = false;
+                            }
+                            _ => {
+                                s.pointer_mode = "trackpad".to_string();
+                                s.trackpad_enabled = true;
+                            }
                         }
                         crate::config::save_settings(&s);
                         s.clone()
                     };
+                    #[cfg(target_os = "macos")]
+                    if matches!(id, "device_auto" | "device_mouse" | "device_pad") {
+                        crate::trackpad::set_pointer_mode(app, &updated.pointer_mode);
+                    }
                     sync_checkmarks(&updated);
                     let _ = app.emit("kuro-settings", updated);
                 }

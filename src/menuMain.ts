@@ -1,7 +1,7 @@
 import './style.css';
 import douyinFollowQrUrl from './assets/douyin-follow-qr.png';
 import { copyTextToClipboard } from './clipboardText';
-import { syncDeskOptions } from './deskOptions';
+import { syncDeskOptions, type PointerMode } from './deskOptions';
 import { invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
 import { CAT_PIANO_SKILL_ID } from './piano/catPianoSkillMeta';
@@ -163,6 +163,7 @@ interface AppSettings {
   askBubbleEnabled: boolean;
   keyboardLayout: KeyboardLayoutId;
   trackpadEnabled?: boolean;
+  pointerMode?: PointerMode;
   whiteKeyboard?: boolean;
   keyboardOrientation: KeyboardOrientation;
   privacyPasswordGuard: boolean;
@@ -364,6 +365,7 @@ let settings: AppSettings = {
   askBubbleEnabled: true,
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   trackpadEnabled: false,
+  pointerMode: 'auto',
   whiteKeyboard: false,
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
@@ -3674,8 +3676,11 @@ async function bootstrap(): Promise<void> {
       }
 
       const pointer = target.dataset.pointer;
-      if (pointer === 'mouse' || pointer === 'trackpad') {
-        void applySettingsPatch({ trackpadEnabled: pointer === 'trackpad' });
+      if (pointer === 'auto' || pointer === 'mouse' || pointer === 'trackpad') {
+        void applySettingsPatch({
+          pointerMode: pointer,
+          trackpadEnabled: pointer === 'trackpad',
+        });
         return;
       }
 

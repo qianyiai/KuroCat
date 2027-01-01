@@ -1,3 +1,4 @@
+import { resolvePointerMode, type PointerMode } from './deskOptions';
 import type { PadPoint } from './trackpad';
 import {
   DEFAULT_TAIL_KEY_IDS,
@@ -95,6 +96,7 @@ interface ObsAppSettings {
   laoWuHandover?: boolean;
   keyboardLayout?: KeyboardLayoutId;
   trackpadEnabled?: boolean;
+  pointerMode?: PointerMode;
   whiteKeyboard?: boolean;
   keyboardOrientation?: KeyboardOrientation;
   tailKeyMode?: TailKeyMode;
@@ -140,6 +142,7 @@ interface ObsStateSnapshot {
   privacy?: boolean;
   gameActive?: boolean;
   tabletActive?: boolean;
+  trackpadActive?: boolean;
   gamepadActive?: boolean;
 }
 
@@ -162,6 +165,7 @@ let privacyActive = false;
 let gameActive = false;
 let gpuEcoActive = false;
 let tabletActive = false;
+let trackpadActive = false;
 let gamepadActive = false;
 let appliedObsCatId: string | null = null;
 let appliedObsCatSkin: CatSkinConfig | null = null;
@@ -836,6 +840,7 @@ let currentSettings: ObsAppSettings = {
   catNameTags: {},
   headphoneMode: 'off',
   tabletMode: 'auto',
+  pointerMode: 'auto',
   obsEyeAnchor: DEFAULT_OBS_EYE_ANCHOR,
   liveChromaColor: 'blue',
   language: 'auto',
@@ -1099,6 +1104,13 @@ function computeObsHeadphonesOn(activeCat: CatSkinConfig | undefined): boolean {
   return gameActive || gamepadActive;
 }
 
+function computeObsTrackpadOn(): boolean {
+  const pm = resolvePointerMode(currentSettings);
+  if (pm === 'trackpad') return true;
+  if (pm === 'mouse') return false;
+  return trackpadActive;
+}
+
 function computeObsTabletOn(activeCat: CatSkinConfig | undefined): boolean {
   if (isNonCatBreedId(activeCat?.id)) return false;
   const tm =
@@ -1203,8 +1215,9 @@ function syncObs3D(
     engine3d.setNameTag(isNonCat ? { enabled: false, name: '' } : buildNameTagCfg(hasPlazaNeck));
     engine3d.setTabletActive(computeObsTabletOn(activeCat));
     engine3d.setGamepadActive(computeObsGamepadOn(activeCat));
-    if (!currentSettings.trackpadEnabled) lastPadPoints = [];
-    engine3d.setTrackpad(currentSettings.trackpadEnabled === true);
+    const useTrackpad3d = computeObsTrackpadOn();
+    if (!useTrackpad3d) lastPadPoints = [];
+    engine3d.setTrackpad(useTrackpad3d);
     engine3d.onTrackpad(lastPadPoints);
     engine3d.setKeyboardConfig(layout, orient, currentSettings.whiteKeyboard === true);
     engine3d.setTailKeyConfig(tailMode, tailIds);
@@ -1380,8 +1393,9 @@ function applyState(): void {
   engine.setNameTag(isOpenObs ? { enabled: false, name: '' } : buildObsNameTag(hasPlazaNeck2d));
   engine.setTabletActive(computeObsTabletOn(activeCat));
   engine.setGamepadActive(computeObsGamepadOn(activeCat));
-  if (!currentSettings.trackpadEnabled) lastPadPoints = [];
-  engine.setTrackpad(currentSettings.trackpadEnabled === true);
+  const useTrackpad2d = computeObsTrackpadOn();
+  if (!useTrackpad2d) lastPadPoints = [];
+  engine.setTrackpad(useTrackpad2d);
   engine.onTrackpad(lastPadPoints);
   engine.setKeyboardConfig(layout, orient, currentSettings.whiteKeyboard === true);
   engine.setTailKeyConfig(tailMode, tailIds);
@@ -1433,7 +1447,9 @@ function handleInput(p: InputEvent): void {
       break;
     }
     case 'trackpad':
-      lastPadPoints = p.points;
+      if (p.points.length > 0 || computeObsTrackpadOn()) {
+        lastPadPoints = p.points;
+      }
       if (active3d && engine3d) engine3d.onTrackpad(p.points);
       else engine.onTrackpad(p.points);
       break;
@@ -1484,6 +1500,7 @@ async function connectTauriLive(): Promise<void> {
       loadedWardrobe,
       loadedGameActive,
       loadedTabletActive,
+      loadedTrackpadActive,
       loadedGamepadActive,
       loadedResolvedLocale,
       loadedFishing,
@@ -1493,6 +1510,7 @@ async function connectTauriLive(): Promise<void> {
       invoke<WardrobeState>('get_wardrobe_state').catch(() => null),
       invoke<boolean>('get_game_active').catch(() => false),
       invoke<boolean>('get_tablet_active').catch(() => false),
+      invoke<boolean>('get_trackpad_active').catch(() => false),
       invoke<boolean>('get_gamepad_active').catch(() => false),
       invoke<string>('get_resolved_locale').catch(() => null),
       invoke<ObsFishingCrownSnapshot | null>('get_fishing_state').catch(() => null),
@@ -1520,6 +1538,7 @@ async function connectTauriLive(): Promise<void> {
     }
     gameActive = Boolean(loadedGameActive);
     tabletActive = Boolean(loadedTabletActive);
+    trackpadActive = Boolean(loadedTrackpadActive);
     gamepadActive = Boolean(loadedGamepadActive);
     if (loadedFishing && typeof loadedFishing === 'object') {
       obsFishingSnapshot = loadedFishing;
@@ -1579,6 +1598,11 @@ async function connectTauriLive(): Promise<void> {
       listen<boolean | { active?: boolean }>('kuro-tablet-active', (ev) => {
         const parsed = ev.payload;
         tabletActive = typeof parsed === 'boolean' ? parsed : Boolean(parsed?.active);
+        applyState();
+      }),
+      listen<boolean | { active?: boolean }>('kuro-trackpad-active', (ev) => {
+        const parsed = ev.payload;
+        trackpadActive = typeof parsed === 'boolean' ? parsed : Boolean(parsed?.active);
         applyState();
       }),
       listen<GamepadInputState>(
@@ -1687,6 +1711,9 @@ function connectStream(): void {
       if (typeof snap.tabletActive === 'boolean') {
         tabletActive = snap.tabletActive;
       }
+      if (typeof snap.trackpadActive === 'boolean') {
+        trackpadActive = snap.trackpadActive;
+      }
       if (typeof snap.gamepadActive === 'boolean') {
         gamepadActive = snap.gamepadActive;
       }
@@ -1781,6 +1808,14 @@ function connectStream(): void {
     try {
       const parsed = JSON.parse((ev as MessageEvent).data) as boolean | { active?: boolean };
       tabletActive = typeof parsed === 'boolean' ? parsed : Boolean(parsed?.active);
+      applyState();
+    } catch {}
+  });
+
+  es.addEventListener('trackpadActive', (ev) => {
+    try {
+      const parsed = JSON.parse((ev as MessageEvent).data) as boolean | { active?: boolean };
+      trackpadActive = typeof parsed === 'boolean' ? parsed : Boolean(parsed?.active);
       applyState();
     } catch {}
   });

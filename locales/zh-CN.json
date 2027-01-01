@@ -133,6 +133,7 @@
     "kb_black": "深空黑",
     "kb_white": "银白色",
     "pointer": "指点设备",
+    "pointer_auto": "自动",
     "mouse": "鼠标",
     "trackpad": "触控板",
     "pad_unavailable": "触点暂不可用，仍可显示点击反馈。",
