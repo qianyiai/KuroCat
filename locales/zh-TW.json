@@ -133,6 +133,7 @@
     "kb_black": "太空黑",
     "kb_white": "銀白色",
     "pointer": "指標裝置",
+    "pointer_auto": "自動",
     "mouse": "滑鼠",
     "trackpad": "觸控式軌跡板",
     "pad_unavailable": "暫時無法讀取觸點，仍可顯示點按回饋。",

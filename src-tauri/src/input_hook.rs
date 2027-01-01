@@ -53,6 +53,7 @@ enum KeySource {
     AppKit = 2,  // macOS NSEvent global monitor (Accessibility-backed passive fallback, #63)
 }
 
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 enum RawHookMsg {
     KeyDown {
         vk: u32,
@@ -70,6 +71,22 @@ enum RawHookMsg {
     MouseMove {
         x: i32,
         y: i32,
+    },
+    #[cfg(target_os = "macos")]
+    MacMouseDown {
+        button: &'static str,
+        signal: crate::trackpad::PointerSignal,
+    },
+    #[cfg(target_os = "macos")]
+    MacMouseWheel {
+        delta: i16,
+        signal: crate::trackpad::PointerSignal,
+    },
+    #[cfg(target_os = "macos")]
+    MacMouseMove {
+        x: i32,
+        y: i32,
+        signal: crate::trackpad::PointerSignal,
     },
     #[cfg(windows)]
     PauseHotkeyStatus(&'static str),
@@ -1717,6 +1734,28 @@ pub fn start_global_hooks(app: AppHandle) {
                             emit_input(&app, InputEvent::KeyUp { vk, scan });
                         }
                     }
+                    #[cfg(target_os = "macos")]
+                    RawHookMsg::MacMouseDown { button: btn, signal } => {
+                        crate::trackpad::notify_pointer_signal(&app, signal);
+                        record_focus_nav_input();
+                        if let Some(i) = btn_index(btn) {
+                            mouse_down[i] = true;
+                        }
+                        if crate::activity_stats::record_mouse_click()
+                            && app.get_webview_window("skill-host").is_some()
+                            && crate::activity_stats::should_emit_live_tick(1000)
+                        {
+                            let snap = crate::activity_stats::get_day_snapshot(None);
+                            let _ = app.emit_to("skill-host", "kuro-activity-tick", snap);
+                        }
+                        emit_input(
+                            &app,
+                            InputEvent::MouseDown {
+                                point: crate::trackpad::click_point(),
+                                button: btn.to_string(),
+                            },
+                        );
+                    }
                     RawHookMsg::MouseDown(btn) => {
                         record_focus_nav_input();
                         #[cfg(windows)]
@@ -1755,10 +1794,35 @@ pub fn start_global_hooks(app: AppHandle) {
                             },
                         );
                     }
+                    #[cfg(target_os = "macos")]
+                    RawHookMsg::MacMouseWheel { delta, signal } => {
+                        crate::trackpad::notify_pointer_signal(&app, signal);
+                        emit_input(&app, InputEvent::MouseWheel { delta });
+                    }
                     RawHookMsg::MouseWheel(delta) => {
                         #[cfg(windows)]
                         clear_windows_left_click_pos();
                         emit_input(&app, InputEvent::MouseWheel { delta });
+                    }
+                    #[cfg(target_os = "macos")]
+                    RawHookMsg::MacMouseMove { x, y, signal } => {
+                        if let Some((lx, ly)) = last_mouse_xy {
+                            if (x - lx).abs() <= 1 && (y - ly).abs() <= 1 {
+                                pending_mouse_xy = None;
+                                continue;
+                            }
+                        }
+                        crate::trackpad::notify_pointer_signal(&app, signal);
+                        let now = Instant::now();
+                        if now.duration_since(last_mouse_emit) >= mouse_min_gap {
+                            last_mouse_emit = now;
+                            last_mouse_xy = Some((x, y));
+                            pending_mouse_xy = None;
+                            let (nx, ny) = normalize_screen_point(x, y);
+                            emit_input(&app, InputEvent::MouseMove { x, y, nx, ny });
+                        } else {
+                            pending_mouse_xy = Some((x, y));
+                        }
                     }
                     RawHookMsg::MouseMove { x, y } => {
                         // Drop synthetic 0px repeats and 1px optical sensor desk vibration so sleeping cats are never falsely woken!
@@ -5100,6 +5164,7 @@ pub mod macos_hook {
     const K_CG_SCROLL_WHEEL_EVENT_DELTA_AXIS_2: u32 = 12;
     const K_CG_SCROLL_WHEEL_EVENT_POINT_DELTA_AXIS_1: u32 = 96;
     const K_CG_SCROLL_WHEEL_EVENT_POINT_DELTA_AXIS_2: u32 = 97;
+    const K_CG_SCROLL_WHEEL_EVENT_MOMENTUM_PHASE: u32 = 123;
 
     const K_CG_HID_EVENT_TAP: u32 = 0;
     const K_CG_SESSION_EVENT_TAP: u32 = 1;
@@ -5820,9 +5885,10 @@ pub mod macos_hook {
                             crate::input_hook::record_regular_mouse_input();
                         }
                         let pt = CGEventGetLocation(event);
-                        let _ = tx.try_send(RawHookMsg::MouseMove {
+                        let _ = tx.try_send(RawHookMsg::MacMouseMove {
                             x: pt.x.round() as i32,
                             y: pt.y.round() as i32,
+                            signal: crate::trackpad::classify_mouse_move(),
                         });
                     }
                     K_CG_EVENT_LEFT_MOUSE_DOWN => {
@@ -5832,19 +5898,28 @@ pub mod macos_hook {
                         } else {
                             crate::input_hook::record_regular_mouse_input();
                         }
-                        let _ = tx.try_send(RawHookMsg::MouseDown("left"));
+                        let _ = tx.try_send(RawHookMsg::MacMouseDown {
+                            button: "left",
+                            signal: crate::trackpad::classify_mouse_down(),
+                        });
                     }
                     K_CG_EVENT_LEFT_MOUSE_UP => {
                         let _ = tx.try_send(RawHookMsg::MouseUp("left"));
                     }
                     K_CG_EVENT_RIGHT_MOUSE_DOWN => {
-                        let _ = tx.try_send(RawHookMsg::MouseDown("right"));
+                        let _ = tx.try_send(RawHookMsg::MacMouseDown {
+                            button: "right",
+                            signal: crate::trackpad::classify_mouse_down(),
+                        });
                     }
                     K_CG_EVENT_RIGHT_MOUSE_UP => {
                         let _ = tx.try_send(RawHookMsg::MouseUp("right"));
                     }
                     K_CG_EVENT_OTHER_MOUSE_DOWN => {
-                        let _ = tx.try_send(RawHookMsg::MouseDown("middle"));
+                        let _ = tx.try_send(RawHookMsg::MacMouseDown {
+                            button: "middle",
+                            signal: crate::trackpad::classify_mouse_down(),
+                        });
                     }
                     K_CG_EVENT_OTHER_MOUSE_UP => {
                         let _ = tx.try_send(RawHookMsg::MouseUp("middle"));
@@ -5866,9 +5941,16 @@ pub mod macos_hook {
                             event,
                             K_CG_SCROLL_WHEEL_EVENT_POINT_DELTA_AXIS_2,
                         );
+                        let is_momentum = CGEventGetIntegerValueField(
+                            event,
+                            K_CG_SCROLL_WHEEL_EVENT_MOMENTUM_PHASE,
+                        ) != 0;
                         let delta = resolve_macos_scroll_delta(axis1, axis2, point1, point2);
                         if delta != 0 {
-                            let _ = tx.try_send(RawHookMsg::MouseWheel(delta));
+                            let _ = tx.try_send(RawHookMsg::MacMouseWheel {
+                                delta,
+                                signal: crate::trackpad::classify_mouse_wheel(is_momentum),
+                            });
                         }
                     }
                     _ => {}

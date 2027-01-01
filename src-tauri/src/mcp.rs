@@ -3186,7 +3186,8 @@ fn tool_definitions() -> Value {
                     "opacity": { "type": "number", "minimum": 0.2, "maximum": 1.0, "description": "Desktop pet overall opacity from 0.2 (20%) to 1.0 (100%, default)." },
                     "keyboardLayout": { "type": "string", "enum": ["65", "98", "108", "macbook"] },
                     "whiteKeyboard": { "type": "boolean", "description": "Use silver-white keycap finish when keyboardLayout is 'macbook'." },
-                    "trackpadEnabled": { "type": "boolean", "description": "Show macOS Magic Trackpad visualization instead of mouse." },
+                    "pointerMode": { "type": "string", "enum": ["auto", "mouse", "trackpad"], "description": "macOS pointing device mode: 'auto' (default, automatically switches between mouse and trackpad on input), 'mouse', or 'trackpad'." },
+                    "trackpadEnabled": { "type": "boolean", "description": "Legacy alias to force macOS Magic Trackpad ('true') or mouse ('false') when pointerMode is omitted." },
                     "keyboardOrientation": { "type": "string", "enum": ["cat", "viewer"] },
                     "tailKeyMode": { "type": "string", "enum": ["smart", "custom", "edge", "off"] },
                     "tailKeyIds": {
@@ -3558,8 +3559,12 @@ fn execute_tool(
             if let Some(b) = args.get("whiteKeyboard").and_then(|v| v.as_bool()) {
                 s.white_keyboard = b;
             }
-            if let Some(b) = args.get("trackpadEnabled").and_then(|v| v.as_bool()) {
+            if let Some(pm) = args.get("pointerMode").and_then(|v| v.as_str()) {
+                s.pointer_mode = crate::config::normalize_pointer_mode(pm);
+                s.trackpad_enabled = s.pointer_mode == "trackpad";
+            } else if let Some(b) = args.get("trackpadEnabled").and_then(|v| v.as_bool()) {
                 s.trackpad_enabled = b;
+                s.pointer_mode = if b { "trackpad" } else { "mouse" }.to_string();
             }
             if let Some(orient) = args.get("keyboardOrientation").and_then(|v| v.as_str()) {
                 s.keyboard_orientation = crate::config::normalize_keyboard_orientation(orient);

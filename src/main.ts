@@ -1,7 +1,7 @@
 import './pet.css';
 import { copyTextToClipboard as copyPlainTextToClipboard } from './clipboardText';
 import type { PadPoint } from './trackpad';
-import { syncDeskOptions } from './deskOptions';
+import { resolvePointerMode, syncDeskOptions, type PointerMode } from './deskOptions';
 import { invoke } from '@tauri-apps/api/core';
 import { emit, emitTo, listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -215,6 +215,7 @@ interface AppSettings {
   askBubbleEnabled: boolean;
   keyboardLayout: KeyboardLayoutId;
   trackpadEnabled?: boolean;
+  pointerMode?: PointerMode;
   whiteKeyboard?: boolean;
   keyboardOrientation: KeyboardOrientation;
   privacyPasswordGuard: boolean;
@@ -380,6 +381,7 @@ let settings: AppSettings = {
   askBubbleEnabled: true,
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   trackpadEnabled: false,
+  pointerMode: 'auto',
   whiteKeyboard: false,
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
@@ -6391,6 +6393,8 @@ let privacyActive = false;
 let gameActive = false;
 let gpuEcoActive = false;
 let tabletActive = false;
+let trackpadActive = false;
+let appliedTrackpadEnabled: boolean | null = null;
 let gamepadActive = false;
 
 const MIN_BUBBLE_STAGE_W_LOG = 280;
@@ -7892,6 +7896,27 @@ function shouldWearHeadphonesNow(): boolean {
   return gameActive || gamepadActive;
 }
 
+function shouldUseTrackpadNow(): boolean {
+  if (!isMacPlatform()) return false;
+  const pm = resolvePointerMode(settings);
+  if (pm === 'trackpad') return true;
+  if (pm === 'mouse') return false;
+  return trackpadActive;
+}
+
+function syncTrackpadState(force = false): void {
+  const useTrackpad = shouldUseTrackpadNow();
+  if (!useTrackpad) lastPadPoints = [];
+  if (!force && appliedTrackpadEnabled === useTrackpad) return;
+  appliedTrackpadEnabled = useTrackpad;
+  engine?.setTrackpad(useTrackpad);
+  engine3d?.setTrackpad(useTrackpad);
+  if (useTrackpad && lastPadPoints.length > 0) {
+    engine?.onTrackpad(lastPadPoints);
+    engine3d?.onTrackpad(lastPadPoints);
+  }
+}
+
 function shouldUseTabletNow(): boolean {
   if (isNonCatBreedId(settings.catBreed)) return false;
   const tm =
@@ -8012,8 +8037,10 @@ function syncEngine3DState(): void {
   engine3d.setTabletActive(shouldUseTabletNow());
   engine3d.setGamepadActive(shouldUseGamepadNow());
   engine3d.setGameActive(gameActive || gpuEcoActive);
-  if (!settings.trackpadEnabled) lastPadPoints = [];
-  engine3d.setTrackpad(settings.trackpadEnabled === true);
+  const useTrackpad3d = shouldUseTrackpadNow();
+  if (!useTrackpad3d) lastPadPoints = [];
+  appliedTrackpadEnabled = useTrackpad3d;
+  engine3d.setTrackpad(useTrackpad3d);
   engine3d.onTrackpad(lastPadPoints);
   engine3d.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard === true);
   engine3d.setTailKeyConfig(tailMode, tailIds);
@@ -8109,8 +8136,10 @@ function syncEngine2DState(): void {
   engine.setTabletActive(shouldUseTabletNow());
   engine.setGamepadActive(shouldUseGamepadNow());
   engine.setGameActive(gameActive || gpuEcoActive);
-  if (!settings.trackpadEnabled) lastPadPoints = [];
-  engine.setTrackpad(settings.trackpadEnabled === true);
+  const useTrackpad2d = shouldUseTrackpadNow();
+  if (!useTrackpad2d) lastPadPoints = [];
+  appliedTrackpadEnabled = useTrackpad2d;
+  engine.setTrackpad(useTrackpad2d);
   engine.onTrackpad(lastPadPoints);
   engine.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard === true);
   engine.setTailKeyConfig(tailMode, tailIds);
@@ -9288,9 +9317,7 @@ function syncMenuUI(): void {
   engine3d?.setTabletActive(shouldUseTabletNow());
   engine?.setGamepadActive(shouldUseGamepadNow());
   engine3d?.setGamepadActive(shouldUseGamepadNow());
-  if (!settings.trackpadEnabled) lastPadPoints = [];
-  engine?.setTrackpad(settings.trackpadEnabled === true);
-  engine?.onTrackpad(lastPadPoints);
+  syncTrackpadState(true);
   engine?.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard === true);
   engine?.setTailKeyConfig(tailMode, tailIds);
   engine?.setEyeGazeMode(eyeGazeMode);
@@ -11378,7 +11405,9 @@ async function bootstrap(): Promise<void> {
         if (fishingSnapshot.active || cafeModeActive || pianoModeActive) {
           break;
         }
-        lastPadPoints = p.points;
+        if (p.points.length > 0 || shouldUseTrackpadNow()) {
+          lastPadPoints = p.points;
+        }
         if (active3d && engine3d) engine3d.onTrackpad(p.points);
         else engine?.onTrackpad(p.points);
         break;
@@ -11968,6 +11997,7 @@ async function bootstrap(): Promise<void> {
   // into the pull-before-subscribe gap, and live events can never be clobbered by stale snapshots.
   let sawGameActiveEvent = false;
   let sawTabletActiveEvent = false;
+  let sawTrackpadActiveEvent = false;
   let sawGamepadEvent = false;
 
   const handleKuroGamepad = (p: GamepadPayload | null | undefined): void => {
@@ -12045,6 +12075,11 @@ async function bootstrap(): Promise<void> {
       engine?.setTabletActive(useTablet);
       engine3d?.setTabletActive(useTablet);
     }),
+    listen<{ active?: boolean }>('kuro-trackpad-active', (ev) => {
+      sawTrackpadActiveEvent = true;
+      trackpadActive = Boolean(ev.payload?.active);
+      syncTrackpadState();
+    }),
     listen<GamepadPayload>(
       'kuro-gamepad',
       (ev) => {
@@ -12055,10 +12090,13 @@ async function bootstrap(): Promise<void> {
   ]);
 
   try {
-    const [activeGame, activeGpuEco, activeTablet, activeGamepad] = await Promise.all([
+    const [activeGame, activeGpuEco, activeTablet, activeTrackpad, activeGamepad] = await Promise.all([
       invoke<boolean>('get_game_active').catch(() => false),
       invoke<boolean>('get_gpu_eco_active').catch(() => false),
       invoke<boolean>('get_tablet_active').catch(() => false),
+      isMacPlatform()
+        ? invoke<boolean>('get_trackpad_active').catch(() => false)
+        : Promise.resolve(false),
       invoke<boolean>('get_gamepad_active').catch(() => false),
     ]);
     let headphonesOrLayoutDirty = false;
@@ -12075,6 +12113,10 @@ async function bootstrap(): Promise<void> {
       const useTablet = shouldUseTabletNow();
       engine?.setTabletActive(useTablet);
       engine3d?.setTabletActive(useTablet);
+    }
+    if (!sawTrackpadActiveEvent) {
+      trackpadActive = Boolean(activeTrackpad);
+      syncTrackpadState();
     }
     if (!sawGamepadEvent) {
       gamepadActive = Boolean(activeGamepad);
@@ -13043,8 +13085,11 @@ async function bootstrap(): Promise<void> {
     }
 
     const pointer = target.dataset.pointer;
-    if (pointer === 'mouse' || pointer === 'trackpad') {
-      void applySettingsPatch({ trackpadEnabled: pointer === 'trackpad' });
+    if (pointer === 'auto' || pointer === 'mouse' || pointer === 'trackpad') {
+      void applySettingsPatch({
+        pointerMode: pointer,
+        trackpadEnabled: pointer === 'trackpad',
+      });
       return;
     }
 

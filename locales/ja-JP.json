@@ -133,6 +133,7 @@
     "kb_black": "ブラック",
     "kb_white": "ホワイト",
     "pointer": "ポインティング",
+    "pointer_auto": "自動",
     "mouse": "マウス",
     "trackpad": "トラックパッド",
     "pad_unavailable": "接触位置を取得できません。クリックは表示されます。",
