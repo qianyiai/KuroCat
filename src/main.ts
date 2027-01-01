@@ -11378,6 +11378,13 @@ async function bootstrap(): Promise<void> {
         if (fishingSnapshot.active || cafeModeActive || pianoModeActive) {
           break;
         }
+        if (p.points.length > 0) {
+          const padNow = performance.now();
+          if (padNow - lastAgentMouseInputAt >= 180) {
+            lastAgentMouseInputAt = padNow;
+            agentCompanion.notifyRealUserInput();
+          }
+        }
         lastPadPoints = p.points;
         if (active3d && engine3d) engine3d.onTrackpad(p.points);
         else engine?.onTrackpad(p.points);

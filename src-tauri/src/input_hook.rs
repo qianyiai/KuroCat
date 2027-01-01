@@ -5009,12 +5009,22 @@ pub(crate) fn resolve_macos_scroll_delta(
     raw.clamp(i64::from(i16::MIN), i64::from(i16::MAX)) as i16
 }
 
+/// Identifies software-injected macOS `CGEvent` keyboard events (e.g. voice dictation
+/// Unicode text injection, Dock Show Desktop `F11` synthesis, or accessibility macros)
+/// so the desktop pet only animates genuine HID keyboard presses.
+/// Real built-in, USB, Bluetooth, and Karabiner DriverKit `VirtualHIDKeyboard` events carry
+/// `kCGEventSourceUnixProcessID == 0` and `kCGEventSourceStateID == kCGEventSourceStateHIDSystemState (1)`.
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn is_macos_synthetic_key_event(unix_pid: i64, state_id: i64) -> bool {
+    unix_pid != 0 || state_id != 1
+}
+
 #[cfg(target_os = "macos")]
 pub mod macos_hook {
     use super::{
         classify_hid_manager_open_result, hid_open_retry_backoff_secs, hid_usage_to_vk,
-        is_macos_hid_keyboard_disabled_env, parse_macos_secure_input_pid,
-        parse_macos_signing_identity, resolve_macos_scroll_delta,
+        is_macos_hid_keyboard_disabled_env, is_macos_synthetic_key_event,
+        parse_macos_secure_input_pid, parse_macos_signing_identity, resolve_macos_scroll_delta,
         stale_macos_tcc_services_to_reset, HidManagerOpenDisposition, KeySource, RawHookMsg,
         HOOK_TX, KEY_EVENTS_RECEIVED,
     };
@@ -5100,6 +5110,14 @@ pub mod macos_hook {
     const K_CG_SCROLL_WHEEL_EVENT_DELTA_AXIS_2: u32 = 12;
     const K_CG_SCROLL_WHEEL_EVENT_POINT_DELTA_AXIS_1: u32 = 96;
     const K_CG_SCROLL_WHEEL_EVENT_POINT_DELTA_AXIS_2: u32 = 97;
+    const K_CG_EVENT_SOURCE_UNIX_PROCESS_ID: u32 = 41;
+    const K_CG_EVENT_SOURCE_STATE_ID: u32 = 45;
+
+    unsafe fn is_synthetic_cg_key_event(event: CGEventRef) -> bool {
+        let unix_pid = CGEventGetIntegerValueField(event, K_CG_EVENT_SOURCE_UNIX_PROCESS_ID);
+        let state_id = CGEventGetIntegerValueField(event, K_CG_EVENT_SOURCE_STATE_ID);
+        is_macos_synthetic_key_event(unix_pid, state_id)
+    }
 
     const K_CG_HID_EVENT_TAP: u32 = 0;
     const K_CG_SESSION_EVENT_TAP: u32 = 1;
@@ -5332,6 +5350,10 @@ pub mod macos_hook {
             let mask = NSEventMask::KeyDown | NSEventMask::KeyUp | NSEventMask::FlagsChanged;
             let handler = RcBlock::new(|ev: NonNull<NSEvent>| {
                 let ev_ref = unsafe { ev.as_ref() };
+                let cg: CGEventRef = unsafe { objc2::msg_send![ev_ref, CGEvent] };
+                if !cg.is_null() && unsafe { is_synthetic_cg_key_event(cg) } {
+                    return;
+                }
                 let kc = ev_ref.keyCode();
                 let Some(vk) = macos_keycode_to_vk(kc) else {
                     return;
@@ -5763,6 +5785,9 @@ pub mod macos_hook {
             unsafe {
                 match event_type {
                     K_CG_EVENT_KEY_DOWN => {
+                        if is_synthetic_cg_key_event(event) {
+                            return event;
+                        }
                         let kc =
                             CGEventGetIntegerValueField(event, K_CG_KEYBOARD_EVENT_KEYCODE) as u16;
                         if let Some(vk) = macos_keycode_to_vk(kc) {
@@ -5775,6 +5800,9 @@ pub mod macos_hook {
                         }
                     }
                     K_CG_EVENT_KEY_UP => {
+                        if is_synthetic_cg_key_event(event) {
+                            return event;
+                        }
                         let kc =
                             CGEventGetIntegerValueField(event, K_CG_KEYBOARD_EVENT_KEYCODE) as u16;
                         if let Some(vk) = macos_keycode_to_vk(kc) {
@@ -5786,6 +5814,9 @@ pub mod macos_hook {
                         }
                     }
                     K_CG_EVENT_FLAGS_CHANGED => {
+                        if is_synthetic_cg_key_event(event) {
+                            return event;
+                        }
                         let kc =
                             CGEventGetIntegerValueField(event, K_CG_KEYBOARD_EVENT_KEYCODE) as u16;
                         let flags = CGEventGetFlags(event);
@@ -10600,5 +10631,17 @@ mod tests {
                 "F-key vk=0x{vk:X} must not confirm CAD typing"
             );
         }
+    }
+
+    #[test]
+    fn macos_synthetic_key_event_filter_blocks_software_injection() {
+        // Real HID hardware / Karabiner DriverKit VirtualHIDKeyboard events pass through.
+        assert!(!is_macos_synthetic_key_event(0, 1));
+
+        // Voice dictation / IME / Dock gesture synthetic events are filtered out.
+        assert!(is_macos_synthetic_key_event(520, 1));
+        assert!(is_macos_synthetic_key_event(520, 0));
+        assert!(is_macos_synthetic_key_event(0, 0));
+        assert!(is_macos_synthetic_key_event(0, -1));
     }
 }

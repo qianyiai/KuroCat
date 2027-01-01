@@ -1433,6 +1433,13 @@ function handleInput(p: InputEvent): void {
       break;
     }
     case 'trackpad':
+      if (p.points.length > 0) {
+        const padNow = performance.now();
+        if (padNow - lastObsAgentMouseInputAt >= 180) {
+          lastObsAgentMouseInputAt = padNow;
+          obsAgentCompanion.notifyRealUserInput();
+        }
+      }
       lastPadPoints = p.points;
       if (active3d && engine3d) engine3d.onTrackpad(p.points);
       else engine.onTrackpad(p.points);
