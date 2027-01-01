@@ -1091,7 +1091,7 @@ pub fn set_pet_visible(app: &AppHandle, visible: bool) {
         let v = state.settings.lock().unwrap().hide_from_capture;
         v
     };
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let on_top = {
         let state = app.state::<AppState>();
         let v = state.settings.lock().unwrap().always_on_top;
